@@ -493,6 +493,13 @@ html[data-theme="light"] .overlay.modal{background:rgba(60,50,40,.34)}
 .gc-state[data-s="live"]{background:rgba(200,242,80,.16);color:#c8f250}
 .gc-state[data-s="connecting"]{background:rgba(255,176,32,.16);color:#ffb020}
 .gc-state[data-s="offline"]{background:rgba(255,107,74,.16);color:#ff6b4a}
+.gc-online{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:850;
+  letter-spacing:.02em;padding:3px 8px 3px 7px;border-radius:100px;background:rgba(200,242,80,.15);color:#c8f250}
+.gc-online::before{content:"";width:6px;height:6px;border-radius:50%;background:#c8f250;box-shadow:0 0 7px #c8f250}
+.gc-online[data-n="0"]{background:rgba(255,255,255,.07);color:rgba(255,255,255,.42)}
+.gc-online[data-n="0"]::before{background:rgba(255,255,255,.3);box-shadow:none}
+.gc-online.bump{animation:gcBump .45s var(--spring) both}
+@keyframes gcBump{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
 .gc-x{flex:0 0 auto;width:22px;height:22px;border-radius:6px;font-size:11px;font-weight:800;
   color:rgba(255,255,255,.55);display:grid;place-items:center}
 .gc-x:hover{background:rgba(255,255,255,.12);color:#fff}
@@ -503,8 +510,11 @@ html[data-theme="light"] .overlay.modal{background:rgba(60,50,40,.34)}
   background:rgba(255,255,255,.08);color:#f6f4ef;word-break:break-word;overflow-wrap:anywhere;
   animation:msgIn .22s var(--ease) both}
 @keyframes msgIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-.gc-msg b{display:block;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
-  color:rgba(255,255,255,.42);margin-bottom:2px}
+.gc-msg b{display:flex;align-items:baseline;gap:6px;font-size:10px;font-weight:800;letter-spacing:.04em;
+  text-transform:uppercase;color:rgba(255,255,255,.42);margin-bottom:3px}
+.gc-msg .gc-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-msg .gc-t{font-style:normal;font-size:9px;font-weight:700;letter-spacing:.02em;opacity:.5;margin-left:auto}
+.gc-msg.me .gc-nm{color:rgba(26,10,5,.62)}
 .gc-msg.me{align-self:flex-end;background:rgba(255,107,74,.9);color:#1a0a05}
 .gc-msg.me b{color:rgba(26,10,5,.55)}
 .gc-msg.sys{align-self:center;background:none;color:rgba(255,255,255,.34);font-size:10.5px;padding:2px}
@@ -528,6 +538,11 @@ html[data-theme="light"] .overlay.modal{background:rgba(60,50,40,.34)}
 .hud-btn.has-new::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;
   background:#ff6b4a;box-shadow:0 0 8px #ff6b4a;animation:pulse 1.6s ease-in-out infinite}
 .hud-btn{position:relative}
+.hud-badge{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;
+  display:grid;place-items:center;font-size:9.5px;font-weight:900;letter-spacing:0;
+  background:#ff6b4a;color:#1a0a05;box-shadow:0 2px 10px -2px rgba(255,107,74,.95);pointer-events:none}
+.hud-badge[hidden]{display:none}
+.gc-peers{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:74%}
 @media (max-width:480px){.game-chat{width:calc(100vw - 20px)}.hud-title{display:none}.gc-log{height:190px}}
 
 /* shop + inventory grids */
@@ -1065,6 +1080,7 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
     </button>
     <button class="hud-btn" id="chatGameBtn" onclick="toggleGameChat()" title="Chat" aria-label="Chat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v10H10l-6 4V5Z"/><path d="M8 9h8M8 12h5"/></svg>
+      <span class="hud-badge" id="chatBadge" hidden></span>
     </button>
     <button class="hud-btn" id="fsBtn" onclick="toggleGameFullscreen()">⛶ Fullscreen</button>
     <span class="hud-title" id="activeTitle">Module</span>
@@ -1073,6 +1089,7 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
   <div class="game-chat" id="gameChat">
     <div class="gc-head">
       <span class="gc-who">Chat · <b id="gcChan">this game</b></span>
+      <span class="gc-online" id="gcOnline" data-n="0" title="">0 online</span>
       <span class="gc-state" id="gcState">connecting</span>
       <button class="gc-x" onclick="toggleGameChat()" aria-label="Close chat">✕</button>
     </div>
@@ -1086,7 +1103,7 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M12 5l7 7-7 7"/></svg>
       </button>
     </form>
-    <div class="gc-foot"><span id="gcOnline">0 online</span><span id="gcPing">— ms</span></div>
+    <div class="gc-foot"><span id="gcPeers" class="gc-peers">You're the only one here yet — say hi</span><span id="gcPing">— ms</span></div>
   </div>
 </div>
 
@@ -3406,15 +3423,26 @@ renderGrid();
       el.textContent = Math.max(0, Math.round(ms)) + ' ms';
       el.className = ms < 200 ? 'good' : (ms < 500 ? 'warn' : 'bad');
     }
+    var lastOnlineN = -1;
     function online(n, list) {
-      var el = $('gcOnline');
-      if (!el || typeof n !== 'number') return;
-      el.textContent = n + (n === 1 ? ' player online' : ' online');
-      if (list && list.length) {
-        var who = [];
-        for (var i = 0; i < list.length; i++) if (list[i] && list[i].n) who.push(list[i].n);
-        if (who.length) el.title = who.join(', '); else el.removeAttribute('title');
-      } else el.removeAttribute('title');
+      if (typeof n !== 'number') return;
+      var el = $('gcOnline'), pe = $('gcPeers'), meId = pid(), names = [];
+      if (list) for (var i = 0; i < list.length; i++) {
+        var p = list[i]; if (!p) continue;
+        names.push(p.pid === meId ? 'you' : (p.n || 'player'));
+      }
+      if (el) {
+        el.textContent = n + ' online';
+        el.setAttribute('data-n', String(n));
+        el.title = names.length ? names.join(', ') : '';
+        if (lastOnlineN >= 0 && n > lastOnlineN) {
+          el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+        }
+      }
+      lastOnlineN = n;
+      if (pe) pe.textContent = (n <= 1 || !names.length)
+        ? "You're the only one here yet — say hi"
+        : names.join(' · ');
     }
     function note(txt) {
       var box = $('gcLog');
@@ -3426,9 +3454,17 @@ renderGrid();
       box.appendChild(d);
       box.scrollTop = box.scrollHeight;
     }
-    function markNew(on) {
-      var b = $('chatGameBtn');
-      if (b) b.classList.toggle('has-new', !!on);
+    var unread = 0;
+    function markNew(on, inc) {
+      var b = $('chatGameBtn'), bd = $('chatBadge');
+      if (on) {
+        if (inc !== false) unread++;
+        if (b) b.classList.add('has-new');
+      } else { unread = 0; if (b) b.classList.remove('has-new'); }
+      if (bd) {
+        if (unread > 0) { bd.hidden = false; bd.textContent = unread > 9 ? '9+' : String(unread); }
+        else { bd.hidden = true; bd.textContent = ''; }
+      }
     }
     function addMsg(m, mine) {
       var box = $('gcLog');
@@ -3437,14 +3473,27 @@ renderGrid();
       var d = document.createElement('div');
       d.className = 'gc-msg' + (mine ? ' me' : '');
       var b = document.createElement('b');
-      b.textContent = mine ? 'you' : (m.n || 'player');
+      var nm = document.createElement('span');
+      nm.className = 'gc-nm';
+      nm.textContent = mine ? 'you' : (m.n || 'player');
+      if (!mine) {
+        var h = 0, s2 = String(m.pid || m.n || 'x');
+        for (var i = 0; i < s2.length; i++) h = (h * 31 + s2.charCodeAt(i)) & 0x7fffffff;
+        nm.style.color = 'hsl(' + (h % 360) + ' 72% 70%)';
+      }
+      var tm = document.createElement('i');
+      tm.className = 'gc-t';
+      var dts = new Date(typeof m.ts === 'number' && m.ts > 1e12 ? m.ts : Date.now());
+      tm.textContent = (dts.getHours() < 10 ? '0' : '') + dts.getHours() + ':' +
+                       (dts.getMinutes() < 10 ? '0' : '') + dts.getMinutes();
+      b.appendChild(nm); b.appendChild(tm);
       var t = document.createElement('span');
       t.textContent = m.x;
       d.appendChild(b); d.appendChild(t);
       box.appendChild(d);
       while (box.children.length > 90) box.removeChild(box.firstChild);
       box.scrollTop = box.scrollHeight;
-      if (!mine && !$('gameChat').classList.contains('open')) markNew(true);
+      if (!mine && !$('gameChat').classList.contains('open')) markNew(true, true);
     }
     /* 去重：轮询回包 + 自己发出去的回执里可能是同一条（t 是服务端全局序号） */
     function deliver(m, mine) {
@@ -3461,7 +3510,7 @@ renderGrid();
       if (!hist || !hist.length) {
         var p = document.createElement('p');
         p.className = 'gc-empty'; p.id = 'gcEmpty';
-        p.textContent = 'Say hi to everyone playing this module. Messages appear for all of them within a second or two.';
+        p.textContent = 'No messages yet — everyone playing this game is in this channel. Say hi 👋';
         box.appendChild(p);
         return;
       }
@@ -3482,6 +3531,14 @@ renderGrid();
         .catch(function () { if (to) clearTimeout(to); return null; });
     }
 
+    /* ★ 2026-11-29：延迟按「面板开着」分档 —— 开着 0.8s（平均送达 ~0.4s），关着 2.5s（只养未读数），
+       标签页隐藏 10s。服务端 chatpoll 本身就是心跳，45s TTL 内都算在线。 */
+    var POLL_OPEN = 800, POLL_CLOSED = 2500, POLL_HIDDEN = 10000;
+    function nextDelay() {
+      if (document.hidden) return POLL_HIDDEN;
+      var p = $('gameChat');
+      return (p && p.classList.contains('open')) ? POLL_OPEN : POLL_CLOSED;
+    }
     function later(ms) {
       if (timer) clearTimeout(timer);
       timer = setTimeout(tick, Math.max(150, ms | 0));
@@ -3504,7 +3561,7 @@ renderGrid();
         var list = j.hist || [];
         for (var i = 0; i < list.length; i++) deliver(list[i], false);
         online(j.online !== undefined ? j.online : j.n, j.peers);
-        later(document.hidden ? 9000 : 1900);
+        later(nextDelay());
       });
     }
     function join() {
@@ -3522,7 +3579,7 @@ renderGrid();
         var list = j.hist || [];
         for (var i = 0; i < list.length; i++) if ((list[i].t | 0) > since) since = list[i].t | 0;
         online(j.online !== undefined ? j.online : j.n, j.peers);
-        later(document.hidden ? 8000 : 1500);
+        later(nextDelay());
         if (pending) { var p = pending; pending = ''; var pi = $('gcInput'); if (pi) pi.value = p; send(); }
       });
     }
@@ -3545,7 +3602,7 @@ renderGrid();
             if (j.msg.cts) ping(Date.now() - j.msg.cts);
           }
           online(j.online !== undefined ? j.online : j.n, j.peers);
-          if (joined && !inflight) later(250);     // 立刻拉一次，别人刚发的也一起拿上来
+          if (joined && !inflight) later(150);     // 立刻拉一次，别人刚发的也一起拿上来
         });
     }
 
@@ -3566,7 +3623,9 @@ renderGrid();
       }
       p.classList.add('open');
       markNew(false);
-      if (!alive) start(); else if (!joined && !inflight) join();
+      if (!alive) start();
+      else if (!joined) { if (!inflight) join(); }
+      else if (!inflight) later(40);          // 点开面板立刻补一次，不用等下一个轮询周期
       var inp = $('gcInput');
       if (inp) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
     }
@@ -3587,7 +3646,7 @@ renderGrid();
       renderHist([]);
       online(0, []);
       markNew(false);
-      since = 0; seen = {}; seenOrder = []; pending = '';
+      since = 0; seen = {}; seenOrder = []; pending = ''; unread = 0; lastOnlineN = -1;
       var el = $('gcPing'); if (el) { el.textContent = '— ms'; el.className = ''; }
     }
     function send(ev) {
@@ -3606,6 +3665,11 @@ renderGrid();
       try { inp.focus(); } catch (e) {}
       return false;
     }
+
+    /* 标签页回到前台 → 立刻补一次（移动端切后台会冻结定时器，回来时数据可能是旧的） */
+    document.addEventListener('visibilitychange', function () {
+      if (alive && joined && !document.hidden && !inflight) later(60);
+    });
 
     /* 游戏一开就接上（关着面板也能收未读小红点），退出游戏就断开 */
     var ov = document.getElementById('gameOverlay');
