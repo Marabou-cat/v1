@@ -52,7 +52,7 @@ const ROOM_CODE_LEN = 5;
 /* 调试用人工延迟（毫秒）：SB_LAG_MS=120 可在本机复现 120ms 单程延迟，用于压测锁同步 */
 const LAG_MS = parseInt(process.env.SB_LAG_MS || '0', 10);
 /* 角色池：仅用于空位（AI）的确定性兜底 —— 必须与客户端 CHARS 顺序一致 */
-const CHAR_POOL = ['sparky', 'rocky', 'zephyr', 'cobalt', 'mage', 'warrior', 'archer', 'knight', 'pumpkin', 'smiley', 'turtle', 'titan', 'blizzard', 'vexor', 'trash', 'singer', 'teacher', 'baby', 'dragon', 'shadow', 'slayer', 'reaper', 'gorilla', 'hacker', 'blocky', 'blub', 'tamer', 'alien', 'mechanic', 'quicksand', 'fang', 'angel', 'demon', 'shark', 'treasure', 'princess', 'french', 'sovereign', 'mosquito', 'warden', 'soldier', 'monk', 'bomber', 'foundry', 'tock', 'prism', 'jelly'];   // ★ 2026-11-19 新至尊角色 PRISM
+const CHAR_POOL = ['sparky', 'rocky', 'zephyr', 'cobalt', 'mage', 'warrior', 'archer', 'knight', 'pumpkin', 'smiley', 'turtle', 'titan', 'blizzard', 'vexor', 'trash', 'singer', 'teacher', 'baby', 'dragon', 'shadow', 'slayer', 'reaper', 'gorilla', 'hacker', 'blocky', 'blub', 'tamer', 'alien', 'mechanic', 'quicksand', 'fang', 'angel', 'demon', 'shark', 'treasure', 'princess', 'french', 'sovereign', 'mosquito', 'warden', 'soldier', 'monk', 'bomber', 'foundry', 'tock', 'prism', 'jelly', 'ginger'];   // ★ 2026-11-19 新至尊角色 PRISM
 /* ★ 2026-11-20 per-seat 皮肤：只允许「属于这个角色」的皮肤 id 进对局（防脏数据/防跨角色） */
 /* ★ 2026-11-23：必须与客户端 SUMMON_SKINS 一一对应 —— 以前这里只列了 3 套，
    后加的 Prism·Virus / Archer·Cupid / Hacker·DJ 会被服务端判成「皮肤不属于该角色」直接清空，
@@ -197,9 +197,12 @@ function broadcast(room, msg, except) {
 const CHANS = new Map();        // ch -> Set(ws)
 const CHAT_HIST = new Map();    // ch -> [msg]（保留最近 CHAT_MAX 条，进频道先发历史）
 const CHAT_RATE = new Map();    // pid -> lastAt（限流）
+const CHAT_HTTP = new Map();    // ch -> Map(pid -> { t, n })  ★ HTTP 轮询玩家的在线表
+const CHAT_HTTP_TTL = 45000;    // 45s 没心跳算离线（客户端 ~2s 一次 chatpoll）
 const CHAT_MAX = 60;
 const CHAT_KEEP_CHANS = 60;
 let CHAT_SEQ = 0;
+let CHAT_WSID = 0;
 
 function chanOf(ch) {
   return String(ch || 'portal').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32) || 'portal';
@@ -211,16 +214,52 @@ function chatSet(ch) {
   return set;
 }
 
-/* 在线人数 = 还能写的 socket 数（顺手把断掉的剔掉） */
-function chatOnline(ch) {
-  const set = CHANS.get(ch);
-  if (!set) return 0;
-  let n = 0;
-  for (const ws of set) {
-    if (ws && ws.readyState === 1) n++;
-    else set.delete(ws);
+/* ★ 2026-11-28：HTTP 轮询玩家的心跳表。
+   以前 chatOnline() 只数 WS socket —— 而线上 /sbgames/ws 反代早已失效（前端一直 offline），
+   换成 HTTP 轮询后频道里一个 socket 都没有，人数永远是 0。现在两条腿分开记、按 pid 去重。 */
+function chatTouch(ch, pid, nick, now) {
+  const p = String(pid || 'anon').slice(0, 48) || 'anon';
+  let m = CHAT_HTTP.get(ch);
+  if (!m) { m = new Map(); CHAT_HTTP.set(ch, m); }
+  m.set(p, { t: now, n: String(nick || 'Player').slice(0, 16) });
+  for (const [k, v] of m) if (now - v.t > CHAT_HTTP_TTL) m.delete(k);
+  if (m.size > 400) {
+    const first = m.keys().next().value;
+    if (first !== p) m.delete(first);
   }
-  return n;
+  return p;
+}
+
+/* 在线名单：WS 连接 + HTTP 心跳，按 pid 去重（同一个人开两个标签页只算一个） */
+function chatPresence(ch, now) {
+  const seen = new Map();
+  const set = CHANS.get(ch);
+  if (set) for (const ws of set) {
+    if (ws && ws.readyState === 1) {
+      if (!ws.__chatId) ws.__chatId = 'w' + (++CHAT_WSID);
+      seen.set(ws.__chatPid || ws.__chatId, ws.__chatNick || 'Player');
+    } else set.delete(ws);
+  }
+  const m = CHAT_HTTP.get(ch);
+  if (m) for (const [pid, v] of m) {
+    if (now - v.t > CHAT_HTTP_TTL) m.delete(pid);
+    else seen.set(pid, v.n || 'Player');
+  }
+  return seen;
+}
+
+function chatOnline(ch, now) {
+  return chatPresence(ch, now === undefined ? Date.now() : now).size;
+}
+
+/* 给客户端的名单（最多 12 个名字，够界面显示「都有谁」） */
+function chatPeers(ch, now) {
+  const out = [];
+  for (const [pid, n] of chatPresence(ch, now === undefined ? Date.now() : now)) {
+    out.push({ pid, n });
+    if (out.length >= 12) break;
+  }
+  return out;
 }
 
 function chatCast(ch, msg, except) {
@@ -239,22 +278,29 @@ function chatCast(ch, msg, except) {
 function chatAct(act, ctx, now) {
   const ch = chanOf(act.ch);
 
-  /* 订阅：把这条 socket 挂进频道，并把最近的历史发回去（进房就能看到上下文） */
+  /* 订阅：WS 的话把 socket 挂进频道；HTTP 的话登记心跳（两条腿都记在线） */
   if (act.a === 'chatsub') {
     if (ctx.ws) {
       chatSet(ch).add(ctx.ws);
+      ctx.ws.__chatPid = String(act.pid || 'anon').slice(0, 48) || 'anon';
+      ctx.ws.__chatNick = String(act.n || 'Player').slice(0, 16);
       if (!ctx.chans) ctx.chans = new Set();
       ctx.chans.add(ch);
+    } else {
+      chatTouch(ch, act.pid, act.n, now);
     }
     const hist = (CHAT_HIST.get(ch) || []).slice(-40);
-    return { ok: true, ch, n: chatOnline(ch), hist, online: chatOnline(ch) };
+    const online = chatOnline(ch, now);
+    return { ok: true, ch, n: online, hist, online, peers: chatPeers(ch, now) };
   }
 
-  /* HTTP 轮询兜底（WS 被墙/被代理阻断时用）：不注册 socket，只回增量 */
+  /* HTTP 轮询：本身就是心跳（客户端 ~2s 一次），不在线表里就会显示 0 online */
   if (act.a === 'chatpoll') {
+    chatTouch(ch, act.pid, act.n, now);
     const since = parseInt(act.since, 10) || 0;
     const hist = (CHAT_HIST.get(ch) || []).filter(m => m.t > since).slice(-40);
-    return { ok: true, ch, n: chatOnline(ch), online: chatOnline(ch), hist, t: CHAT_SEQ };
+    const online = chatOnline(ch, now);
+    return { ok: true, ch, n: online, online, peers: chatPeers(ch, now), hist, t: CHAT_SEQ };
   }
 
   /* 发消息 */
@@ -268,6 +314,7 @@ function chatAct(act, ctx, now) {
     for (const [k, v] of CHAT_RATE) if (now - v > 120000) CHAT_RATE.delete(k);
   }
 
+  chatTouch(ch, pid, act.n, now);        // 发消息的人自己也算在线（不用等下一次轮询）
   const msg = {
     a: 'chat', ch, t: ++CHAT_SEQ, ts: now, pid,
     n: String(act.n || 'Player').slice(0, 16),
@@ -281,10 +328,11 @@ function chatAct(act, ctx, now) {
   if (hist.length > CHAT_MAX) hist.shift();
   if (CHAT_HIST.size > CHAT_KEEP_CHANS) {
     const oldest = CHAT_HIST.keys().next().value;
-    if (oldest !== ch) { CHAT_HIST.delete(oldest); CHANS.delete(oldest); }
+    if (oldest !== ch) { CHAT_HIST.delete(oldest); CHANS.delete(oldest); CHAT_HTTP.delete(oldest); }
   }
   chatCast(ch, msg, ctx.ws);              // 广播给别人
-  return { ok: true, msg, online: chatOnline(ch), n: chatOnline(ch) };   // 回给发送者（含 cts）
+  const online = chatOnline(ch, now);
+  return { ok: true, msg, online, n: online, peers: chatPeers(ch, now) };   // 回给发送者（含 cts）
 }
 
 /* 每个座位自己的输入窗口：从它需要的帧一直给到服务器最新帧。

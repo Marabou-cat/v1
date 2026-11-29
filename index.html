@@ -3361,16 +3361,24 @@ renderGrid();
     if (f) f(); else top.classList.remove('open');
   });
 
-  /* ---------- 7. in-game chat: one WS channel per module (no extra pages) ---------- */
+  /* ---------- 7. in-game chat: per-game channel over the room daemon (HTTP polling)
+     ★ 2026-11-28：nginx 的 /sbgames/ws 反代在 10/29 重建反代后被丢掉了（浏览器直接 1006），
+       旧版 WS-only 于是永远显示 "offline / 0 online"。现在整条链路走 api.php（和联机同一个入口，
+       必然可达）：chatsub 拿历史 + 在线名单 → 每 ~2s chatpoll（同时是心跳）→ 发消息 POST chat。
+       服务端按 pid 记 45s 心跳，所以只要开着这个游戏就算在线（同一个人开多标签只算 1 个）。 */
   var GameChat = (function () {
-    var WS = null, subCh = '', chan = '', retry = 0, retryTimer = null, seq = 0, joined = false;
-    var pending = '';   // 打字比握手快时先存着，订阅成功后自动发出去（不丢字）
+    var API = '/exams_games/sbgames/api.php';
+    var chan = '', since = 0, joined = false, alive = false, timer = null, inflight = false;
+    var retry = 0, seq = 0, seen = {}, seenOrder = [], pending = '';
 
     function $(id) { return document.getElementById(id); }
 
     function name() {
-      try { return (localStorage.getItem('schoolExamsSavedUser') || 'Guest').slice(0, 16) || 'Guest'; }
-      catch (e) { return 'Guest'; }
+      var v = '';
+      try { v = String(localStorage.getItem('schoolExamsSavedUser') || '').trim(); } catch (e) {}
+      if (v) return v.slice(0, 16);
+      /* ★ 没保存昵称时不能所有人都叫 Guest（聊天里根本分不清谁是谁）→ 用玩家 id 尾 4 位当稳定代号 */
+      return 'Player ' + String(pid()).slice(-4).toUpperCase();
     }
     function pid() {
       var k = 'schoolExamsChatId', v = null;
@@ -3388,10 +3396,6 @@ renderGrid();
       var seg = f.split('?')[0].split('#')[0].replace(/\/+$/, '').split('/').pop() || 'portal';
       return seg.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32) || 'portal';
     }
-    function wsUrl() {
-      if (window.SB_CHAT_WS) return window.SB_CHAT_WS;
-      return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/sbgames/ws';
-    }
     function setState(s, txt) {
       var el = $('gcState');
       if (el) { el.dataset.s = s; el.textContent = txt; }
@@ -3402,9 +3406,15 @@ renderGrid();
       el.textContent = Math.max(0, Math.round(ms)) + ' ms';
       el.className = ms < 200 ? 'good' : (ms < 500 ? 'warn' : 'bad');
     }
-    function online(n) {
+    function online(n, list) {
       var el = $('gcOnline');
-      if (el && typeof n === 'number') el.textContent = n + (n === 1 ? ' player online' : ' online');
+      if (!el || typeof n !== 'number') return;
+      el.textContent = n + (n === 1 ? ' player online' : ' online');
+      if (list && list.length) {
+        var who = [];
+        for (var i = 0; i < list.length; i++) if (list[i] && list[i].n) who.push(list[i].n);
+        if (who.length) el.title = who.join(', '); else el.removeAttribute('title');
+      } else el.removeAttribute('title');
     }
     function note(txt) {
       var box = $('gcLog');
@@ -3436,6 +3446,14 @@ renderGrid();
       box.scrollTop = box.scrollHeight;
       if (!mine && !$('gameChat').classList.contains('open')) markNew(true);
     }
+    /* 去重：轮询回包 + 自己发出去的回执里可能是同一条（t 是服务端全局序号） */
+    function deliver(m, mine) {
+      if (!m || typeof m.t !== 'number') return;
+      if (seen[m.t]) return;
+      seen[m.t] = 1; seenOrder.push(m.t);
+      while (seenOrder.length > 400) { delete seen[seenOrder.shift()]; }
+      addMsg(m, mine || m.pid === pid());
+    }
     function renderHist(hist) {
       var box = $('gcLog');
       if (!box) return;
@@ -3443,63 +3461,100 @@ renderGrid();
       if (!hist || !hist.length) {
         var p = document.createElement('p');
         p.className = 'gc-empty'; p.id = 'gcEmpty';
-        p.textContent = 'Say hi to everyone playing this module. Messages appear instantly for all of them.';
+        p.textContent = 'Say hi to everyone playing this module. Messages appear for all of them within a second or two.';
         box.appendChild(p);
         return;
       }
-      hist.slice(-60).forEach(function (m) { addMsg(m, m.pid === pid()); });
+      hist.slice(-60).forEach(function (m) { deliver(m, m.pid === pid()); });
     }
 
-    function connect() {
-      if (WS && (WS.readyState === 0 || WS.readyState === 1)) {
-        if (WS.readyState === 1 && subCh !== chan) { subCh = chan; WS.send(JSON.stringify({ a: 'chatsub', ch: chan, pid: pid(), n: name() })); }
-        return;
-      }
+    /* 一次 HTTP 调用（和联机房间共用 api.php；用 AbortController 防挂死） */
+    function rpc(obj, timeoutMs) {
+      var ctl = null, to = null;
+      try { if (window.AbortController) ctl = new AbortController(); } catch (e) {}
+      if (ctl) to = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, timeoutMs || 9000);
+      var opt = { method: 'POST', headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify(obj), cache: 'no-store' };
+      if (ctl) opt.signal = ctl.signal;
+      return fetch(API, opt)
+        .then(function (r) { return r.json(); })
+        .then(function (j) { if (to) clearTimeout(to); return j; })
+        .catch(function () { if (to) clearTimeout(to); return null; });
+    }
+
+    function later(ms) {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(tick, Math.max(150, ms | 0));
+    }
+    function tick() {
+      timer = null;
+      if (!alive) return;
+      if (!joined) { join(); return; }
+      if (inflight) { later(900); return; }
+      inflight = true;
+      var t0 = Date.now();
+      rpc({ a: 'chatpoll', ch: chan, pid: pid(), n: name(), since: since }, 9000).then(function (j) {
+        inflight = false;
+        if (!alive) return;
+        if (!j || !j.ok) { fail(); return; }
+        retry = 0;
+        setState('live', 'live');
+        ping(Date.now() - t0);
+        if (typeof j.t === 'number' && j.t > since) since = j.t;
+        var list = j.hist || [];
+        for (var i = 0; i < list.length; i++) deliver(list[i], false);
+        online(j.online !== undefined ? j.online : j.n, j.peers);
+        later(document.hidden ? 9000 : 1900);
+      });
+    }
+    function join() {
+      if (!alive || inflight) return;
+      inflight = true;
       setState('connecting', 'connecting');
-      var w;
-      try { w = new WebSocket(wsUrl()); } catch (e) { setState('offline', 'offline'); schedule(); return; }
-      WS = w;
-      w.onopen = function () {
-        retry = 0; joined = false; subCh = chan;
-        w.send(JSON.stringify({ a: 'chatsub', ch: chan, pid: pid(), n: name() }));
-      };
-      w.onmessage = function (ev) {
-        var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-        if (!m) return;
-        if (m.a === 'chat') {                       // 别人发的（服务端不回发给发送者）
-          if (m.ch === chan) addMsg(m, m.pid === pid());
-          return;
-        }
-        if (m.ok && m.hist) {                       // chatsub 的应答
-          joined = true; setState('live', 'live');
-          online(m.online !== undefined ? m.online : m.n);
-          renderHist(m.hist);
-          if (pending) { var p = pending; pending = ''; var pi = $('gcInput'); if (pi) pi.value = p; send(); }
-          return;
-        }
-        if (m.ok && m.msg) {                        // 自己发的那条（带 cts → 算往返）
-          if (m.msg.cts) ping(Date.now() - m.msg.cts);
-          online(m.online);
-          addMsg(m.msg, true);
-          return;
-        }
-        if (m.ok === false) {
-          if (m.e === 'slow_down') { note('Slow down a moment…'); }
-          else if (m.e === 'empty') { /* ignore */ }
-        }
-      };
-      w.onclose = function () { WS = null; joined = false; subCh = ''; setState('offline', 'offline'); schedule(); };
-      w.onerror = function () { setState('offline', 'offline'); };
+      rpc({ a: 'chatsub', ch: chan, pid: pid(), n: name() }, 9000).then(function (j) {
+        inflight = false;
+        if (!alive) return;
+        if (!j || !j.ok) { fail(); return; }
+        retry = 0; joined = true;
+        setState('live', 'live');
+        since = 0;
+        renderHist(j.hist || []);
+        var list = j.hist || [];
+        for (var i = 0; i < list.length; i++) if ((list[i].t | 0) > since) since = list[i].t | 0;
+        online(j.online !== undefined ? j.online : j.n, j.peers);
+        later(document.hidden ? 8000 : 1500);
+        if (pending) { var p = pending; pending = ''; var pi = $('gcInput'); if (pi) pi.value = p; send(); }
+      });
     }
-    function schedule() {
-      if (retryTimer) return;
-      retry = Math.min(retry + 1, 5);
-      retryTimer = setTimeout(function () {
-        retryTimer = null;
-        if (($('gameChat') && document.getElementById('gameOverlay').classList.contains('open'))) connect();
-      }, 1000 * Math.pow(1.8, retry));
+    function fail() {
+      joined = false;
+      setState('offline', 'offline');
+      if (retry === 0) note('Chat server unreachable — retrying…');
+      retry = Math.min(retry + 1, 6);
+      later(Math.min(12000, 1200 * Math.pow(1.7, retry)));
     }
 
+    function post(text) {
+      rpc({ a: 'chat', ch: chan, pid: pid(), n: name(), x: text, cid: 'm' + (++seq), cts: Date.now() }, 12000)
+        .then(function (j) {
+          if (!alive) return;
+          if (!j) { note('Send failed — retrying…'); fail(); return; }
+          if (j.ok === false) { if (j.e === 'slow_down') note('Slow down a moment…'); return; }
+          if (j.msg) {
+            deliver(j.msg, j.msg.pid === pid());
+            if (j.msg.cts) ping(Date.now() - j.msg.cts);
+          }
+          online(j.online !== undefined ? j.online : j.n, j.peers);
+          if (joined && !inflight) later(250);     // 立刻拉一次，别人刚发的也一起拿上来
+        });
+    }
+
+    function start() {
+      alive = true; joined = false; inflight = false;
+      since = 0; retry = 0; seen = {}; seenOrder = []; pending = '';
+      if (!chan) chan = slug();
+      join();
+    }
     function open() {
       var p = $('gameChat');
       if (!p || p.classList.contains('open')) return;
@@ -3511,7 +3566,7 @@ renderGrid();
       }
       p.classList.add('open');
       markNew(false);
-      connect();
+      if (!alive) start(); else if (!joined && !inflight) join();
       var inp = $('gcInput');
       if (inp) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
     }
@@ -3525,14 +3580,15 @@ renderGrid();
       if (p.classList.contains('open')) hide(); else open();
     }
     function stop() {
+      alive = false; joined = false; inflight = false;
+      if (timer) { clearTimeout(timer); timer = null; }
       hide();
-      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
-      if (WS) { try { WS.close(); } catch (e) {} WS = null; }
-      subCh = ''; joined = false;
       setState('offline', 'offline');
       renderHist([]);
-      online(0);
+      online(0, []);
       markNew(false);
+      since = 0; seen = {}; seenOrder = []; pending = '';
+      var el = $('gcPing'); if (el) { el.textContent = '— ms'; el.className = ''; }
     }
     function send(ev) {
       if (ev && ev.preventDefault) ev.preventDefault();
@@ -3540,33 +3596,35 @@ renderGrid();
       if (!inp) return false;
       var text = String(inp.value || '').replace(/\s+/g, ' ').trim().slice(0, 240);
       if (!text) return false;
-      if (!WS || WS.readyState !== 1) { pending = text; note('Connecting — your message sends itself in a moment…'); connect(); return false; }
+      if (!alive) { chan = slug(); start(); }
+      if (!joined) { pending = text; note('Connecting — your message sends itself in a moment…'); return false; }
       pending = '';
       inp.value = '';
-      try {
-        WS.send(JSON.stringify({ a: 'chat', ch: chan, x: text, pid: pid(), n: name(), cid: 'm' + (++seq), cts: Date.now() }));
-      } catch (e) { note('Send failed — retrying…'); connect(); return false; }
+      post(text);
       var btn = $('gcSend');
       if (btn) { btn.disabled = true; setTimeout(function () { btn.disabled = false; }, 350); }
       try { inp.focus(); } catch (e) {}
       return false;
     }
 
-    /* 游戏一开就接上（这样关着面板也能收未读小红点），退出游戏就断开 */
+    /* 游戏一开就接上（关着面板也能收未读小红点），退出游戏就断开 */
     var ov = document.getElementById('gameOverlay');
     if (ov && window.MutationObserver) {
       new MutationObserver(function () {
-        if (ov.classList.contains('open')) { chan = slug(); connect(); }
+        if (ov.classList.contains('open')) { chan = slug(); if (!alive) start(); }
         else stop();
       }).observe(ov, { attributes: true, attributeFilter: ['class'] });
     } else {
       setState('offline', 'offline');
     }
 
-    return { toggle: toggle, send: send, open: open, stop: stop };
+    return { toggle: toggle, send: send, open: open, stop: stop, start: start,
+             state: function () { return { chan: chan, alive: alive, joined: joined, since: since }; } };
   })();
   window.toggleGameChat = GameChat.toggle;
   window.sendGameChat = GameChat.send;
+  /* 探针（界面之外的自检入口；headless 验收用，不改任何行为） */
+  window.__gameChatState = GameChat.state;
 
   /* clicking anywhere else in the page closes the panel (clicks inside the game iframe don't reach us) */
   document.addEventListener('click', function (e) {
