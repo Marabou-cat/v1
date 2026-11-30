@@ -38324,7 +38324,8 @@ window.SB = {
                 hasWeapon: ACC.hasWeapon('hacker_domain') },
         quests: gemQuestState(),
         points: ptBridgeState(),
-        xmas: (window.__xmas ? window.__xmas.state() : null) }, '*');
+        xmas: (window.__xmas ? window.__xmas.state() : null),
+        advent: (window.__advent ? window.__advent.state() : null) }, '*');
     } catch (e) {}
   };
   window.__evPushState = () => { try { pushState(); } catch (e) {} };   // 让其它模块（圣诞活动）能推状态
@@ -38390,7 +38391,16 @@ window.SB = {
       setTimeout(() => { try { $('setBtn').click(); } catch (err) {} }, 140);
     } else if (d.type === 'sb-event-claim') {       // ★ 领取奖励（按活动 id 分发）
       const id = d.id || 'blizzard';
-      if (id === 'gemtask') {
+      if (id === 'advent') {                       // ★ 2026-12-01 降临历：每天一个窗口，错过不补
+        const r = window.__advent ? window.__advent.claim(d.d) : { ok:false, e:'no_module' };
+        if (r && r.ok) { toast(r.msg || 'REWARD CLAIMED'); try { SFX.special('wave'); } catch (err) {} }
+        else if (r && r.e === 'missed') toast('That window is closed \u2014 missed days cannot be made up');
+        else if (r && r.e === 'locked') toast('That day is not open yet');
+        else if (r && r.e === 'claimed') toast('Today is already opened');
+        try { renderResBar(); } catch (err) {}
+        try { summonBtnPaint(); } catch (err) {}
+        setTimeout(pushState, 260);
+      } else if (id === 'gemtask') {
         const t = GEM_TASKS.find(x => x.id === String(d.task || ''));
         if (t) {
           const got = ACC.gemClaim(t.id, t.gems, !!t.once);
@@ -38496,7 +38506,15 @@ window.SB = {
       flag:() => { try { const st = ACC.rookieState(); if (st.done) return ''; return st.dayDone ? '' : 'CLAIM'; }
                    catch (e) { return ''; } } },
     /* ★ 2026-11-27 圣诞活动：无限任务 + 礼物（有礼物待开时角标 GIFT） */
-    { id:'christmas', name:'CHRISTMAS', sub:'\u221e TASKS · GIFT', icon:'i-snow', shot:'', bg:bg('#c62828','#0b1a12'),
+    /* ★ 2026-12-01 降临历：12/1–12/24 每天一个窗口 */
+    { id:'advent', name:'ADVENT', sub:'24-DAY CALENDAR', icon:'i-gift', shot:'xmas_gift_gold', bg:bg('#1a3f6b','#050a14'),
+      go:() => { try { window.__openEventAt('advent'); } catch (e) {} },
+      hide:() => { try { return window.__advent.state().today > 24; } catch (e) { return false; } },
+      flag:() => { try { const s = window.__advent.state();
+                          if (s.today < 1) return 'SOON';
+                          if (s.openDay) return 'OPEN';
+                          return ''; } catch (e) { return ''; } } },
+    { id:'christmas', name:'CHRISTMAS', sub:'\u221e TASKS \u00b7 GIFT', icon:'i-snow', shot:'xmas_gift_present', bg:bg('#c62828','#0b1a12'),
       go:() => { try { window.__openEventAt('christmas'); } catch (e) {} },
       hide:() => false,
       flag:() => { try { const s = window.__xmas && window.__xmas.state(); return (s && s.pending.length) ? 'GIFT' : ''; }
@@ -39971,19 +39989,23 @@ console.log('[SB] Super Brawl demo loaded', window.SB.version);
   const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
-  /* ---------------- 品质 / 奖励（颜色就是 3D 里光的颜色） ---------------- */
+  /* ---------------- 品质 / 奖励（颜色就是 3D 里光的颜色） ----------------
+     ★ 2026-11-30 用户定案：光色 = 拿到的东西，不再是随机品质色
+        金币（少）→ 白 · 金币（多 / 2,000+）→ 绿 · 钻石（少 / 40–60）→ 绿
+        钻石（大量 / 120–160）→ 蓝 · GINGERBREAD → 金 · SANTA SPARKY → 紫
+        glow = 光强系数（「大量」给得更亮更粗，不只是换色） */
   const TIERS = [
-    { id:'common',    name:'COMMON',    color:0xdfe8f5, pct:36, type:'coins', min:400,  max:600 },
-    { id:'rare',      name:'RARE',      color:0x5cb3ff, pct:25, type:'coins', min:900,  max:1300 },
-    { id:'epic',      name:'EPIC',      color:0xb47bff, pct:15, type:'coins', min:2000, max:2600 },
-    { id:'legendary', name:'LEGENDARY', color:0xffd166, pct:10, type:'gems',  min:40,   max:60 },
-    { id:'mythic',    name:'MYTHIC',    color:0xff5cc8, pct:4,  type:'gems',  min:120,  max:160 },
+    { id:'common',    name:'COMMON',    color:0xffffff, glow:.80, pct:36, type:'coins', min:400,  max:600 },
+    { id:'rare',      name:'RARE',      color:0xffffff, glow:.92, pct:25, type:'coins', min:900,  max:1300 },
+    { id:'epic',      name:'EPIC',      color:0x5cf08a, glow:1.15, pct:15, type:'coins', min:2000, max:2600 },
+    { id:'legendary', name:'LEGENDARY', color:0x5cf08a, glow:1.00, pct:10, type:'gems',  min:40,   max:60 },
+    { id:'mythic',    name:'MYTHIC',    color:0x4aa8ff, glow:1.32, pct:4,  type:'gems',  min:120,  max:160 },
     /* ★ 2026-11-28：礼物池里加「EVENT 角色」和「活动皮肤」两档，各 5% */
-    { id:'eventChar', name:'EVENT',     color:0x8ef06a, pct:5,  type:'char',  char:'ginger' },
-    { id:'eventSkin', name:'SANTA',     color:0xff5a5a, pct:5,  type:'skin',  skin:'sparky_santa' },
+    { id:'eventChar', name:'EVENT',     color:0xffd166, glow:1.25, pct:5,  type:'char',  char:'ginger' },
+    { id:'eventSkin', name:'SANTA',     color:0xb47bff, glow:1.25, pct:5,  type:'skin',  skin:'sparky_santa' },
   ];
   const css = t => '#' + new THREE.Color(t.color).getHexString();
-  const _fallbackGems = () => ({ tier:'mythic', name:'MYTHIC · DUPLICATE', color:0xff5cc8,
+  const _fallbackGems = () => ({ tier:'mythic', name:'MYTHIC · DUPLICATE', color:0x4aa8ff, glow:1.32,
                                  type:'gems', amount:160, label:'160 GEMS' });
   const rollGift = () => {
     let r = Math.random() * 100, acc = 0, t = TIERS[0];
@@ -39992,18 +40014,18 @@ console.log('[SB] Super Brawl demo loaded', window.SB.version);
     if (t.type === 'char') {
       const c = CHARS.find(x => x.id === t.char);
       if (!c || ACC.owns(c.id)) return _fallbackGems();
-      return { tier:'event', name:'EVENT · FIGHTER', color:t.color, type:'char',
+      return { tier:'event', name:'EVENT · FIGHTER', color:t.color, glow:t.glow, type:'char',
                char:c.id, label:c.name.toUpperCase() };
     }
     /* 活动皮肤：已有就换钻石 */
     if (t.type === 'skin') {
       if (ACC.hasSkin(t.skin)) return _fallbackGems();
       const sk = (typeof SUMMON_SKINS !== 'undefined' ? SUMMON_SKINS : []).find(x => x.id === t.skin);
-      return { tier:'event', name:'EVENT · SKIN', color:t.color, type:'skin',
+      return { tier:'event', name:'EVENT · SKIN', color:t.color, glow:t.glow, type:'skin',
                skin:t.skin, label:(sk ? sk.name : 'SPARKY SKIN').toUpperCase() };
     }
     const amount = ri(t.min, t.max);
-    return { tier:t.id, name:t.name, color:t.color, type:t.type, amount,
+    return { tier:t.id, name:t.name, color:t.color, glow:t.glow, type:t.type, amount,
              label: (t.type === 'gems' ? amount + ' GEMS' : fmt(amount) + ' COINS') };
   };
 
@@ -40126,6 +40148,9 @@ console.log('[SB] Super Brawl demo loaded', window.SB.version);
 
   window.__xmas = {
     state,
+    /* ★ 2026-11-30 探针：档位 → 光色/光强 的对应表（验收用，只读） */
+    tiers: () => TIERS.map(t => ({ id:t.id, name:t.name, color:t.color, glow:t.glow, type:t.type, pct:t.pct })),
+    roll: () => rollGift(),
     hitMatch: (m) => {
       try { return apply(t => {
         if (t.done) return 0;
@@ -40271,7 +40296,12 @@ console.log('[SB] Super Brawl demo loaded', window.SB.version);
         + (t.done ? '<span class="ok">\u2713</span>' : '') + '</div>';
     }).join('');
     body.innerHTML =
-      '<div class="xmHero"><div class="ic">\ud83c\udf84</div><div class="tx"><b>CHRISTMAS GIFTS \u00b7 INFINITE</b>'
+      /* ★ 2026-11-30：面板头图换成礼物的 3D 实机截图（真模型，不是 CSS 画的） */
+      '<div class="xmHero"><div class="ic" style="padding:0;overflow:hidden">'
+      + '<img src="event/shots/xmas_gift_present.webp?v=1" alt="" '
+      + 'onerror="this.parentNode.textContent=\'XMAS\'" '
+      + 'style="width:100%;height:100%;object-fit:cover;border-radius:14px;display:block"></div>'
+      + '<div class="tx"><b>CHRISTMAS GIFTS \u00b7 INFINITE</b>'
       + '<i>5 tasks are always live. Clear <b>any 3</b> \u2192 the list refreshes and a gift is yours. Gifts open automatically.</i>'
       + '<div class="xmStat"><span class="g1">\ud83c\udf81 ' + st2.gifts + ' gifts earned</span>'
       + '<span class="g2">' + st2.done + ' / 3 cleared in this set</span>'
@@ -40386,7 +40416,8 @@ console.log('[SB] Super Brawl demo loaded', window.SB.version);
       m.rotation.x = Math.PI / 2; m.position.y = 1.1; m.visible = false; scene.add(m); rings.push({ m, t: 0 });
     }
 
-    const st2 = { t:0, power:0, open:false, openT:0, color:0xffffff, active:false, taps:0, dustT:0 };
+    /* glow = 光强系数（★ 2026-11-30：和奖励档位绑定 —— 「大量钻石」比「少量」更亮更粗） */
+    const st2 = { t:0, power:0, open:false, openT:0, color:0xffffff, glow:1, active:false, taps:0, dustT:0 };
     const setColor = (hex) => {
       st2.color = hex;
       const c = new THREE.Color(hex);
@@ -40398,8 +40429,9 @@ console.log('[SB] Super Brawl demo loaded', window.SB.version);
       if (!w || !h) return;
       cam.aspect = w / h; cam.updateProjectionMatrix();
     };
-    const start = (color) => {
+    const start = (color, glow) => {
       st2.active = true; st2.power = 0; st2.taps = 0; st2.open = false; st2.openT = 0; st2.t = 0;
+      st2.glow = (Number(glow) > 0) ? Number(glow) : 1;
       setColor(color || 0xffffff);
       for (const r of rings) { r.t = 0; r.m.visible = false; r.m.material.opacity = 0; }
       dustMat.opacity = 0; beamMat.opacity = 0; rayMat.opacity = 0;
@@ -40451,11 +40483,13 @@ console.log('[SB] Super Brawl demo loaded', window.SB.version);
       /* 光随点击递增；开盒后先炸一下，0.6s 后收一点，别把盒子/奖励卡糊成全白 */
       const p = st2.power;
       const settle = st2.open ? Math.max(.34, 1 - Math.max(0, st2.openT - .55) * 1.5) : 1;
-      beamMat.opacity = p * (st2.open ? .75 : .42) * settle;
-      rayMat.opacity = p * (st2.open ? .5 : .26) * settle;
-      glowL.intensity = p * (st2.open ? 26 : 9) * settle;
+      /* ★ 2026-11-30：光强系数让「大量」比「少量」更亮更粗（颜色仍严格对应物品） */
+      const gl = st2.glow || 1, glB = .72 + gl * .28, glS = .88 + gl * .12;
+      beamMat.opacity = Math.min(1, p * (st2.open ? .75 : .42) * settle * glB);
+      rayMat.opacity = Math.min(1, p * (st2.open ? .5 : .26) * settle * glB);
+      glowL.intensity = p * (st2.open ? 26 : 9) * settle * gl;
       core.material.opacity = p * .9;
-      core.scale.setScalar(1 + p * .8 + (st2.open ? st2.openT * 3 : 0));
+      core.scale.setScalar((1 + p * .8 + (st2.open ? st2.openT * 3 : 0)) * glS);
       rays.rotation.y += dt * (.5 + p * 1.6);
       rays.children.forEach((r, i) => { r.scale.y = .55 + p * .9 + Math.sin(t * 2 + i) * .05; });
       /* 光尘 */
@@ -40487,6 +40521,8 @@ console.log('[SB] Super Brawl demo loaded', window.SB.version);
     };
     return { scene, cam, resize, start, tap, openBox, frame, setColor,
              get active() { return st2.active; }, get taps() { return st2.taps; }, get power() { return st2.power; },
+             /* ★ 2026-11-30 探针：光色/光强必须和奖励对应，验收直接读这两个数 */
+             get color() { return st2.color; }, get glow() { return st2.glow; },
              stop() { st2.active = false; } };
   })();
   window.__xmas3d = XMAS3D;
@@ -40531,7 +40567,7 @@ console.log('[SB] Super Brawl demo loaded', window.SB.version);
     if (!S.pending.length) { try { toast('No gift yet \u2014 clear 3 tasks'); } catch (e) {} return false; }
     ensureFx();
     cur = S.pending[0]; opened = false;
-    XMAS3D.start(cur.color);
+    XMAS3D.start(cur.color, cur.glow);
     fx.classList.remove('hidden');
     $('xfCard').classList.remove('on');
     $('xfHint').textContent = 'TAP THE PRESENT 5 TIMES';
@@ -40643,6 +40679,109 @@ console.log('[SB] Super Brawl demo loaded', window.SB.version);
   window.__xmasMaybeOpen = maybeAutoOpen;
 })();
 
+/* =====================================================================================
+   ★ 2026-12-01 圣诞降临历 ADVENT CALENDAR（24 天 · 12/1 → 12/24）
+   -------------------------------------------------------------------------------------
+   · 每天只开一个窗口（当天）；过了 00:00 就永久关闭 —— 错过不补（用户明确要求）
+   · 前 6 天基本是「礼物盒」或钻石，中段金币/钻石交替，24 号是终极大礼（Gingerbread →
+     Santa Sparky → 800 gem 顺延，外加 2 个礼物盒）
+   · 奖励落库用 ACC.eventClaims（'advent<年>_d<天>'），跨设备走 exportProfile 一起同步
+   · 3D 雪地路径画在活动页（event/index.html 的 ADV3D），这里只提供状态 + 领取
+   · 探针：window.__advent.state() / .claim(d) / .today()；window.__adventForceDay = N 可伪造日期
+   ===================================================================================== */
+(function initAdvent() {
+  const TOTAL = 24;
+  const yearNow = () => { try { return new Date().getFullYear(); } catch (e) { return 2026; } };
+  const y0 = yearNow();
+  const keyOf = (d) => 'advent' + y0 + '_d' + d;
+
+  /* 每天开什么：pct 只是给页面显示用的「已开/错过」颜色，不参与抽奖 */
+  const REWARDS = [
+    { k:'gift',  n:1,     label:'1 CHRISTMAS GIFT' },
+    { k:'gems',  n:40,    label:'40 GEMS' },
+    { k:'gift',  n:1,     label:'1 CHRISTMAS GIFT' },
+    { k:'gems',  n:80,    label:'80 GEMS' },
+    { k:'gift',  n:1,     label:'1 CHRISTMAS GIFT' },
+    { k:'gems',  n:120,   label:'120 GEMS' },
+    { k:'gift',  n:1,     label:'1 CHRISTMAS GIFT' },
+    { k:'coins', n:1000,  label:'1,000 COINS' },
+    { k:'gems',  n:160,   label:'160 GEMS' },
+    { k:'gift',  n:1,     label:'1 CHRISTMAS GIFT' },
+    { k:'coins', n:2500,  label:'2,500 COINS' },
+    { k:'gems',  n:200,   label:'200 GEMS' },
+    { k:'gift',  n:2,     label:'2 CHRISTMAS GIFTS' },
+    { k:'coins', n:3500,  label:'3,500 COINS' },
+    { k:'gems',  n:260,   label:'260 GEMS' },
+    { k:'gift',  n:1,     label:'1 CHRISTMAS GIFT' },
+    { k:'coins', n:4500,  label:'4,500 COINS' },
+    { k:'gems',  n:320,   label:'320 GEMS' },
+    { k:'gift',  n:2,     label:'2 CHRISTMAS GIFTS' },
+    { k:'coins', n:6000,  label:'6,000 COINS' },
+    { k:'gems',  n:400,   label:'400 GEMS' },
+    { k:'gift',  n:2,     label:'2 CHRISTMAS GIFTS' },
+    { k:'gems',  n:600,   label:'600 GEMS' },
+    { k:'grand', n:1,     label:'DAY 24 \u00b7 GRAND GIFT' },
+  ];
+
+  /* 今天开到第几格：12 月才开；11 月=0（还没开始），12/25 之后=25（全部结束） */
+  const today = () => {
+    if (window.__adventForceDay !== undefined) return Math.max(0, Number(window.__adventForceDay) | 0);
+    const d = new Date();
+    if (d.getMonth() !== 11) return 0;
+    return Math.min(25, d.getDate());
+  };
+  const claimedList = () => { const out = []; for (let i = 1; i <= TOTAL; i++) { try { if (ACC.hasEvent(keyOf(i))) out.push(i); } catch (e) {} } return out; };
+
+  const state = () => {
+    const t = today(), cl = claimedList();
+    const missed = [];
+    for (let i = 1; i <= TOTAL; i++) if (i < t && cl.indexOf(i) < 0) missed.push(i);
+    const openDay = (t >= 1 && t <= TOTAL && cl.indexOf(t) < 0) ? t : 0;
+    return {
+      total: TOTAL, today: t, openDay, claimed: cl, missed,
+      started: t >= 1 && cl.length + missed.length < TOTAL,
+      done: cl.length, remaining: Math.max(0, TOTAL - t),
+      rewards: REWARDS.map((r, i) => ({ d: i + 1, kind: r.k, label: r.label })),
+    };
+  };
+
+  const grant = (r) => {
+    if (r.k === 'gems') { ACC.addGems(r.n); return '+' + r.n + ' GEMS'; }
+    if (r.k === 'coins') { ACC.addCoins(r.n); return '+' + r.n.toLocaleString('en-US') + ' COINS'; }
+    if (r.k === 'gift') {
+      for (let i = 0; i < r.n; i++) { try { window.__xmas && window.__xmas.give(); } catch (e) {} }
+      return r.n + (r.n > 1 ? ' CHRISTMAS GIFTS' : ' CHRISTMAS GIFT') + ' \u00b7 OPEN IN CHRISTMAS';
+    }
+    /* grand：先补没拿到的活动内容，都有了再给 800 钻 */
+    const got = [];
+    try {
+      if (!ACC.owns('ginger')) { ACC.unlock('ginger'); got.push('GINGERBREAD'); }
+      else if (!ACC.hasSkin('sparky_santa')) { ACC.addSkin('sparky_santa'); got.push('SANTA SPARKY'); }
+      else { ACC.addGems(800); got.push('800 GEMS'); }
+      for (let i = 0; i < 2; i++) { try { window.__xmas && window.__xmas.give(); } catch (e) {} }
+      got.push('2 GIFTS');
+    } catch (e) {}
+    return got.join(' + ');
+  };
+
+  const claim = (day) => {
+    const t = today();
+    const d = Number(day) | 0;
+    if (!(d >= 1 && d <= TOTAL)) return { ok: false, e: 'bad_day' };
+    if (d > t) return { ok: false, e: 'locked' };
+    if (d < t) return { ok: false, e: 'missed' };          // 错过不补
+    try { if (ACC.hasEvent(keyOf(d))) return { ok: false, e: 'claimed' }; } catch (e) {}
+    const r = REWARDS[d - 1];
+    try { ACC.markEvent(keyOf(d)); } catch (e) {}           // 先落库，再发奖（双击也不会重复）
+    let msg = '';
+    try { msg = grant(r); } catch (e) { msg = 'REWARD GRANTED'; }
+    try { window.__resSync && window.__resSync(); } catch (e) {}
+    try { window.__evPushState && window.__evPushState(); } catch (e) {}
+    return { ok: true, day: d, reward: r.label, msg };
+  };
+
+  window.__advent = { state, claim, today, total: TOTAL, rewards: () => REWARDS.slice() };
+})();
 
 /* ★ 2026-11-27 底栏高度 → CSS 变量 --lbH：竖屏 #pvTools 用它把技能/皮肤/武器条顶到底栏上方，
    否则底部按钮一多（CHRISTMAS / ROOKIE / BOSS TRIAL …）就会盖住那三个按钮。 */

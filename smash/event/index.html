@@ -1,3 +1,5 @@
+
+kaizhewei@192.168.50.3's password: 
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,6 +63,46 @@
   .shell{display:grid;grid-template-columns:minmax(0,1fr) 286px;gap:14px;padding:4px 14px 14px;min-height:0}
 
   /* ---------------- 主舞台 ---------------- */
+  /* ★ 2026-12-01 降临历：3D 雪地路径 + 24 格窗口 */
+  .advWrap{position:relative;margin:12px 0 4px;border-radius:16px;overflow:hidden;
+    border:1px solid rgba(150,210,255,.30);background:#05101f;
+    box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06)}
+  .advWrap canvas{display:block;width:100%;height:clamp(240px,42vh,380px);touch-action:manipulation}
+  .advTop{position:absolute;left:14px;top:12px;right:14px;pointer-events:none}
+  .advTop b{display:block;font:900 12.5px/1.25 inherit;letter-spacing:1.6px;color:#eaf4ff;
+    text-shadow:0 2px 14px rgba(90,170,255,.85)}
+  .advTop span{display:block;margin-top:5px;font:800 10px/1.2 ui-monospace,monospace;letter-spacing:1.1px;color:#a9c6e6}
+  .advLegend{position:absolute;left:14px;bottom:12px;display:flex;align-items:center;gap:6px;
+    font:800 9px/1 ui-monospace,monospace;letter-spacing:.8px;color:#b9cfe6;pointer-events:none}
+  .advLegend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:6px}
+  .advLegend i.ok{background:#ffd166;box-shadow:0 0 8px #ffd166}
+  .advLegend i.now{background:#5cf08a;box-shadow:0 0 10px #5cf08a}
+  .advLegend i.gone{background:#5b6472}
+  .advLegend i.lock{background:#2f6bb0}
+  .advOpen{position:absolute;right:14px;bottom:12px;border:0;border-radius:12px;padding:11px 16px;cursor:pointer;
+    font:900 11.5px/1.15 inherit;letter-spacing:.9px;color:#241a00;max-width:62%;text-align:center;
+    background:linear-gradient(180deg,#ffe066,#ff9f1c);box-shadow:0 5px 0 rgba(120,70,0,.55),0 10px 24px rgba(255,159,28,.35)}
+  .advOpen:active{transform:translateY(2px);box-shadow:0 3px 0 rgba(120,70,0,.55)}
+  .advOpen.off{background:linear-gradient(180deg,#3a4a5e,#25313f);color:#93a7bb;box-shadow:none;cursor:default}
+  .advDays{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin:10px 0 4px}
+  .advDay{position:relative;aspect-ratio:1/1;border-radius:9px;border:1.4px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.05);color:#dbe8f6;cursor:pointer;padding:0;font:900 11px/1 inherit;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .1s}
+  .advDay b{font:900 12px/1 inherit}
+  .advDay i{font:800 7px/1 ui-monospace,monospace;font-style:normal;letter-spacing:.4px;opacity:.8}
+  .advDay.ok{border-color:rgba(255,209,102,.75);background:rgba(255,209,102,.16);color:#ffe9a8}
+  .advDay.now{border-color:#5cf08a;background:rgba(92,240,138,.20);color:#d6ffe8;
+    box-shadow:0 0 0 1px rgba(92,240,138,.55),0 0 18px rgba(92,240,138,.45);animation:advPulse 1.7s ease-in-out infinite}
+  .advDay.gone{border-color:rgba(255,120,120,.30);background:rgba(255,90,90,.07);color:#7d8794;text-decoration:line-through}
+  .advDay.lock{opacity:.62}
+  .advDay:active{transform:scale(.95)}
+  @keyframes advPulse{0%,100%{box-shadow:0 0 0 1px rgba(92,240,138,.4),0 0 10px rgba(92,240,138,.25)}
+    50%{box-shadow:0 0 0 2px rgba(92,240,138,.9),0 0 26px rgba(92,240,138,.65)}}
+  @media (max-width:720px){
+    .advDays{grid-template-columns:repeat(8,1fr)}
+    .advWrap canvas{height:clamp(220px,34vh,300px)}
+    .advOpen{padding:9px 12px;font-size:10.5px;max-width:58%}
+  }
   .stage{min-height:0;overflow:auto;border-radius:18px;border:1px solid var(--line);
     background:linear-gradient(165deg,rgba(16,26,44,.86),rgba(8,13,24,.90));
     box-shadow:0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
@@ -74,6 +116,22 @@
   .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 42%,rgba(6,10,18,.92) 100%)}
   .cover .art{position:absolute;inset:0}
   .cover .kicker{position:absolute;left:18px;top:16px;z-index:3;display:flex;gap:8px;align-items:center}
+  /* ★ 2026-11-20 奖励截图：真实 3D 模型渲染图取代纯 CSS 画面（加载失败自动回落到 CSS 画面） */
+  .cover img.hero{position:absolute;right:0;top:0;height:100%;width:auto;object-fit:contain;z-index:1;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 24%);mask-image:linear-gradient(90deg,transparent 0%,#000 24%)}
+  .cover .scrim{position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(6,10,18,.10) 0%,rgba(6,10,18,.30) 46%,rgba(6,10,18,.92) 100%)}
+  /* ★ 2026-11-30：真正的 3D 截图在时，纯 CSS 画的礼物盒让位（图片挂掉/被隐藏时自动回来） */
+  .cover img.hero:not([style*="none"]) + .art .xbox{display:none}
+  .thumb .evshot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:8px;z-index:2}
+  .shots{display:flex;gap:10px;margin:14px 0 2px;flex-wrap:wrap}
+  .shot{position:relative;width:96px;height:96px;border-radius:12px;overflow:hidden;cursor:pointer;padding:0;
+        border:1.6px solid rgba(255,255,255,.14);background:#0b1119;transition:transform .12s,border-color .18s,box-shadow .18s}
+  .shot img{width:100%;height:100%;object-fit:cover;display:block}
+  .shot span{position:absolute;left:0;right:0;bottom:0;padding:3px 4px;font:900 7.4px/1.15 inherit;letter-spacing:.5px;
+             color:#dbe8f6;background:linear-gradient(180deg,transparent,rgba(4,8,14,.92));text-align:center;
+             white-space:normal;overflow:hidden;word-break:break-word}
+  .shot.on{border-color:var(--a);box-shadow:0 0 0 1px var(--a),0 0 18px rgba(var(--a-rgb,140,220,255),.45)}
+  .shot:active{transform:scale(.97)}
   .cover .pill{font:900 9.5px/1 inherit;letter-spacing:1.6px;padding:6px 10px;border-radius:999px;
     background:rgba(6,10,18,.62);border:1px solid rgba(255,255,255,.22);color:#fff;backdrop-filter:blur(6px)}
   .cover .pill.hot{background:linear-gradient(180deg,#ffd166,#ff9f1c);color:#2a1400;border-color:transparent;
@@ -359,30 +417,76 @@
   /* ================= 活动表（想加新活动只改这里 + COVERS） ================= */
   var EVENTS = [
     { id:'gemquests', name:'GEM QUESTS', sub:'DAILY TASKS · UP TO 4,000', theme:'gem', tag:'NEW', tasks:true,
+      shot:'gem', gallery:[{src:'gem', label:'SUPREME GEMS'}],
       reward:{ icon:'◆', title:'UP TO 4,000 GEMS', note:'MAX 500 PER DAY' },
       desc:'Do the tasks, take the gems. Six daily tasks are worth <b>500 gems a day</b>, and the milestone list keeps paying until you have collected <b>4,000 in total</b>.',
       steps:[ 'Finish tasks in game — progress updates after every match', 'Claim here before the day rolls over (daily tasks reset at 00:00)' ],
       cta:'CLAIM ALL READY' },
-    { id:'penguin', name:'PENGUIN DROP', sub:'SKIN · SMILEY', theme:'peng', tag:'NEW',
+    { id:'beta', name:'BETA REWARDS', sub:'FIGHTER · SKIN · WEAPON', theme:'beta', tag:'NEW', need:5,
+      shot:'hacker_dj', gallery:[{src:'hacker', label:'HACKER'}, {src:'hacker_dj', label:'DJ HACKER'},
+                                 {src:'kernel', label:'KERNEL PANIC'}],
+      reward:{ icon:'⌘', title:'HACKER + DJ HACKER + KERNEL PANIC', note:'PLAY 5 MATCHES · FREE' },
+      desc:'Thanks for testing the beta. Play <b>5 matches</b> — any mode, online or offline — and claim a whole Hacker kit: the <b>Hacker</b> fighter, the legendary <b>DJ Hacker</b> skin, and the <b>Kernel Panic</b> special weapon. Its Down-B drops a green code field: everyone inside is frozen in place and takes 20% over 3s, then the field collapses and throws them to random spots with a 2s SYSTEM LOCK.',
+      steps:[ 'Play 5 matches — progress is permanent (no daily reset)', 'Claim the bundle here',
+              'Equip DJ Hacker in SKINS · equip Kernel Panic in WEAPONS' ],
+      cta:'CLAIM BETA REWARDS', claimId:'beta' },
+    { id:'penguin', name:'PENGUIN DROP', sub:'SKIN · SMILEY', theme:'peng', tag:'NEW', shot:'penguin',
+      gallery:[{src:'penguin', label:'PENGUIN SKIN'}],
       reward:{ icon:'◕', title:'PENGUIN SKIN', note:'FOR SMILEY · INSTANT' },
       desc:'A round little penguin waddles in. Claim the <b>Penguin skin</b> for Smiley — big glossy eyes, an oval beak, and a belly that fits the ball perfectly.',
       steps:[ 'Claim the skin', 'Equip it: SKIN button under your fighter' ],
       cta:'CLAIM PENGUIN SKIN', claimId:'penguin' },
-    { id:'blizzard', name:'BLIZZARD RETURNS', sub:'FIGHTER · EMAIL REWARD', theme:'ice', tag:'LIMITED',
+    { id:'blizzard', name:'BLIZZARD RETURNS', sub:'FIGHTER · EMAIL REWARD', theme:'ice', tag:'LIMITED', shot:'blizzard',
+      gallery:[{src:'blizzard', label:'BLIZZARD'}],
       reward:{ icon:'❄', title:'BLIZZARD', note:'FIGHTER · NOT IN SHOP' },
       desc:'A rock statue with a frozen core. Every hit stacks <b>ICE</b>; five stacks freeze a foe solid. Never sold — the only way in is binding an email.',
       steps:[ 'Bind an email in Settings (6-digit code)', 'Claim Blizzard — permanently added to your roster' ],
       cta:'BIND EMAIL', claimId:'blizzard' },
     { id:'supply', name:'SUPPLY DROP', sub:'CHECK-IN · TASKS · SHOP', theme:'forge', tag:'NEW', points:true,
+      shot:'foundry', gallery:[{src:'foundry', label:'FOUNDRY'}, {src:'police', label:'POLICE UNIT'}],
       reward:{ icon:'⚙', title:'FOUNDRY + POLICE UNIT', note:'1,400 / 1,000 PTS' },
       desc:'Check in every day and clear the daily tasks to earn <b>SUPPLY POINTS</b>. Spend them on the <b>Foundry</b> fighter, his <b>Police Unit</b> skin — or dump the leftovers into gems and coins.',
       steps:[ 'Check in daily — 7-day streak, day 7 pays 200 points',
               'Clear the daily tasks (they reset at 00:00)',
-              'Trade points in the shop at the bottom of this page' ] }
+              'Trade points in the shop at the bottom of this page' ] },
+    { id:'advent', name:'ADVENT CALENDAR', sub:'24 DAYS · DEC 1 \u2192 DEC 24', theme:'ice', tag:'NEW', advent:true,
+      shot:'xmas_gift_gold',
+      gallery:[ {src:'xmas_gift_gold',  label:'DAY 24 · GOLD'},
+                {src:'xmas_gift_blue',  label:'BIG GEMS · BLUE'},
+                {src:'xmas_gift_green', label:'GEMS / BIG COINS'},
+                {src:'xmas_gift_purple',label:'SANTA SPARKY'},
+                {src:'xmas_gift_present',label:'THE PRESENT'} ],
+      reward:{ icon:'\ud83c\udf84', title:'A WINDOW EVERY DAY', note:'ONE PER DAY · MISSED = GONE' },
+      desc:'Twenty-four windows on a snowy trail. One of them opens every day from <b>December 1</b> to <b>December 24</b> \u2014 tap the glowing pad on the map, or hit <b>OPEN TODAY</b>. <b>You cannot go back:</b> a day you skip is closed forever, so the trail ends with whatever you managed to open. Early days hand out <b>Christmas gifts and gems</b>; the trail ends at the big present on day 24.',
+      steps:[ 'Open the game on Dec 1 \u2014 the first pad lights up on the snow map',
+              'Tap today\u2019s pad (or OPEN TODAY) once per day',
+              'Day 24 ends the trail: Gingerbread / Santa Sparky / 800 gems + 2 gift boxes' ],
+      cta:'OPEN TODAY' },
+    { id:'christmas', name:'CHRISTMAS', sub:'GIFTS · INFINITE TASKS', theme:'xmas', tag:'NEW', xmas:true,
+      /* ★ 2026-11-30：宣传图 = 礼物的真实 3D 渲染截图（每张一种光色，对应一种奖励） */
+      shot:'xmas_gift_present',
+      gallery:[ {src:'xmas_gift_present', label:'PRESENT · WHITE'},
+                {src:'xmas_gift_green',   label:'GREEN · BIG COINS / GEMS'},
+                {src:'xmas_gift_blue',    label:'BLUE · 120+ GEMS'},
+                {src:'xmas_gift_gold',    label:'GOLD · GINGERBREAD'},
+                {src:'xmas_gift_purple',  label:'PURPLE · SANTA SPARKY'} ],
+      reward:{ icon:'\ud83c\udf84', title:'COINS · GEMS · EVENT GEAR', note:'ONE GIFT EVERY 3 TASKS' },
+      desc:'The Christmas camp never runs out of work: <b>5 tasks are always live</b>, and clearing <b>any 3</b> refreshes the list and hands you a <b>gift</b>. Gifts open automatically — a 3D present in the snow that you tap <b>5 times</b>. The light that leaks out is the reward: <b style="color:#ffffff">white = coins</b>, <b style="color:#5cf08a">green = a big coin drop or a few gems</b>, <b style="color:#4aa8ff">blue = a huge gem drop</b>, <b style="color:#b47bff">purple = Santa Sparky</b>, <b style="color:#ffd166">gold = Gingerbread</b>.',
+      steps:[ 'Play matches — task progress updates after every match',
+              'Clear any 3 of the 5 live tasks → new set + 1 gift',
+              'Tap the present 5 times: coins, gems, the EVENT fighter Gingerbread (5%) or the EVENT skin Santa Sparky (5%)' ],
+      cta:'OPEN GIFT' }
   ];
 
   /* 封面（纯 CSS 画面，不用任何图片请求） */
   var COVERS = {
+    beta: '<div class="art" style="position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 62%, #0d3320 0%, #04120c 72%)">'
+      + '<div style="position:absolute;left:50%;top:62%;width:158px;height:158px;margin:-79px 0 0 -79px;border-radius:50%;border:3px solid rgba(92,255,157,.9);box-shadow:0 0 28px rgba(92,255,157,.55),inset 0 0 24px rgba(92,255,157,.22)"></div>'
+      + '<div style="position:absolute;left:50%;top:62%;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;border:2px dashed rgba(182,255,216,.75)"></div>'
+      + '<div style="position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);font:900 24px/1 ui-monospace,monospace;color:#d6ffe8;text-shadow:0 0 16px #3dff92">&lt;/&gt;</div>'
+      + '<div style="position:absolute;left:9%;top:14%;font:800 10px/1.35 ui-monospace,monospace;color:rgba(146,255,196,.7);letter-spacing:1px">01001010<br>01101000<br>10110010</div>'
+      + '<div style="position:absolute;right:8%;bottom:12%;text-align:right;font:900 11px/1.3 ui-monospace,monospace;color:rgba(182,255,216,.9);letter-spacing:1.4px">KERNEL<br>PANIC</div>'
+      + '<div style="position:absolute;left:12%;bottom:16%;width:34px;height:34px;border-radius:6px;background:rgba(61,255,146,.22);border:2px solid rgba(92,255,157,.85)"></div></div>',
     ice: '<div class="art ice"><div class="statue"></div><div class="shard h1"></div><div class="shard h2"></div>'
        + '<div class="shard h3"></div><div class="eye"></div><div class="eye r"></div>'
        + '<div class="spark s1"></div><div class="spark s2"></div><div class="spark s3"></div></div>',
@@ -397,17 +501,32 @@
        + '<div class="flake" style="left:48%;top:58%;animation-delay:2.6s">❄</div></div>',
     forge: '<div class="art forge"><div class="gear g1"></div><div class="gear g2"></div>'
        + '<div class="beam"></div><div class="crate"></div>'
-       + '<div class="spark s1"></div><div class="spark s2"></div><div class="spark s3"></div></div>'
+       + '<div class="spark s1"></div><div class="spark s2"></div><div class="spark s3"></div></div>',
+    xmas: '<div class="art" style="position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 30%,#17304f 0%,#050a14 72%)">'
+       /* ★ 2026-11-30：有 3D 截图时这段纯 CSS 礼物盒自动让位（下面 .xbox 的隐藏规则） */
+       + '<div class="xbox">'
+       + '<div style="position:absolute;left:50%;top:62%;width:118px;height:96px;margin:-46px 0 0 -59px;border-radius:8px;background:linear-gradient(160deg,#c62828,#8e1b1b);box-shadow:0 14px 30px rgba(0,0,0,.55)"></div>'
+       + '<div style="position:absolute;left:50%;top:62%;width:130px;height:20px;margin:-58px 0 0 -65px;border-radius:6px;background:linear-gradient(160deg,#d84a45,#a02020)"></div>'
+       + '<div style="position:absolute;left:50%;top:62%;width:13px;height:104px;margin:-56px 0 0 -6px;background:linear-gradient(180deg,#ffd166,#b8860b)"></div>'
+       + '<div style="position:absolute;left:50%;top:62%;width:124px;height:13px;margin:-18px 0 0 -62px;background:linear-gradient(180deg,#ffd166,#b8860b)"></div>'
+       + '<div style="position:absolute;left:50%;top:44%;width:44px;height:24px;margin-left:-22px;border-radius:50%;border:6px solid #ffd166;border-bottom-color:transparent"></div>'
+       + '</div>'
+       + '<div style="position:absolute;left:9%;top:11%;font:900 15px/1 system-ui;color:rgba(220,240,255,.8)">\u2744</div>'
+       + '<div style="position:absolute;right:12%;top:24%;font:900 19px/1 system-ui;color:rgba(220,240,255,.62)">\u2744</div>'
+       + '<div style="position:absolute;left:23%;bottom:13%;font:900 12px/1 system-ui;color:rgba(220,240,255,.5)">\u2744</div></div>'
   };
   var THEMES = {
     ice:{ a:'#8fd8ff', a2:'#dff4ff' },
     gem:{ a:'#b98cff', a2:'#ffe9b8' },
     peng:{ a:'#8affd6', a2:'#d8fff2' },
-    forge:{ a:'#ff9f1c', a2:'#ffe1a8' }
+    forge:{ a:'#ff9f1c', a2:'#ffe1a8' },
+    beta:{ a:'#5cff9d', a2:'#d6ffe8' },
+    xmas:{ a:'#ff8a8a', a2:'#b6ffd8' }
   };
 
-  var st = { ready:false, email:false, owns:false, hasSkin:false, gems:0, claims:{}, quests:null, points:null };
+  var st = { ready:false, email:false, owns:false, hasSkin:false, gems:0, claims:{}, quests:null, points:null, beta:null, xmas:null };
   var cur = EVENTS[0].id;
+  var galSel = {};                       // ★ 每个活动「上次点开的截图索引」：状态刷新重绘后不会被重置回第一张
   var stage = document.getElementById('stage');
   var listEl = document.getElementById('list');
   var hintEl = document.getElementById('hint');
@@ -422,12 +541,16 @@
     return (p.tasks || []).some(function(t){ return !t.claimed && t.prog >= t.goal; });
   }
   function claimed(e){
+    if (e.xmas) return false;                                    // 无限任务：永不「已完成」
+    if (e.need) return !!(st.beta && st.beta.claimed);            // ★ 进度型活动（Beta Rewards）
     if (e.points) return false;                                  // 商店常年开放，永不「已完成」
     if (e.tasks) { var rows = questRows(); return rows.length > 0 && rows.every(function(r){ return r.claimed; }); }
     if (e.claimId === 'blizzard') return !!st.owns;
     return !!(st.claims && st.claims[e.claimId]);
   }
   function ready(e){
+    if (e.xmas) return !!st.xmas;
+    if (e.need) return !!(st.beta && (st.beta.played | 0) >= e.need);
     if (e.points) return !!st.points;
     if (e.tasks) return !!st.quests;
     if (e.claimId === 'blizzard') return !!st.email;
@@ -446,16 +569,23 @@
     var cappedNow = !!st.quests && (st.quests.dayLeft <= 0 || st.quests.totalLeft <= 0);
     listEl.innerHTML = EVENTS.map(function(e){
       var on = (e.id === cur), done = claimed(e);
-      var reward = e.points ? ('⚙ ' + (st.points ? (st.points.bal | 0) : 0) + ' PTS')
+      var reward = e.xmas ? ('\ud83c\udf81 ' + (st.xmas ? (st.xmas.gifts | 0) : 0) + (((st.xmas ? st.xmas.gifts : 0) | 0) === 1 ? ' GIFT' : ' GIFTS'))
+        : e.points ? ('⚙ ' + (st.points ? (st.points.bal | 0) : 0) + ' PTS')
         : (e.tasks && st.quests)
         ? ('◆ ' + (st.quests.total | 0) + ' / ' + (st.quests.totalCap | 0) + ' GEMS')
         : e.reward.title;
       var flag = done ? '<span class="flag done">DONE</span>'
+               : (e.xmas && st.xmas && (st.xmas.pending || []).length) ? '<span class="flag new">GIFT</span>'
+               : e.xmas ? ('<span class="flag">' + (st.xmas ? (st.xmas.done | 0) : 0) + '/' + ((st.xmas && st.xmas.need) || 3) + '</span>')
+               : (e.need && !ready(e)) ? ('<span class="flag">' + (((st.beta && (st.beta.played | 0)) || 0)) + '/' + e.need + '</span>')
+               : (e.need && ready(e)) ? '<span class="flag new">CLAIM</span>'
                : (e.points && ptsAnyReady()) ? '<span class="flag new">CLAIM</span>'
                : (e.tasks && anyReady() && !cappedNow) ? '<span class="flag new">CLAIM</span>'
                : (e.tag === 'NEW' ? '<span class="flag new">NEW</span>' : '');
       return '<button class="ev' + (on ? ' on' : '') + '" data-id="' + e.id + '">'
-        + '<span class="thumb"><span class="art ' + (e.theme === 'gem' ? 'gem' : e.theme === 'peng' ? 'peng' : 'ice') + '">'
+        + '<span class="thumb">' + (e.shot ? ('<img class="evshot" src="shots/' + e.shot + '.webp?v=1" alt="" '
+            + 'onerror="this.style.display=&quot;none&quot;">') : '')
+        + '<span class="art ' + (e.theme === 'gem' ? 'gem' : e.theme === 'peng' ? 'peng' : 'ice') + '">'
         + (e.theme === 'forge' ? '<i style="position:absolute;inset:0;background:linear-gradient(160deg,#2a1a0c,#12161f)"></i><i style="position:absolute;left:10px;top:12px;width:30px;height:30px;border-radius:50%;background:conic-gradient(#ffcf7a,#a8661a 18%,#ffcf7a 32%,#7a4512 52%,#ffcf7a 68%,#a8661a 84%,#ffcf7a);box-shadow:0 0 12px rgba(255,150,40,.55)"></i><i style="position:absolute;left:19px;top:21px;width:12px;height:12px;border-radius:50%;background:#12161f"></i>' : e.theme === 'gem' ? '<i class="gem gm1" style="width:30px;height:34px;left:10px;bottom:6px;position:absolute;clip-path:polygon(50% 0,100% 34%,50% 100%,0 34%);background:linear-gradient(160deg,#e6f7ff,#9fdcff 40%,#4aa6e8)"></i><i class="gem gm2" style="width:20px;height:24px;left:28px;bottom:2px;position:absolute;clip-path:polygon(50% 0,100% 34%,50% 100%,0 34%);background:linear-gradient(160deg,#ffe9b8,#ffd166)"></i>'
           : e.theme === 'peng' ? '<i style="position:absolute;inset:0;background:linear-gradient(160deg,#0f2c3a,#0a1a26)"></i><i style="position:absolute;left:12px;top:14px;width:26px;height:26px;border-radius:50%;background:#fff"></i><i style="position:absolute;left:18px;top:22px;width:6px;height:7px;border-radius:50%;background:#0b1018"></i><i style="position:absolute;left:27px;top:22px;width:6px;height:7px;border-radius:50%;background:#0b1018"></i><i style="position:absolute;left:24px;top:31px;width:9px;height:6px;border-radius:50%;background:#ffb43a"></i>'
           : '<i style="position:absolute;inset:0;background:linear-gradient(160deg,#12314c,#0a1a2c)"></i><i style="position:absolute;left:16px;top:12px;width:22px;height:32px;border-radius:12px 12px 6px 6px;background:linear-gradient(165deg,#dff4ff,#8fc9e9 45%,#3d7ea6)"></i>')
@@ -469,8 +599,12 @@
   function renderStage(){
     var e = evById(cur);
     setTheme(e);
-    if (e.points) { renderPoints(e); return; }        // 积分活动页（签到/任务/商店）
-    if (e.tasks) { renderQuests(e); return; }        // 宝石任务页有自己的一套版式
+    /* ★ 2026-12-01：换页先拆掉降临历的 3D（canvas 会被 innerHTML 换掉，不拆就是漏 WebGL 上下文） */
+    if (window.ADV3D) { try { window.ADV3D.unmount(); } catch (e0) {} }
+    if (e.advent) { renderAdvent(e); return; }
+    if (e.xmas) { renderXmas(e); return; }                           // 圣诞活动页（无限任务 + 礼物）
+    if (e.points) { renderPoints(e); decorateGallery(e); return; }   // 积分活动页（签到/任务/商店）
+    if (e.tasks) { renderQuests(e); decorateGallery(e); return; }    // 宝石任务页有自己的一套版式
     var done = claimed(e), rd = ready(e);
     var rewardCls = done ? 'rw done' : 'rw';
     var steps = e.steps.map(function(s, i){
@@ -483,10 +617,24 @@
     else if (!st.ready) { ctaTxt = 'LOADING…'; disabled = true; note = 'Connecting to your account…'; }
     else if (!rd) { ctaTxt = e.cta; note = 'No email bound yet — that is the only requirement.'; }
     else if (e.claimId === 'blizzard') { ctaTxt = 'CLAIM BLIZZARD'; note = 'Email bound ✓ — claim your reward.'; }
+    else if (e.need) {
+      var bp = (st.beta && (st.beta.played | 0)) || 0;
+      var left = Math.max(0, e.need - bp);
+      ctaTxt = left > 0 ? ('PLAY ' + left + ' MORE MATCH' + (left > 1 ? 'ES' : '')) : e.cta;
+      disabled = left > 0;
+      note = left > 0 ? ('Progress: ' + bp + ' / ' + e.need + ' matches played') : 'All 5 matches done — claim your bundle.';
+    }
     else { ctaTxt = e.cta; note = 'One claim per account · added instantly.'; }
 
+    var _gal = e.gallery || [];
+    var _sel = galSelOf(e);
+    var _hero = (_gal.length ? ('shots/' + _gal[_sel].src + '.webp?v=1')
+                            : (e.shot ? ('shots/' + e.shot + '.webp?v=1') : ''));
     stage.innerHTML =
-      '<div class="cover">' + (COVERS[e.theme] || COVERS.ice)
+      '<div class="cover">'
+      + (_hero ? ('<img class="hero" id="heroShot" src="' + _hero + '" alt="" onerror="this.style.display=&quot;none&quot;">') : '')
+      + (COVERS[e.theme] || COVERS.ice)
+      + (_hero ? '<div class="scrim"></div>' : '')
       + '<div class="kicker"><span class="pill hot">' + (e.tag === 'NEW' ? 'NEW EVENT' : e.tag) + '</span>'
       + '<span class="pill">' + e.sub + '</span></div>'
       + '<div class="bigReward"><b>' + e.reward.title + '</b><span>REWARD · ' + e.reward.note + '</span></div>'
@@ -494,14 +642,47 @@
       + '<div class="body">'
       + '<div class="title"><h1>' + e.name + '</h1><div class="sub">' + e.sub + '</div></div>'
       + '<p class="desc">' + e.desc + '</p>'
+      + (function(){
+          if (!_gal.length) return '';
+          var h = '<div class="shots">';
+          for (var gi = 0; gi < _gal.length; gi++) {
+            h += '<button class="shot' + (gi === _sel ? ' on' : '') + '" data-shot="' + gi + '">'
+              + '<img src="shots/' + _gal[gi].src + '.webp?v=1" alt="' + _gal[gi].label + '">'
+              + '<span>' + _gal[gi].label + '</span></button>';
+          }
+          return h + '</div>';
+        })()
       + '<div class="rewardRow"><div class="' + rewardCls + '"><div class="ic">' + e.reward.icon + '</div>'
       + '<div class="t"><b>' + e.reward.title + '</b><span>' + (done ? 'CLAIMED' : e.reward.note) + '</span></div></div></div>'
+      + (e.need ? ('<div style="margin:14px 0 2px;padding:10px 12px;border-radius:12px;'
+          + 'background:rgba(92,255,157,.10);border:1px solid rgba(92,255,157,.45)">'
+          + '<div style="display:flex;justify-content:space-between;font:900 11px/1.4 ui-monospace,monospace;'
+          + 'letter-spacing:1.2px;color:#b6ffd8"><span>MATCHES PLAYED</span><b>' + ((st.beta && (st.beta.played | 0)) || 0)
+          + ' / ' + e.need + '</b></div>'
+          + '<div style="height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:7px">'
+          + '<i style="display:block;height:100%;width:' + Math.min(100, (((st.beta && (st.beta.played | 0)) || 0) / e.need * 100)) + '%;'
+          + 'background:linear-gradient(90deg,#3dff92,#b6ffd8)"></i></div></div>') : '')
       + '<div class="steps">' + steps + '</div>'
       + '<div class="cta"><button class="btn' + (ghost ? ' ghost' : '') + '" id="mainBtn"' + (disabled ? ' disabled' : '') + '>' + ctaTxt + '</button></div>'
       + '<div class="state" id="state">' + (done ? 'Blizzard is in your roster. <span class="badge">CLAIMED</span>' : note) + '</div>'
       + '<div class="foot">Trophies, coins, gems and unlocked fighters are stored on the server. Binding an email also lets you play the same account on another device.</div>'
       + '</div>';
 
+    /* ★ 截图预览：点小图换大图 */
+    var heroImg = document.getElementById('heroShot');
+    var galBtns = stage.querySelectorAll('.shot[data-shot]');
+    for (var gb = 0; gb < galBtns.length; gb++) {
+      galBtns[gb].onclick = (function (b) {
+        return function () {
+          var gidx = +(b.getAttribute('data-shot') || 0);
+          var g = _gal[gidx];
+          if (!g) return;
+          galSel[e.id] = gidx;
+          if (heroImg) { heroImg.style.display = ''; heroImg.src = 'shots/' + g.src + '.webp?v=1'; }
+          for (var k = 0; k < galBtns.length; k++) galBtns[k].className = 'shot' + (galBtns[k] === b ? ' on' : '');
+        };
+      })(galBtns[gb]);
+    }
     var btn = document.getElementById('mainBtn');
     btn.onclick = function () {
       if (!st.ready || claimed(e)) return;
@@ -512,8 +693,65 @@
     };
   }
 
+  /* ★ 2026-11-20 截图预览：三个 renderer（活动页 / 宝石任务页 / 积分页）共用同一套 hero + 缩略图条 */
+  function galSelOf(e){
+    var g = e.gallery || []; if (!g.length) return 0;
+    if (galSel[e.id] === undefined) {                 // 默认选中「活动主推的那张」而不是永远第一张
+      var d0 = 0;
+      for (var i = 0; i < g.length; i++) if (g[i].src === e.shot) { d0 = i; break; }
+      galSel[e.id] = d0;
+    }
+    return Math.min(g.length - 1, Math.max(0, galSel[e.id] | 0));
+  }
+  function heroSrcOf(e){ var g = e.gallery || []; if (g.length) return 'shots/' + g[galSelOf(e)].src + '.webp?v=1';
+                         return e.shot ? ('shots/' + e.shot + '.webp?v=1') : ''; }
+  function heroHtml(e){
+    var src = heroSrcOf(e);
+    return src ? ('<img class="hero" id="heroShot" src="' + src + '" alt="" onerror="this.style.display=&quot;none&quot;">') : '';
+  }
+  function galHtml(e){
+    var g = e.gallery || []; if (!g.length) return '';
+    var sel = galSelOf(e), h = '<div class="shots">';
+    for (var i = 0; i < g.length; i++) {
+      h += '<button class="shot' + (i === sel ? ' on' : '') + '" data-shot="' + i + '">'
+        + '<img src="shots/' + g[i].src + '.webp?v=1" alt="' + g[i].label + '">'
+        + '<span>' + g[i].label + '</span></button>';
+    }
+    return h + '</div>';
+  }
+  function bindGal(e){
+    var g = e.gallery || []; if (!g.length) return;
+    var btns = stage.querySelectorAll('.shot[data-shot]');
+    var hero = document.getElementById('heroShot');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].onclick = (function (b) {
+        return function () {
+          var idx = +(b.getAttribute('data-shot') || 0);
+          if (!g[idx]) return;
+          galSel[e.id] = idx;
+          if (hero) { hero.style.display = ''; hero.src = 'shots/' + g[idx].src + '.webp?v=1'; }
+          for (var k = 0; k < btns.length; k++) btns[k].className = 'shot' + (btns[k] === b ? ' on' : '');
+        };
+      })(btns[i]);
+    }
+  }
+  /* 后置装饰：积分页 / 宝石任务页没有自己的模板槽位，就在渲染完之后把预览条插到描述下面 */
+  function decorateGallery(e){
+    var body = stage.querySelector('.body'); if (!body) return;
+    if (!(e.gallery && e.gallery.length)) return;
+    if (!body.querySelector('.shots')) {
+      var wrap = document.createElement('div');
+      wrap.innerHTML = galHtml(e);
+      var desc = body.querySelector('.desc');
+      var node = wrap.firstChild;
+      if (desc && desc.parentNode) desc.parentNode.insertBefore(node, desc.nextSibling);
+      else body.insertBefore(node, body.firstChild);
+    }
+    bindGal(e);
+  }
+
   function coverFor(e){
-    return '<div class="cover">' + (COVERS[e.theme] || COVERS.ice)
+    return '<div class="cover">' + heroHtml(e) + (COVERS[e.theme] || COVERS.ice) + (heroSrcOf(e) ? '<div class="scrim"></div>' : '')
       + '<div class="kicker"><span class="pill hot">' + (e.tag === 'NEW' ? 'NEW EVENT' : e.tag) + '</span>'
       + '<span class="pill">' + e.sub + '</span></div>'
       + '<div class="bigReward"><b>' + e.reward.title + '</b><span>REWARD · ' + e.reward.note + '</span></div>'
@@ -575,6 +813,165 @@
       var ids = rows.filter(function(r){ return r.ready; }).map(function(r){ return r.id; });
       ids.forEach(function(id, k){ setTimeout(function(){ claimTask(id); }, k * 300); });
     };
+  }
+
+  /* ================= ★ 2026-12-01 ADVENT CALENDAR：24 天雪地路径（3D 由 ADV3D 画） ================= */
+  var ADV_HINT = 'Connecting to your account…';
+  function renderAdvent(e){
+    var s = st.advent;
+    if (!s) {
+      stage.innerHTML = coverFor(e) + '<div class="body">'
+        + '<div class="title"><h1>' + e.name + '</h1><div class="sub">' + e.sub + '</div></div>'
+        + '<div class="state">' + ADV_HINT + '</div></div>';
+      return;
+    }
+    var t = s.today | 0, openDay = s.openDay | 0;
+    var tLeft = s.remaining | 0;
+    /* 24 个窗口：已开=金 / 今天=绿(可开) / 错过=灰红 / 未来=暗蓝 */
+    var chips = '';
+    for (var i = 1; i <= (s.total || 24); i++) {
+      var k, tip;
+      if (s.claimed.indexOf(i) >= 0) { k = 'ok'; tip = '\u2713'; }
+      else if (i === openDay) { k = 'now'; tip = 'OPEN'; }
+      else if (i < t) { k = 'gone'; tip = '\u2715'; }
+      else { k = 'lock'; tip = i; }
+      var rw = (s.rewards && s.rewards[i - 1]) ? s.rewards[i - 1].label : '';
+      chips += '<button class="advDay ' + k + '" data-d="' + i + '" title="' + rw + '">'
+        + '<b>' + i + '</b><i>' + tip + '</i></button>';
+    }
+    var head;
+    if (t < 1) head = 'OPENS DEC 1 \u00b7 1 WINDOW A DAY';
+    else if (openDay) head = 'DAY ' + openDay + ' IS OPEN \u00b7 ' + (s.rewards && s.rewards[openDay - 1] ? s.rewards[openDay - 1].label : '');
+    else if (t > 24) head = 'THE TRAIL IS CLOSED \u00b7 YOU OPENED ' + (s.done | 0) + ' / 24';
+    else head = 'DAY ' + t + ' ALREADY OPENED \u00b7 COME BACK TOMORROW';
+    var btn = openDay
+      ? '<button class="advOpen" id="advOpen">OPEN DAY ' + openDay + ' \u00b7 '
+        + (s.rewards && s.rewards[openDay - 1] ? s.rewards[openDay - 1].label : '') + '</button>'
+      : '<button class="advOpen off" id="advOpen" disabled>'
+        + (t > 24 ? 'TRAIL CLOSED' : (t < 1 ? 'OPENS DEC 1' : 'TODAY IS DONE \u00b7 COME BACK TOMORROW')) + '</button>';
+    stage.innerHTML = coverFor(e)
+      + '<div class="body">'
+      + '<div class="title"><h1>' + e.name + '</h1><div class="sub">' + e.sub + '</div></div>'
+      + '<div class="advWrap">'
+      +   '<canvas id="advCanvas"></canvas>'
+      +   '<div class="advTop"><b>' + head + '</b>'
+      +     '<span>' + (s.done | 0) + ' opened \u00b7 ' + ((s.missed || []).length) + ' missed \u00b7 '
+      +     (t < 1 ? 'starts in Dec 1' : (t > 24 ? 'ended' : 'day ' + t + ' / 24')) + '</span></div>'
+      +   '<div class="advLegend"><i class="ok"></i>opened<i class="now"></i>today<i class="gone"></i>missed<i class="lock"></i>locked</div>'
+      +   btn
+      + '</div>'
+      + '<p class="desc">' + e.desc + '</p>'
+      + '<div class="advDays">' + chips + '</div>'
+      + '<div class="caps">'
+      +   '<div class="cap"><b>WINDOWS OPEN<i>' + (s.done | 0) + '</i></b><small>OF 24 \u00b7 ONE PER DAY</small></div>'
+      +   '<div class="cap"><b>MISSED<i>' + ((s.missed || []).length) + '</i></b><small>CLOSED FOREVER</small></div>'
+      +   '<div class="cap"><b>TO THE GIFT<i>' + (tLeft > 0 ? tLeft + ' DAYS' : 'NOW') + '</i></b><small>DAY 24 \u00b7 GRAND PRESENT</small></div>'
+      + '</div>'
+      + '<div class="state">Tap the glowing pad on the snow map (or the button). One window per day \u2014 '
+      + 'a day you skip is gone forever, there is no catch-up.</div>'
+      + '</div>';
+    try { decorateGallery(e); } catch (e1) {}
+    /* 3D 雪地路径 */
+    var cv = document.getElementById('advCanvas');
+    if (cv && window.ADV3D) {
+      try {
+        window.ADV3D.mount(cv, s, function (d) {
+          if (d === (s.openDay | 0)) claimAdvent(d);
+        });
+      } catch (e2) { window.__adv3dErr = String((e2 && e2.message) || e2); }
+    }
+    var b = document.getElementById('advOpen');
+    if (b) b.onclick = function () { if (openDay) claimAdvent(openDay); };
+    var ds = stage.querySelectorAll('.advDay');
+    for (var q = 0; q < ds.length; q++) {
+      ds[q].onclick = (function (el) {
+        return function () {
+          var d = +(el.getAttribute('data-d') || 0);
+          if (d === (s.openDay | 0)) claimAdvent(d);
+          else post({ type:'sb-event-state' });   // 其它格子只刷新，不领奖
+        };
+      })(ds[q]);
+    }
+  }
+  function claimAdvent(d){
+    post({ type:'sb-event-claim', id:'advent', d: d });
+    var b = document.getElementById('advOpen');
+    if (b) { b.disabled = true; b.textContent = 'OPENING\u2026'; }
+    setTimeout(function(){ post({ type:'sb-event-state' }); }, 900);
+    setTimeout(function(){ post({ type:'sb-event-state' }); }, 2200);
+  }
+
+  /* ================= ★ 2026-11-27 CHRISTMAS：无限任务 + 礼物（数据来自游戏内的 __xmas） ================= */
+  function renderXmas(e){
+    var x = st.xmas;
+    if (!x) {
+      stage.innerHTML = coverFor(e) + '<div class="body">'
+        + '<div class="title"><h1>' + e.name + '</h1><div class="sub">' + e.sub + '</div></div>'
+        + '<div class="state">Connecting to your account…</div></div>';
+      return;
+    }
+    var done = x.done | 0, need = x.need || 3, pending = (x.pending || []).length;
+    var batch = x.batch || [], left = Math.max(0, need - done);
+    var rows = batch.map(function(t){
+      var pct = t.goal ? Math.min(100, Math.round(t.prog / t.goal * 100)) : 0;
+      return '<div class="qrow' + (t.done ? ' done' : '') + '">'
+        + '<div class="qi">' + (t.done ? '\u2713' : '\u2744') + '</div>'
+        + '<div class="qm"><b>' + t.label + '</b><div class="pg">'
+        + '<div class="track"><u style="width:' + pct + '%"></u></div>'
+        + '<span>' + t.prog + ' / ' + t.goal + '</span></div></div>'
+        + '<div class="rew">' + (t.done ? 'DONE' : '\u2026') + '</div></div>';
+    }).join('');
+    /* 三个进度点：清楚看到「还差几个任务」 */
+    var pips = '';
+    for (var i = 0; i < need; i++) pips += '<i style="display:inline-block;width:26px;height:7px;border-radius:4px;margin-right:5px;'
+      + 'background:' + (i < done ? '#8ef06a' : 'rgba(255,255,255,.16)') + '"></i>';
+    /* 奖池一览：和礼物里真实的档位/概率一致（★ 颜色 = 礼物开出来的那束光） */
+    var PZ = [['36%','400–600 COINS · WHITE','#ffffff'], ['25%','900–1,300 COINS · WHITE','#ffffff'],
+              ['15%','2,000–2,600 COINS · GREEN','#5cf08a'], ['10%','40–60 GEMS · GREEN','#5cf08a'],
+              ['4%','120–160 GEMS · BLUE','#4aa8ff'], ['5%','GINGERBREAD · GOLD','#ffd166'],
+              ['5%','SANTA SPARKY · PURPLE','#b47bff']];
+    var chips = PZ.map(function(z){
+      return '<span style="display:inline-flex;align-items:baseline;gap:6px;padding:6px 10px;margin:0 6px 6px 0;'
+        + 'border-radius:9px;border:1px solid ' + z[2] + '55;background:' + z[2] + '14;font:700 11px/1 system-ui;color:' + z[2] + '">'
+        + z[0] + '<b style="font:600 10.5px/1 system-ui;color:#cfd8e6">' + z[1] + '</b></span>';
+    }).join('');
+    stage.innerHTML = coverFor(e)
+      + '<div class="body">'
+      + '<div class="title"><h1>' + e.name + '</h1><div class="sub">' + e.sub + '</div></div>'
+      + '<p class="desc">' + e.desc + '</p>'
+      /* 有礼物时：最显眼的一条 */
+      + (pending
+          ? '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border-radius:14px;'
+            + 'background:linear-gradient(100deg,rgba(255,90,90,.22),rgba(255,209,102,.10));border:1px solid rgba(255,120,120,.55);margin:12px 0">'
+            + '<div style="font:900 15px/1 system-ui;letter-spacing:1px;color:#ffd9a0">\uD83C\uDF81 ' + pending
+            + ' GIFT' + (pending > 1 ? 'S' : '') + ' READY</div>'
+            + '<div style="font:600 11.5px/1.4 system-ui;color:#cfd8e6;flex:1;min-width:180px">'
+            + 'Tap the present 5 times to open it \u2014 the light colour tells the rarity.</div>'
+            + '<button class="btn" id="xmasGift" style="min-width:170px">OPEN GIFT \u00b7 ' + pending + '</button></div>'
+          : '')
+      + '<div class="caps">'
+      +   '<div class="cap"><b>GIFTS<i>' + (x.gifts | 0) + '</i></b>'
+      +     '<small>EVERY 3 TASKS \u00b7 AUTO-OPENED</small></div>'
+      +   '<div class="cap"><b>THIS SET<i>' + done + ' / ' + need + '</i></b><div style="margin:7px 0 6px">' + pips + '</div>'
+      +     '<small>' + (left ? left + ' MORE \u2192 NEW TASKS + 1 GIFT' : 'READY \u2192 NEW TASKS + 1 GIFT') + '</small></div>'
+      +   '<div class="cap"><b>NEXT GIFT<i>' + (pending ? 'NOW' : left + ' TASK' + (left > 1 ? 'S' : '')) + '</i></b>'
+      +     '<small>TASKS ARE ENDLESS \u2014 THE LIST REFRESHES</small></div>'
+      + '</div>'
+      + '<div class="qt"><h4>WHAT\u2019S INSIDE</h4><div style="margin:2px 0 4px">' + chips + '</div></div>'
+      + '<div class="qt"><h4>LIVE TASKS \u00b7 ' + done + ' / ' + need + ' CLEARED</h4>' + rows + '</div>'
+      + '<div class="state">Progress counts after every match (knockouts, wins, damage, Final Smashes, online games). '
+      + 'Clear any ' + need + ' tasks and the five refresh instantly with a gift.</div>'
+      + '<div class="foot">Event rewards: coins, gems, the EVENT fighter <b>Gingerbread</b> and the EVENT skin '
+      + '<b>Santa Sparky</b> \u2014 both 5% per gift. Duplicates convert to gems.</div>'
+      + '</div>';
+    var g = document.getElementById('xmasGift');
+    if (g) g.onclick = function(){
+      post({ type:'sb-xmas-gift' });
+      g.disabled = true; g.textContent = 'OPENING\u2026';
+      setTimeout(function(){ post({ type:'sb-event-state' }); }, 1500);
+    };
+    /* ★ 2026-11-30：礼物的 3D 截图画廊（点缩略图换主图；状态重绘后保留上次选中的那张） */
+    try { decorateGallery(e); } catch (e) {}
   }
 
   /* ================= ★ SUPPLY DROP：签到 + 每日任务 + 积分商店 ================= */
@@ -708,8 +1105,11 @@
     st.hasSkin = !!d.hasSkin;
     st.gems = Number(d.gems) || 0;
     st.claims = d.claims || {};
+    st.beta = d.beta || null;
     if (d.quests) st.quests = d.quests;
     if (d.points) st.points = d.points;
+    st.xmas = d.xmas || st.xmas;
+    st.advent = d.advent || st.advent;   // ★ 2026-12-01 降临历
     st.ready = true;
     renderAll();
   });
@@ -731,6 +1131,246 @@
     setTimeout(function(){ if (!st.ready) { st.ready = true; renderAll(); } }, 1400);
   }
 })();
+</script>
+<!-- ★ 2026-12-01 降临历的 3D 雪地路径（three.js，从 ../vendor 引；只在这个页面用，独立 module） -->
+<script type="module">
+import * as THREE from '../vendor/three.module.js';
+
+/* 雪地 + 24 个小点连成一条小路 + 尽头的礼物盒；镜头缓慢环绕。
+   mount(canvas, state, onPick)：state = {today, openDay, claimed[], missed[], total}
+   点「今天」那个点会回调 onPick(day)。探针：window.ADV3D.probe()。 */
+const ADV3D = (() => {
+  let renderer = null, scene = null, cam = null, raf = 0, mounted = false;
+  let pads = [], gift = null, snow = null, snowV = null, ray = null, pickCb = null, st = null;
+  let t0 = 0, hoverDay = 0, W = 0, H = 0;
+
+  const PATH_N = 24;
+  /* 蛇形上山的小路：z 从近到远，x 左右摆 */
+  const padPos = (i) => {
+    const k = i / (PATH_N - 1);
+    const z = 6.2 - k * 13.4;
+    const x = Math.sin(k * Math.PI * 2.15) * 5.0 * (1 - k * 0.28);
+    return { x, z };
+  };
+
+  function makeGift() {
+    const g = new THREE.Group();
+    const box = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.6, 2.1),
+      new THREE.MeshStandardMaterial({ color: 0xbf2f2b, roughness: .55, metalness: .1, flatShading: true }));
+    box.position.y = .8; g.add(box);
+    const rib = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: .3, metalness: .85, emissive: 0x5a3a00, emissiveIntensity: .6 });
+    const r1 = new THREE.Mesh(new THREE.BoxGeometry(2.16, 1.66, .34), rib); r1.position.y = .8; g.add(r1);
+    const r2 = new THREE.Mesh(new THREE.BoxGeometry(.34, 1.66, 2.16), rib); r2.position.y = .8; g.add(r2);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(2.3, .4, 2.3),
+      new THREE.MeshStandardMaterial({ color: 0xd23a35, roughness: .5, metalness: .14, flatShading: true }));
+    lid.position.y = 1.78; g.add(lid);
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(.26, .075, 8, 16), rib);
+    bow.position.set(-.24, 2.12, 0); bow.rotation.z = .5; g.add(bow);
+    const bow2 = bow.clone(); bow2.position.x = .24; bow2.rotation.z = -.5; g.add(bow2);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(.14, 12, 10), rib); knot.position.y = 2.06; g.add(knot);
+    return g;
+  }
+
+  function mkPad(i) {
+    const { x, z } = padPos(i);
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(.52, .58, .16, 22),
+      new THREE.MeshStandardMaterial({ color: 0x2f6bb0, roughness: .5, metalness: .2, emissive: 0x102a44, emissiveIntensity: .8 }));
+    disc.position.y = .1; g.add(disc);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(.24, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0x8fc4ff }));
+    dot.position.y = .42; g.add(dot);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(.42, .035, 6, 26),
+      new THREE.MeshBasicMaterial({ color: 0x9fd4ff, transparent: true, opacity: .55 }));
+    halo.rotation.x = Math.PI / 2; halo.position.y = .2; g.add(halo);
+    scene.add(g);
+    return { g, disc, dot, halo, day: i + 1, x, z, hit: disc };
+  }
+
+  function paintPad(p) {
+    const s = st || {};
+    const claimed = (s.claimed || []).indexOf(p.day) >= 0;
+    const isToday = p.day === (s.openDay | 0);
+    const missed = (s.missed || []).indexOf(p.day) >= 0;
+    const c = claimed ? 0xffd166 : isToday ? 0x5cf08a : missed ? 0x54606e : 0x2f6bb0;
+    const e = claimed ? 0x6a4a00 : isToday ? 0x1f6a3a : missed ? 0x141a22 : 0x102a44;
+    p.disc.material.color.setHex(c);
+    p.disc.material.emissive.setHex(e);
+    p.disc.material.emissiveIntensity = isToday ? 1.5 : (claimed ? 1.0 : .7);
+    p.dot.material.color.setHex(claimed ? 0xffe9a8 : isToday ? 0xd6ffe8 : missed ? 0x6b7480 : 0x8fc4ff);
+    p.halo.material.color.setHex(c);
+    p.halo.material.opacity = isToday ? .95 : (claimed ? .5 : .28);
+    p.isToday = isToday;
+  }
+
+  function build(state) {
+    st = state || {};
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050d1a);
+    scene.fog = new THREE.Fog(0x050d1a, 16, 44);
+    cam = new THREE.PerspectiveCamera(46, 1, .1, 120);
+    cam.position.set(0, 5.4, 12.6);
+
+    scene.add(new THREE.HemisphereLight(0xbcd8ff, 0x081424, 1.15));
+    const d1 = new THREE.DirectionalLight(0xdfefff, 1.1); d1.position.set(-7, 10, 7); scene.add(d1);
+    const d2 = new THREE.DirectionalLight(0x6fa8ff, .6); d2.position.set(7, 5, -8); scene.add(d2);
+
+    /* 雪地：大圆盘 + 几座雪丘 */
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(26, 56),
+      new THREE.MeshStandardMaterial({ color: 0xd9e8f8, roughness: .97, metalness: 0 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -.02; scene.add(ground);
+    const mound = new THREE.MeshStandardMaterial({ color: 0xc9dcf0, roughness: .95, flatShading: true });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + .3, r = 11 + (i % 4) * 2.2;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1.5 + (i % 3) * .7, 8, 6), mound);
+      m.position.set(Math.cos(a) * r, -.4, Math.sin(a) * r - 3);
+      m.scale.y = .45; scene.add(m);
+    }
+    /* 远处松树 */
+    const treeMat = new THREE.MeshStandardMaterial({ color: 0x12321f, roughness: .9, flatShading: true });
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + .8, r = 14 + (i % 3) * 2.6, h = 3.2 + (i % 4) * .9;
+      const tr = new THREE.Mesh(new THREE.ConeGeometry(1.2 + (i % 3) * .25, h, 7), treeMat);
+      tr.position.set(Math.cos(a) * r, h / 2 - .3, Math.sin(a) * r);
+      scene.add(tr);
+    }
+
+    /* 24 个点 + 连接它们的路径 */
+    pads = [];
+    for (let i = 0; i < PATH_N; i++) { const p = mkPad(i); p.isToday = false; pads.push(p); }
+    const pts = pads.map(p => new THREE.Vector3(p.x, .12, p.z));
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, .075, 6, false),
+      new THREE.MeshBasicMaterial({ color: 0x9fd4ff, transparent: true, opacity: .5 }));
+    scene.add(tube);
+
+    /* 尽头的礼物（第 24 格后面） */
+    const last = padPos(PATH_N - 1);
+    gift = makeGift();
+    gift.position.set(last.x * 1.05, 0, last.z - 2.4);
+    gift.scale.setScalar(1.5);
+    scene.add(gift);
+    const gl = new THREE.PointLight(0xffd9a0, 2.6, 9, 2); gl.position.set(gift.position.x, 2.2, gift.position.z); scene.add(gl);
+    /* 礼物顶上的一束柔光：让「路的尽头是这个礼物」一眼看懂 */
+    const beamM = new THREE.Mesh(new THREE.ConeGeometry(1.9, 7.5, 26, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: .15, side: THREE.DoubleSide,
+                                    depthWrite: false, blending: THREE.AdditiveBlending }));
+    beamM.rotation.z = Math.PI; beamM.position.set(gift.position.x, 4.6, gift.position.z); scene.add(beamM);
+    gift.userData.light = gl;
+
+    pads.forEach(paintPad);
+
+    /* 雪 */
+    const N = 900, geo = new THREE.BufferGeometry(), pos = new Float32Array(N * 3);
+    snowV = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      pos[i * 3] = (Math.random() - .5) * 40;
+      pos[i * 3 + 1] = Math.random() * 18;
+      pos[i * 3 + 2] = (Math.random() - .5) * 34 - 2;
+      snowV[i] = 1.1 + Math.random() * 2.2;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: .1, transparent: true, opacity: .85, depthWrite: false }));
+    scene.add(snow);
+
+    ray = new THREE.Raycaster();
+    t0 = performance.now();
+  }
+
+  function resize() {
+    if (!renderer || !cam) return;
+    const cv = renderer.domElement;
+    W = cv.clientWidth || 640; H = cv.clientHeight || 300;
+    renderer.setSize(W, H, false);
+    cam.aspect = W / H; cam.updateProjectionMatrix();
+  }
+
+  function frame() {
+    if (!mounted) return;
+    const now = performance.now(), t = (now - t0) / 1000;
+    /* 雪 */
+    if (snow) {
+      const pos = snow.geometry.getAttribute('position');
+      for (let i = 0; i < snowV.length; i++) {
+        pos.array[i * 3 + 1] -= snowV[i] * .016;
+        pos.array[i * 3] += Math.sin(t * .7 + i) * .004;
+        if (pos.array[i * 3 + 1] < 0) { pos.array[i * 3 + 1] = 18; pos.array[i * 3] = (Math.random() - .5) * 40; }
+      }
+      pos.needsUpdate = true;
+    }
+    /* 今天的点呼吸 + 礼物慢转 */
+    for (const p of pads) {
+      if (!p.isToday) continue;
+      const k = 1 + Math.sin(t * 3) * .16;
+      p.dot.scale.setScalar(k);
+      p.halo.scale.setScalar(k * 1.05);
+      p.halo.rotation.z += .02;
+    }
+    if (gift) { gift.rotation.y += .006; if (gift.userData.light) gift.userData.light.intensity = 2.2 + Math.sin(t * 2.1) * .7; }
+    /* 镜头缓慢环绕 + 轻微起伏 */
+    const a = Math.sin(t * .16) * .28;
+    cam.position.x = Math.sin(a) * 12.6;
+    cam.position.z = Math.cos(a) * 12.6;
+    cam.position.y = 5.4 + Math.sin(t * .5) * .22;
+    cam.lookAt(0, .8, -1.0);
+    renderer.render(scene, cam);
+    raf = requestAnimationFrame(frame);
+  }
+
+  function hitTest(clientX, clientY) {
+    if (!renderer || !cam) return 0;
+    const r = renderer.domElement.getBoundingClientRect();
+    const v = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(v, cam);
+    const objs = pads.filter(p => p.isToday).map(p => p.hit);
+    if (!objs.length) return 0;
+    const h = ray.intersectObjects(objs, false);
+    return h.length ? (h[0].object.parent.__day || 0) : 0;
+  }
+
+  return {
+    mount(canvas, state, onPick) {
+      this.unmount();
+      pickCb = onPick || null;
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      build(state);
+      pads.forEach(p => { p.hit.parent.__day = p.day; p.g.__day = p.day; });
+      mounted = true;
+      resize();
+      window.addEventListener('resize', resize);
+      canvas.addEventListener('click', (ev) => {
+        const d = hitTest(ev.clientX, ev.clientY);
+        if (d && pickCb) pickCb(d);
+      });
+      canvas.addEventListener('pointermove', (ev) => {
+        const d = hitTest(ev.clientX, ev.clientY);
+        if (d !== hoverDay) { hoverDay = d; canvas.style.cursor = d ? 'pointer' : 'default'; }
+      });
+      raf = requestAnimationFrame(frame);
+    },
+    unmount() {
+      mounted = false;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      try { window.removeEventListener('resize', resize); } catch (e) {}
+      pads = []; gift = null; snow = null; scene = null; cam = null;
+      if (renderer) {
+        try { renderer.dispose(); } catch (e) {}
+        try { renderer.forceContextLoss(); } catch (e) {}
+        renderer = null;
+      }
+    },
+    probe() {
+      let todayDay = 0, ok = 0;
+      for (const p of pads) { if (p.isToday) todayDay = p.day; if (p.disc) ok++; }
+      return { mounted, pads: ok, todayDay, hoverDay, camZ: cam ? Math.round(cam.position.z) : 0,
+               gifts: gift ? 1 : 0, canvas: renderer ? [renderer.domElement.clientWidth, renderer.domElement.clientHeight] : null };
+    },
+    refresh(state) { st = state; pads.forEach(paintPad); },
+  };
+})();
+window.ADV3D = ADV3D;
 </script>
 </body>
 </html>
