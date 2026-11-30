@@ -541,21 +541,45 @@ document.addEventListener('DOMContentLoaded', function () {
   .charcard.on{box-shadow:0 0 0 2px rgba(255,209,102,.32),0 0 20px rgba(255,209,102,.28)}
   .charcard.on::after{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,#ffd166)}
   .side .skills{max-width:none}
-  /* ---------- 新手教程 ---------- */
-  #tut{position:fixed;left:0;right:0;top:0;z-index:40;padding:9px 10px 16px;pointer-events:none;
-    display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;
-    background:linear-gradient(180deg,rgba(8,12,26,.88),rgba(8,12,26,0))}
+  /* ---------- 新手教程（战斗段）：一张卡片，标题 / 怎么做 / 按键 / 过关条件 / 进度点 ---------- */
+  #tut{position:fixed;left:0;right:0;top:0;z-index:40;padding:8px 10px 24px;pointer-events:none;
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    background:linear-gradient(180deg,rgba(8,12,26,.92),rgba(8,12,26,0))}
   #tut.hidden{display:none}
-  #tut .tutHead{font-size:11px;letter-spacing:1.5px;font-weight:800;background:rgba(10,14,30,.75);
-    border:1.5px solid rgba(255,255,255,.18);border-radius:10px;padding:5px 10px}
-  #tut .tutPrompt{font-size:clamp(13px,2.4vw,18px);font-weight:800;color:#ffd166;text-shadow:0 2px 6px #000;
-    background:rgba(10,14,30,.78);border:2px solid rgba(255,209,102,.55);border-radius:12px;padding:6px 14px;max-width:92vw}
-  #tut .tutList{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-  #tut .tutItem{font-size:11px;padding:3px 9px;border-radius:999px;opacity:.6;
-    background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.18)}
-  #tut .tutItem.now{border-color:#ffd166;color:#ffd166;opacity:1;box-shadow:0 0 0 2px rgba(255,209,102,.25)}
-  #tut .tutItem.ok{background:rgba(90,220,140,.22);border-color:#5adc8c;color:#b6ffd0;opacity:1}
-  #tut #tutSkip{pointer-events:auto}
+  #tut .tutCard{max-width:min(680px,94vw);background:rgba(10,14,30,.88);border:1.5px solid rgba(255,209,102,.45);
+    border-radius:14px;padding:9px 14px 11px;box-shadow:0 12px 34px rgba(0,0,0,.5);text-align:center}
+  #tut .tutTop{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap}
+  #tut .tutHead{font:800 10px/1 ui-monospace,monospace;letter-spacing:1.7px;color:#ffd166;
+    background:rgba(255,209,102,.13);border:1px solid rgba(255,209,102,.42);border-radius:999px;padding:4px 9px}
+  #tut .tutHead b{color:#fff;margin-left:3px}
+  #tut .tutTitle{font:900 clamp(16px,3vw,22px)/1.1 system-ui,sans-serif;letter-spacing:1.7px;color:#fff;
+    text-shadow:0 2px 8px rgba(0,0,0,.75)}
+  #tut .tutPrompt{font:700 clamp(11.5px,1.9vw,14px)/1.45 system-ui,sans-serif;color:#dbe8ff;margin-top:5px;
+    max-width:62ch;margin-left:auto;margin-right:auto}
+  #tut .tutKeys{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:7px}
+  #tut .tutKeys kbd{font:900 11px/1 ui-monospace,monospace;letter-spacing:.6px;color:#0b1020;
+    background:linear-gradient(180deg,#fff,#c9d6ea);border-radius:6px;padding:5px 9px;box-shadow:0 2px 0 rgba(0,0,0,.45)}
+  #tut .tutGoal{margin-top:6px;font:800 10px/1.35 system-ui,sans-serif;letter-spacing:.6px;color:#8ff0b8}
+  #tut .tutDots{display:flex;gap:5px;justify-content:center;margin-top:7px}
+  #tut .tutDots i{width:16px;height:4px;border-radius:99px;background:rgba(255,255,255,.22);display:block}
+  #tut .tutDots i.now{background:#ffd166;box-shadow:0 0 8px rgba(255,209,102,.85)}
+  #tut .tutDots i.ok{background:#4ade80}
+  /* 教程正在要求按的那个触屏键：持续发光（找不到键是新手最常见的卡点） */
+  .tutPulse{animation:tutPulse 1.05s ease-in-out infinite !important;
+    box-shadow:0 0 0 3px rgba(255,209,102,.55),0 0 26px rgba(255,196,64,.85) !important}
+  @keyframes tutPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  /* ★ 2026-11-27：竖屏底栏变长（7 个按钮）后，pivTools 会被盖住 → 用 JS 写进来的 --lbH 把工具条顶到
+     底栏上方（只在窄屏生效，桌面布局不变）。 */
+  @media (max-width:600px){
+    #pvTools{top:min(calc(var(--feetY, 64vh) + 16px), calc(100vh - var(--lbH, 0px) - 54px)) !important;}
+  }
+  /* ★ 横屏手机（高度很小，本项目默认推荐横屏）：底栏改成两列网格，7 个入口不会顶满屏幕。
+     按钮本身的紧凑尺寸写在 initXmas 注入的样式里（那份最后加载，才压得住 .lbbtn.rookie/.xmas）。 */
+  @media (max-height:520px){
+    /* 左移会压住左侧 DAILY 面板 → 放到它右边；7 个入口都在（竖屏仍用单列） */
+    #lobbyBar{left:238px;display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:300px;align-items:stretch}
+    #pvTools{top:min(calc(var(--feetY, 64vh) + 16px), calc(100vh - var(--lbH, 0px) - 54px)) !important;}
+  }
   /* Reaper 被动·Soul Harvest 的 HUD 读数（只有该角色显示，其它角色整行隐藏） */
   /* ★ 团队模式：面板描边 + 队名牌（RED/BLUE）与场外箭头配色 */
   .panel.tred{border-color:rgba(255,92,92,.72)}
@@ -1192,6 +1216,12 @@ document.addEventListener('DOMContentLoaded', function () {
   </div>
   <div id="skillPop"></div>
   <div id="lobbyBar">
+    <!-- ★ 2026-11-27 新手活动入口：7 天签到 + 新手任务（合计 20,000 coins / 2,000 gems） -->
+    <button class="lbbtn rookie" id="btnRookie">
+      <span class="rkArt"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift"/></svg></span>
+      <span class="lbTx"><b>ROOKIE WEEK</b><i>7-day · 20,000 coins + 2,000 gems</i></span>
+      <i class="newdot"></i>
+    </button>
     <!-- ★ 2026-11-24 活动入口：长方形横幅，压在 SELECT CHARACTER 上面 -->
     <button class="lbbtn trial" id="btnTrial">
       <span class="trialArt">
@@ -1352,10 +1382,16 @@ document.addEventListener('DOMContentLoaded', function () {
 </div>
 
 <div id="tut" class="hidden">
-  <div class="tutHead"><b id="tutStepNo">1 / 6</b> · Tutorial</div>
-  <div class="tutPrompt" id="tutPrompt"></div>
-  <div class="tutList" id="tutList"></div>
-  <button class="nbtn" id="tutSkip">Skip Tutorial</button>
+  <div class="tutCard">
+    <div class="tutTop">
+      <span class="tutHead">TUTORIAL <b id="tutStepNo">1 / 8</b></span>
+      <span class="tutTitle" id="tutTitle">WALK</span>
+    </div>
+    <div class="tutPrompt" id="tutPrompt"></div>
+    <div class="tutKeys" id="tutKeys"></div>
+    <div class="tutGoal" id="tutGoal"></div>
+    <div class="tutDots" id="tutDots"></div>
+  </div>
 </div>
 
 <div id="rotate"><div class="ic">📱</div><div style="font-size:18px;font-weight:800">Please rotate your device</div>
@@ -3349,6 +3385,43 @@ CHAR_EXTRA.jelly = {
     s:{ kind:'jellyStick',  label:'Jelly Lash',  cd:3.6, color:0xd6b3ff },
     u:{ kind:'jellyBounce', label:'Jelly Spring',cd:2.2, rise:29.5, color:0xb98bff },
     d:{ kind:'jellyBallCharge', label:'Jelly Roller', cd:6.0, color:0xb98bff },
+  },
+};
+
+/* ---------------- 图鉴/技能面板文案 ---------------- */
+CHARS.push({ id:'ginger', name:'Gingerbread', en:'GINGER', tag:'Boxer',
+  body:0xc98a4b, body2:0xf1dcc0, dark:0x8a5a2b, eye:0xffffff,
+  shape:{ tail:null, scale:1.0, headR:.50 },
+  weight:104, walk:10.4, run:16.6, air:11.4, jump:26.6, jumps:2, fall:35, fastFall:52,
+  accel:58, airAccel:42, fric:30, mul:{ dmg:1.0, kb:1.02, spd:1.0 },
+  special:{} });
+
+
+CHAR_EXTRA.ginger = {
+  trait:'Sprinkle Rush · Shadow Fists · Sugar Upper · Shatter',
+  rarity:'EVENT',                                  /* 只在圣诞礼物里出（5%），商店不卖 */
+  /* ⚠ 合并循环会 `c.shape = Object.assign({}, x.shape)` —— 这里不写 shape 等于把 headR 抹成 undefined，
+     整个模型几何全是 NaN → 角色「根本看不见」（对战里、缩略图里都是空的）。 */
+  shape:{ tail:null, scale:1.0, headR:.50 },
+  skills:'NEUTRAL B Shadow Fists (3s of punches so fast only shadows show — anyone caught in the ring is HELD in place and takes 30% in total) · '
+    + 'SIDE B Sprinkle Rush (dash forward; the moment it touches a foe it STOPS and spins out a full circle that launches everyone around into the air) · '
+    + 'UP B Sugar Lift (a rising strike that deals 15% and carries you back to the stage) · '
+    + 'DOWN B Sugar Upper (uppercut with strong knockback) · '
+    + 'FINAL SMASH Ginger Shatter (you BREAK APART — shards fly out in every direction for 20% + knockback each, then after 2s they boomerang back, hit again and reassemble you)',
+  weight:104, walk:10.4, run:16.6, air:11.4, jump:26.6, jumps:2, fall:35, fastFall:52,
+  accel:58, airAccel:42, fric:30, mul:{ dmg:1.0, kb:1.02, spd:1.0 },
+  special:{
+    /* 中立B：影子拳 —— 3 秒、每 0.1s 一跳、每跳 1.0%（30 跳 = 30% 整），命中即钉住（netT） */
+    n:{ kind:'shadowFist', label:'Shadow Fists', cd:6.8, dur:3.0, tick:.10, tickDmg:1.0,
+        radius:3.6, holdN:26, color:0xffd9a0 },
+    /* 左右B：冲刺拳 —— 撞到人立刻停下，补一圈 8% + 强击飞的旋拳 */
+    s:{ kind:'gingerRush', label:'Sprinkle Rush', cd:2.2, dashSpd:24, dur:.46, reach:1.75,
+        dmg:8.0, bb:16, bg:46, radius:3.9, stopHit:true, color:0xffb347 },
+    /* 上B：升龙 15% */
+    u:{ kind:'recover', label:'Sugar Lift', cd:1.7, dmg:0, upDmg:15.0, bb:13, bg:48, rise:27, dur:.66,
+        fx:'sparkle', anim:'thrust', color:0xffe1b0 },
+    /* 下B：上勾拳（击退为主） */
+    d:{ kind:'gingerUpper', label:'Sugar Upper', cd:2.6, dmg:11.0, bb:22, bg:30, ang:84, color:0xffd9a0 },
   },
 };
 
@@ -6481,7 +6554,7 @@ function buildMesh(def) {
   const belly = new THREE.Mesh(new THREE.SphereGeometry(.42, 10, 8), mat2);
   belly.position.set(0, 1.02, .30); belly.scale.set(1, 1.35, .5); g.add(belly);
 
-  const head = new THREE.Group(); head.position.y = 2.24; g.add(head);
+  const head = new THREE.Group(); head.position.y = 2.44; g.add(head);
   const skull = new THREE.Mesh(new THREE.SphereGeometry(H, 14, 12), mat); head.add(skull);
   const muzzle = new THREE.Mesh(new THREE.SphereGeometry(H*.42, 10, 8), mat2);
   muzzle.position.set(0, -.1, H*.78); muzzle.scale.set(1.15,.85,.85); head.add(muzzle);
@@ -13895,6 +13968,11 @@ const SKIN_LEGEND = {
 /* ★ 单角色专属皮肤（覆盖主题哈希）。2026-11-17：用户要求删掉 Sparky 那套「Crimson Imp」换色皮肤
    （换色 + 通用挂件，质量太低）→ 这里留空表，以后要加手工建模皮肤请直接写进 kit。 */
 const SKIN_OVERRIDE = {};
+/* ★ 活动皮肤（礼物获得，不走 gen_ 主题哈希）：圣诞红 + 白毛边 + 圣诞帽 */
+const SKIN_EVENT = {
+  sparky_santa: { name:'Santa Sparky', body:0xd8342c, body2:0xfff3e6, dark:0x6e1410,
+                  acc:['santa'], glow:0xffd166, event:true }
+};
 function skinSpecFor(def) {
   /* ★ 大厅/缩略图传进来的 def 往往没有 skin 字段 → 必须回落到账号里装备的皮肤
      （这条规则以前在 kit 里踩过坑：「def.skin || ACC.skinOf(id)」，这里同样处理） */
@@ -13903,6 +13981,7 @@ function skinSpecFor(def) {
   if (!sk) return null;
   if (sk === 'smiley_penguin' || sk === 'cardboard_tv' || sk === 'foundry_police' || sk === 'prism_virus' || sk === 'archer_cupid' || sk === 'jelly_orange') return null;   // 专属建模皮肤交给 kit 自己
   if (sk === 'gen_sparky') return null;                                 // ★ 已删除的低质量换色皮肤
+  if (SKIN_EVENT[sk]) return SKIN_EVENT[sk];
   if (SKIN_LEGEND[sk]) return SKIN_LEGEND[sk];
   if (SKIN_OVERRIDE[sk]) return SKIN_OVERRIDE[sk];
   const m = /^gen_(.+)$/.exec(sk);
@@ -13962,6 +14041,21 @@ function skinAcc(kind, P, sp, gRoot) {
     top2.position.set(cx, top + hr * .55, cz); out.add(top2);
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.30, hr * 1.30, hr * .12, 16), soft);
     brim.position.set(cx, top + hr * .12, cz); out.add(brim);
+  } else if (kind === 'santa') {
+    /* 圣诞帽：白毛边 + 红锥 + 折下来的尖 + 白绒球（用 head 包围盒定位，任何体型都戴得下） */
+    const red2 = new THREE.MeshStandardMaterial({ color:0xd8342c, roughness:.62, metalness:.04 });
+    const fur = new THREE.MeshStandardMaterial({ color:0xfff8f0, roughness:.88 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.20, hr * 1.26, hr * .22, 18), fur);
+    brim.position.set(cx, top + hr * .10, cz); out.add(brim);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(hr * 1.02, hr * 1.45, 14), red2);
+    cone.position.set(cx, top + hr * .86, cz); out.add(cone);
+    const bend = new THREE.Mesh(new THREE.ConeGeometry(hr * .44, hr * .78, 12), red2);
+    bend.position.set(cx + hr * .40, top + hr * 1.52, cz); bend.rotation.z = -.80; out.add(bend);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(hr * .30, 12, 10), fur);
+    pom.position.set(cx + hr * .82, top + hr * 1.66, cz); out.add(pom);
+    /* 白胡子：只盖下巴，别糊住眼睛 */
+    const beard = new THREE.Mesh(new THREE.SphereGeometry(hr * .52, 12, 10), fur);
+    beard.position.set(cx, top - hr * 1.32, cz + hr * .30); beard.scale.set(1.0, .62, .58); out.add(beard);
   } else if (kind === 'glasses') {
     for (const sx of [-1, 1]) {
       const rim = new THREE.Mesh(new THREE.TorusGeometry(hr * .30, hr * .055, 5, 14), dark);
@@ -14055,6 +14149,26 @@ function skinAcc(kind, P, sp, gRoot) {
     glow2.position.y = 1.0; out.add(glow2);
   } else return null;
   return out;
+}
+/* ★ Santa Sparky 的两个小工具：判定 + 雪花爆发（纯 FX，不进 sim，不影响联机一致性） */
+function santaOn(f) {
+  try {
+    if (!f || !f.def || f.def.id !== 'sparky') return false;
+    const sk = f.def.skin || (typeof ACC !== 'undefined' && ACC.skinOf ? ACC.skinOf('sparky') : '') || '';
+    return sk === 'sparky_santa';
+  } catch (e) { return false; }
+}
+function santaSnowBurst(f, n) {
+  n = n || 10;
+  try {
+    const x0 = f.pos.x, y0 = f.pos.y + 1.1;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + (i % 3) * .21;
+      const rr = .5 + (i % 4) * .22;
+      try { FX.spark(x0 + Math.cos(a) * rr, y0 + Math.sin(a) * rr, .20, 3, 0xbfe9ff); } catch (e) {}
+    }
+    try { FX.ring(x0, y0, .24, 2.3, 0x9fd8ff, .30); } catch (e) {}
+  } catch (e) {}
 }
 function applySkinFx(k, def) {
   const sp = skinSpecFor(def); if (!sp || !k || !k.group) return;
@@ -15060,6 +15174,24 @@ function spawnProjectile(owner, x, y, dirX, cfg, chargeMul = 1, extra = {}) {
     const halo = new THREE.Mesh(new THREE.SphereGeometry(r * 2.1, 10, 8),
       new THREE.MeshBasicMaterial({ color:cfg.color || 0x7dff6a, transparent:true, opacity:.22, depthWrite:false }));
     m.add(halo);
+  } else if (cfg.zapBall && cfg.snowflake) {
+    /* ★ Santa Sparky：Chain Bolt = 六角雪花（固定角度，联机两端一致） */
+    m = new THREE.Group();
+    const ice = glowMat(0xbfe9ff, 1.05, 0x2a6fa8);
+    m.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r * .62, 0), ice));
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(r * .17, r * 1.95, r * .17), ice);
+      arm.position.set(Math.sin(a) * r * .98, Math.cos(a) * r * .98, 0);
+      arm.rotation.z = -a; m.add(arm);
+      for (const sgn of [-1, 1]) {
+        const tw = new THREE.Mesh(new THREE.BoxGeometry(r * .13, r * .66, r * .13), ice);
+        tw.position.set(Math.sin(a + sgn * .62) * r * 1.30, Math.cos(a + sgn * .62) * r * 1.30, 0);
+        tw.rotation.z = -(a + sgn * .62); m.add(tw);
+      }
+    }
+    m.add(new THREE.Mesh(new THREE.SphereGeometry(r * 1.75, 12, 10),
+      new THREE.MeshBasicMaterial({ color:0x9fd8ff, transparent:true, opacity:.20, depthWrite:false })));
   } else if (cfg.zapBall) {
     /* ★ Sparky·Chain Bolt（第五十二轮）：**球状电球** —— 亮核心 + 半透明外壳 + 两道倾斜电环 + 六颗固定角度的电弧粒子。
        全用固定角度（不抽随机），保证联机两端长得一样、也不影响确定性。 */
@@ -17799,6 +17931,9 @@ class Fighter {
     const SP = (this.def.id === 'hacker' && hackerIsDJ(this.def)) ? Object.assign({}, SP0, { color: 0xa75bff }) : SP0;
     this.fsSpec = SP; this.fsHits = SP.beats; this.fsGap = SP.gap || .1;
     this.fsMeter = 0; this.fsUsed++; this.fsDone = 0; this.fsT = .10; this.fsActive = true; this.fsActiveT = (SP.dur || 1.9);   // 计时器覆盖带延迟结算的招式（陨石/轨道炮）
+    /* ★ 2026-11-27 新手活动任务「放 3 次必杀技」：只在真的放出来时计数（fsReady 不通过不会走到这里） */
+    try { if (typeof FIGHTERS !== 'undefined' && FIGHTERS[0] === this && ACC.rookieAdd) ACC.rookieAdd('finals', 1); } catch (e) {}
+    try { if (typeof FIGHTERS !== 'undefined' && FIGHTERS[0] === this && window.__xmas) window.__xmas.hitFinal(); } catch (e) {}
     if (this.def.id !== 'jelly') this.intangible = Math.max(this.intangible, .72);   // ★ Jelly 大招蓄力可被打断
     this.vel.set(0, 0, 0);
     banner(this.def.name.toUpperCase() + ' \u00b7 ' + SP.name.toUpperCase(), false);
@@ -18144,6 +18279,7 @@ class Fighter {
   }
   fsTick(dt) {
     if (this.fsT <= 0) return;
+    if (santaOn(this)) santaSnowBurst(this, 18);
     this.fsT -= dt; if (this.fsT > 0) return;
     const SP = this.fsSpec || FSPECIALS.sparky, k = this.fsDone++, c = SP.color, d0 = this.facing || 1;
     const px = this.pos.x, py = this.pos.y, cl = (v) => THREE.MathUtils.clamp(v, -CFG.blast.x + 2, CFG.blast.x - 2);
@@ -18524,6 +18660,15 @@ class Fighter {
         }
         this.fsDone = 1;
         break; }
+      /* ★ 姜饼·大招：自身碎裂 → 碎片四射（每片 20%）→ 2 秒后回旋镖式飞回并重新拼合 */
+      case 'gingerShatter': {
+        if (k === 0) {
+          gingerShatterStart(this);
+          this.fsDone = 1;
+          this.fsActiveT = Math.max(this.fsActiveT, 2.8);
+        }
+        break;
+      }
       case 'storm': {                                    // Sparky：雷暴横扫
         const lx = px + (k - SP.beats / 2) * 1.35;
         FX.beam(lx, py + .2, lx, py + 9.5, .55, c, .16); FX.spark(lx, py + .4, .5, 10, 0xffffff);
@@ -18810,6 +18955,8 @@ class Fighter {
 
   /* ---- 每frames ---- */
   update(dt) {
+    /* ★ 姜饼：冲刺拳 / 影子拳 / 大招碎片（固定步内推进，联机两端一致） */
+    if (this.def && this.def.id === 'ginger') { try { this.gingerTick(dt); } catch (e) { window.__gingerErr = String((e && e.message) || e); } }
     const S = this.s;
     if (this.eliminated) return;
     if (this.respawnT > 0) { this.respawnT -= dt; if (this.respawnT <= 0) this.respawn(); return; }
@@ -24141,7 +24288,9 @@ class Fighter {
       }
     }
   }
+  /* ★ 2026-11-28 Santa Sparky：是否穿着圣诞皮肤（联机看 def.skin，单机看账号装备） */
   doSpecial(inp) {
+    if (santaOn(this)) santaSnowBurst(this, 10);
     this.spCount = (this.spCount || 0) + 1;        // 教程用：累计施放次数
     const sp = this.def.special;
     const key = this.spKeyFor(inp);
@@ -24595,6 +24744,36 @@ class Fighter {
       return true;
     }
     /* ---------- ★ 武僧 · 左右B：持棍冲锋 → 撞人 → 5 连棍 → 砸扁 ---------- */
+    /* ---------- ★ 姜饼 · 左右B：冲刺拳（撞到人立刻停下 + 一圈旋拳把周围敌人击飞） ---------- */
+    /* ---------- ★ 姜饼 · 下B：上勾拳（正面一记，命中 11% + 强击退） ---------- */
+    if (cfg.kind === 'gingerUpper') {
+      this.gu = { cfg, t:0, dir, hit:false };
+      this.state = 'special'; this.animT = 0; this.vel.x *= .35;
+      try { SFX.special('dash'); } catch (e) {}
+      try { FX.ring(this.pos.x + dir * .6, this.pos.y + .5, .26, 1.8, cfg.color, .26); } catch (e) {}
+      try { callout(this, 'SUGAR UPPER', cfg.color); } catch (e) {}
+      return true;
+    }
+    if (cfg.kind === 'gingerRush') {
+      this.gr = { cfg, t:0, dir, done:false };
+      this.state = 'special'; this.animT = 0;
+      this.vel.x = dir * (cfg.dashSpd || 24);
+      try { SFX.special('dash'); } catch (e) {}
+      try { FX.ring(this.pos.x + dir * .5, this.pos.y + 1.1, .26, 1.9, cfg.color, .26); } catch (e) {}
+      try { FX.trail(this.pos.x - dir * .5, this.pos.y + 1.05, .3, cfg.color); } catch (e) {}
+      try { callout(this, 'SPRINKLE RUSH', cfg.color); } catch (e) {}
+      return true;
+    }
+    /* ---------- ★ 姜饼 · 中立B：影子拳（3 秒连拳，圈内敌人钉住，合计 30%） ---------- */
+    if (cfg.kind === 'shadowFist') {
+      this.gn = { cfg, t:0, next:0, side:false, trailT:0 };
+      this.state = 'special'; this.animT = 0;
+      try { SFX.special('wave'); } catch (e) {}
+      try { SFX.tone(520, 240, .16, 'square', .05); } catch (e) {}
+      try { FX.ring(this.pos.x, this.pos.y + 1.1, .3, 3.2, cfg.color, .32); } catch (e) {}
+      try { callout(this, 'SHADOW FISTS · 3s', cfg.color); } catch (e) {}
+      return true;
+    }
     if (cfg.kind === 'monkRush') {
       this.monkRush = { cfg, t:0, dir, mode:'dash', n:0, next:0, target:null };
       this.state = 'special'; this.animT = 0;
@@ -25116,7 +25295,7 @@ class Fighter {
         { kind:'proj', label: _lock ? 'LOCK-ON BOLT' : 'Chain Bolt', dmg:cfg.dmg, bb:0, bg:0, ang:cfg.ang || 26,
           spd:(_lock ? (cfg.spd || 16) * 1.15 : (cfg.spd || 16)), size:(_lock ? (cfg.size || .34) * 1.25 : (cfg.size || .34)),
           life:cfg.life || 1.6, color:cfg.color,
-          zapBall:cfg.zapBall, techBolt:!cfg.zapBall, pierce:true, chain:cfg.chain, chainLeft:(cfg.chain && cfg.chain.n) || 0,
+          zapBall:cfg.zapBall, snowflake:santaOn(this), techBolt:!cfg.zapBall, pierce:true, chain:cfg.chain, chainLeft:(cfg.chain && cfg.chain.n) || 0,
           stick: _coil ? 1.6 : (cfg.stick || 2.0), tick:cfg.tick || .40, tickDmg:cfg.tickDmg || 1.3,
           para:cfg.para || .55, noKb:true,
           coil:_coil, lockOn:_lock,
@@ -27319,6 +27498,31 @@ class Fighter {
       if (this.mosqWater && P.core) P.core.scale.setScalar(1 + Math.abs(Math.sin(A.t * 5)) * .35);
     }
     /* ★ Tamer：蛇身蠕动 + 四个技能的专属姿态（这段跑在「A.* → 骨骼」之后，直接写关节） */
+    /* ★ 姜饼：每个招式一套专属姿态（直接写关节，跑在 A.* → 骨骼之后） */
+    if (this.def.id === 'ginger') {
+      if (this.gr) {                                   /* 侧B：前倾冲刺、双拳前伸、腿飞快交替 */
+        A.lean += (this.facing * .42 - A.lean) * Math.min(1, dt * 18);
+        if (P.group) P.group.rotation.z = A.lean * this.facing;
+        if (P.armL) { P.armL.rotation.x = -1.42; P.armL.rotation.z = -.22; }
+        if (P.armR) { P.armR.rotation.x = -1.62; P.armR.rotation.z = .22; }
+        if (P.legL) P.legL.rotation.x = Math.sin(A.t * 26) * .55;
+        if (P.legR) P.legR.rotation.x = -Math.sin(A.t * 26) * .55;
+      } else if (this.gn) {                            /* 中立B：左右拳交替快到只剩影子 */
+        const f2 = A.t * 42;
+        const pL = Math.max(0, Math.sin(f2)), pR = Math.max(0, Math.sin(f2 + Math.PI));
+        if (P.armL) { P.armL.rotation.x = -1.05 - pL * 1.35; P.armL.rotation.z = -.42; }
+        if (P.armR) { P.armR.rotation.x = -1.05 - pR * 1.35; P.armR.rotation.z = .42; }
+        A.lean += (this.facing * .12 - A.lean) * Math.min(1, dt * 14);
+        if (P.group) P.group.rotation.z = A.lean * this.facing;
+        if (P.legL) P.legL.rotation.x = .10;
+        if (P.legR) P.legR.rotation.x = -.10;
+      } else if (this.state === 'special' && this.animT < .34) {   /* 下B/上B 的出招瞬间 */
+        if (P.armR) P.armR.rotation.x = -2.35 * Math.max(0, 1 - this.animT / .34);
+        if (P.armL) P.armL.rotation.x = .55 * Math.max(0, 1 - this.animT / .34);
+      }
+      /* 大招碎裂期间：本体藏起来（碎片代替身体） */
+      if (P.group) P.group.visible = !this.gingerBroken;
+    }
     if (this.def.id === 'tamer' && P.snakeSegs) {
       const spd = Math.abs(this.vel.x);
       const amp = .10 + Math.min(.20, spd * .022);
@@ -30164,6 +30368,13 @@ function awardTrophies(rank, wt) {
         if (f.kos) ACC.gemAdd('kos', Math.max(0, f.kos | 0));
         if (f.maxDamage) ACC.gemAdd('damage', Math.round(f.maxDamage));
         if (_onl) { ACC.gemAdd('online', 1); if (_won) ACC.gemAdd('onlineWins', 1); }
+        /* ★ 2026-11-27 新手活动任务进度（打对局 / 赢一局）—— 和宝石任务同一处记账，不会漏 */
+        try { ACC.rookieAdd('matches', 1); if (_won) ACC.rookieAdd('wins', 1); } catch (e2) {}
+        /* ★ 2026-11-27 圣诞活动：把本局的「角色 / KO / 胜负 / 伤害 / 联机」喂给无限任务 */
+        try {
+          window.__xmas && window.__xmas.hitMatch({ charId: f.def.id, kos: f.kos | 0, won: !!_won,
+            dmg: Math.round(f.maxDamage || 0), online: !!_onl });
+        } catch (e2) {}
       } catch (e) {}
       if (typeof NET !== 'undefined' && NET.room && NET.trophy) { try { NET.trophy(delta, token + ':' + seat); } catch (e) {} }
     }
@@ -30284,6 +30495,32 @@ const PT_SHOP = {
   gems:    { pts:180,  name:'30 GEMS',       note:'PER PURCHASE', amount:30,  cap:3 },
   coins:   { pts:150,  name:'2,500 COINS',   note:'PER PURCHASE', amount:2500, cap:5 },
 };
+/* ★ 2026-11-27 ROOKIE WEEK（新手活动）
+   规格：7 天签到 + 新手任务，**合计正好 20,000 coins / 2,000 gems**（免费，不用花任何东西）。
+   ⚠ 两张表是奖励的唯一来源，下面的 ROOKIE_TOTAL 由表求和（不手写常数）—— 改数字只改这张表。 */
+const ROOKIE_CI = [
+  { coins:1000, gems:100 }, { coins:1200, gems:120 }, { coins:1400, gems:140 },
+  { coins:1600, gems:160 }, { coins:1800, gems:180 }, { coins:2000, gems:200 },
+  { coins:2500, gems:300 },
+];
+const ROOKIE_TASKS = [
+  { id:'tut',   key:'tut',     goal:1, coins:1000, gems:100, label:'Finish the tutorial' },
+  { id:'play1', key:'matches', goal:1, coins:1000, gems:100, label:'Play 1 match' },
+  { id:'play3', key:'matches', goal:3, coins:1500, gems:150, label:'Play 3 matches' },
+  { id:'win1',  key:'wins',    goal:1, coins:1500, gems:150, label:'Win 1 match' },
+  { id:'sum1',  key:'summons', goal:1, coins:1000, gems:100, label:'Summon 1 time' },
+  { id:'sum3',  key:'summons', goal:3, coins:1500, gems:100, label:'Summon 3 times' },
+  { id:'fs3',   key:'finals',  goal:3, coins:1000, gems:100, label:'Use a Final Smash 3 times' },
+];
+const ROOKIE_TOTAL = (() => {
+  let coins = 0, gems = 0;
+  for (const d of ROOKIE_CI) { coins += d.coins; gems += d.gems; }
+  for (const t of ROOKIE_TASKS) { coins += t.coins; gems += t.gems; }
+  return { coins, gems };
+})();
+/* ★ 2026-11-27：新手活动限时 **14 天**（从这份存档第一次接触活动那一刻算起；7 天签到留 7 天余量）。
+   过期后不能签到/领任务、横幅与活动方块消失；已领到的奖励不退。 */
+const ROOKIE_DAYS = 14;
 const ACC = (() => {
   let a = {};
   try { a = JSON.parse(localStorage.getItem('sbAccount') || '{}') || {}; } catch (e) { a = {}; }
@@ -30546,6 +30783,71 @@ const ACC = (() => {
     },
     ptBuysToday(item) { return (this.ptEnsure().buys[String(item)] | 0); },
     ptAddBuy(item) { const q = this.ptEnsure(); q.buys[String(item)] = (q.buys[String(item)] | 0) + 1; save(); return q.buys[String(item)]; },
+    /* ★ 2026-11-27 ROOKIE WEEK（新手活动）：7 天签到（每天一次，跨天可领下一天）+ 7 条新手任务。
+       奖励总量固定 = ROOKIE_TOTAL = 20,000 coins / 2,000 gems（表见上方 ROOKIE_CI / ROOKIE_TASKS）。
+       · r.ci = { last:'YYYY-M-D', n:0..7 }   —— 已领到第几天 / 上次领取的自然日
+       · r.prog[tut|matches|wins|summons|finals] —— 新手任务进度（只增不减，跨天不清零）
+       · r.claimed{taskId:true}               —— 一次性领取记录 */
+    rookieEnsure() {
+      if (!a.rookie || typeof a.rookie !== 'object') a.rookie = {};
+      const r = a.rookie;
+      if (!r.ci || typeof r.ci !== 'object') r.ci = { last: '', n: 0 };
+      if (!r.prog || typeof r.prog !== 'object') r.prog = {};
+      if (!r.claimed || typeof r.claimed !== 'object') r.claimed = {};
+      /* ★ 2026-11-27：新手活动只开 14 天。camp.start = 这份存档第一次接触活动的时刻（老玩家=本次回访），
+         camp.end = 14 天后；过期后签到一起停、任务不能领、横幅与活动方块都消失。 */
+      if (!r.camp || typeof r.camp !== 'object' || !Number.isFinite(r.camp.end)) {
+        const st = Date.now();
+        r.camp = { start: st, end: st + ROOKIE_DAYS * 864e5 };
+        save();
+      }
+      return r;
+    },
+    rookieState() {
+      const r = this.rookieEnsure(), today = this.dayKey(), now = Date.now();
+      const n = Math.max(0, Math.min(7, r.ci.n | 0));
+      const campEnd = Number(r.camp.end) || 0;                  // ⚠ 时间戳是 13 位，绝不能 `| 0`（会溢出成 1970）
+      const msLeft = Math.max(0, campEnd - now);
+      const ended = now >= campEnd;
+      const daysLeft = ended ? 0 : Math.max(1, Math.ceil(msLeft / 864e5));
+      const tasks = ROOKIE_TASKS.map(t => {
+        const prog = Math.min(t.goal, Math.max(0, r.prog[String(t.key)] | 0));
+        return { id:t.id, label:t.label, goal:t.goal, prog, coins:t.coins, gems:t.gems,
+                 claimed: !!r.claimed[t.id], ready: !ended && !r.claimed[t.id] && prog >= t.goal };
+      });
+      return { day:n, dayDone: r.ci.last === today, next: n < 7 ? n + 1 : 0, today,
+               cycle: ROOKIE_CI, tasks, total: ROOKIE_TOTAL,
+               start: Number(r.camp.start) || 0, end: campEnd, ended, daysLeft,
+               endsOn: new Date(campEnd).toISOString().slice(0, 10),
+               claimedCount: tasks.filter(t => t.claimed).length,
+               done: n >= 7 && tasks.every(t => t.claimed) };
+    },
+    rookieProg(key) { return this.rookieEnsure().prog[String(key)] | 0; },
+    rookieAdd(key, n) {
+      const r = this.rookieEnsure();
+      r.prog[String(key)] = Math.max(0, (r.prog[String(key)] | 0) + (n | 0));
+      save(); return r.prog[String(key)];
+    },
+    rookieCheckIn() {
+      const r = this.rookieEnsure(), today = this.dayKey();
+      if (Date.now() >= (Number(r.camp.end) || 0)) return null;             // 活动已结束
+      if ((r.ci.n | 0) >= 7 || r.ci.last === today) return null;
+      const i = Math.max(0, Math.min(6, r.ci.n | 0)), rew = ROOKIE_CI[i];
+      r.ci.n = i + 1; r.ci.last = today;
+      this.addCoins(rew.coins); this.addGems(rew.gems); save();
+      return { day: i + 1, coins: rew.coins, gems: rew.gems };
+    },
+    rookieTaskClaim(id) {
+      const t = ROOKIE_TASKS.find(x => x.id === String(id));
+      if (!t) return -1;
+      const r = this.rookieEnsure();
+      if (Date.now() >= (Number(r.camp.end) || 0)) return -3;               // 活动已结束
+      if (r.claimed[t.id]) return -1;                                     // 已领
+      if ((r.prog[String(t.key)] | 0) < t.goal) return -2;                // 未完成
+      r.claimed[t.id] = true;
+      this.addCoins(t.coins); this.addGems(t.gems); save();
+      return { coins: t.coins, gems: t.gems, label: t.label };
+    },
     /* 已装备的皮肤/武器数量（一次性任务「装备一个皮肤」用） */
     equippedLooks() { return Object.keys(a.equipSkins || {}).filter(k => a.equipSkins[k]).length
                            + Object.keys(a.equipWeapon || {}).filter(k => a.equipWeapon[k]).length; },
@@ -30574,6 +30876,7 @@ const ACC = (() => {
                gemOnce: Object.assign({}, a.gemOnce || {}),
                eventClaims: Object.assign({}, a.eventClaims || {}),
                pts: a.pts | 0, ptQ: Object.assign({}, a.ptQ || {}),   // ★ 积分活动（跨设备时尽量带上）
+               rookie: JSON.parse(JSON.stringify(a.rookie || {})),   // ★ 2026-11-27 新手活动（签到天数 / 任务进度 / 领取记录）
                rev: a.rev | 0, shards: a.shards | 0, playedTotal: a.playedTotal | 0, pityEpic: a.pityEpic | 0,
                nick: a.nick || '', avatar: a.avatar || '',
                device: _dev, walletOps: _ops.slice(-100), walletInit: !!a.walletInit };   // ★ 2026-11-21 账本同步
@@ -30654,6 +30957,22 @@ const ACC = (() => {
         q.dayGems = Math.max(0, Math.min(500, q.dayGems | 0));
       }
       if (Number.isFinite(p.rev)) a.rev = p.rev | 0;          // 记下服务端版本号，下次推送带上
+      /* 新手活动：签到天数取大、进度取大、领取记录并集（服务端不存也没关系，本地照常） */
+      if (p.rookie && typeof p.rookie === 'object') {
+        const r = this.rookieEnsure(), q2 = p.rookie;
+        if (q2.ci && typeof q2.ci === 'object') {
+          const ln = dayNum(r.ci.last), pn = dayNum(q2.ci.last);
+          if ((q2.ci.n | 0) > (r.ci.n | 0) || (pn > ln)) {
+            r.ci.n = Math.max(r.ci.n | 0, Math.min(7, q2.ci.n | 0));
+            if (pn >= ln) r.ci.last = q2.ci.last || r.ci.last;
+          }
+        }
+        for (const k in (q2.prog || {})) r.prog[k] = Math.max(r.prog[k] | 0, q2.prog[k] | 0);
+        Object.assign(r.claimed, q2.claimed || {});
+        /* 截止日取**更早**的那个：另一台设备上的存档不能把 14 天窗口悄悄延长 */
+        const _qe = Number(q2.camp && q2.camp.end) || 0, _re = Number(r.camp.end) || 0;
+        if (_qe && (!_re || _qe < _re)) r.camp = { start: Number(q2.camp.start) || 0, end: _qe };
+      }
       if (typeof p.email === 'string') a.email = p.email;
       if (typeof p.nick === 'string' && p.nick) a.nick = p.nick.slice(0, 12);
       if (typeof p.avatar === 'string') a.avatar = p.avatar.slice(0, 60000);
@@ -31018,7 +31337,9 @@ function buildPickList() {
     d.dataset.idx = String(i);
     const col = '#' + new THREE.Color(c.body).getHexString();
     d.style.setProperty('--c', col);
-    d.innerHTML = `<div class="dot" style="background:${col}"></div><b>${c.name}</b><u>${c.tag}</u><div class="sk">${c.trait || ''}</div>` +
+    d.innerHTML = `<div class="dot" style="background:${col}"></div><b>${c.name}</b>` +
+      (c.rarity ? `<u style="color:#8ef06a;opacity:1">${c.rarity}${c.tag ? ' · ' + c.tag : ''}</u>`
+                : `<u>${c.tag}</u>`) + `<div class="sk">${c.trait || ''}</div>` +
       (owned ? '' : '<span class="lock"><svg class="ico"><use href="#i-lock"/></svg></span>');
     d.onclick = () => {
       /* 未解锁的角色不能选 —— 点一下就打开「奖杯奖励」页去解锁/购买 */
@@ -31469,24 +31790,54 @@ document.getElementById('backBtn').onclick = () => {
   draw();
 }
 
-/* ================= 新手教程（首次进入自动触发，固定使用 Sparky） ================= */
+/* ================= 新手教程 / ONBOARDING（首次进入**强制**自动触发，不可跳过） =================
+   两段式：
+     ① 战斗教学（8 步，固定 Sparky + 不还手的木桩）—— 每一步都判定「真的做出来了」才过
+     ② 大厅引导（SUMMON 免费一抽 → 新手活动领 Day 1）—— 见文件末尾 __ONBOARD
+   续跑：sbTutStage_v1 = 'battle' | 'menu'，中途刷新不会从头再来；
+   sbTutDone_v1 存的是**教程版本号**（TUT_VER）—— 不相等就当没做过。2026-11-27 大改后升到 '2'，
+   所以写着 '1' 的老玩家也会被强制再过一次新教程，过完才写 '2'。
+   ★ 2026-11-27：修掉旧教程的键位错误（攻击是 N/Z 不是 J）、补 DODGE、去掉 Skip、
+     把「怎么做 / 做到什么算过」写成两行 + 进度点，第一次玩的人不用猜。 */
 const TUT_KEY = 'sbTutDone_v1';
+const TUT_VER = '2';                                   // ★ 教程版本：以后改教程就 +1 → 所有玩家重走一次
+const TUT_DONE = () => { try { return localStorage.getItem(TUT_KEY) === TUT_VER; } catch (e) { return false; } };
+const TUT_STAGE = 'sbTutStage_v1';
 const TUT_ATK = ['jab','jab2','jab3','ftilt','utilt','dtilt','fsmash','usmash','dsmash','dashAtk'];
 const tutEl = id => document.getElementById(id);
 const TUT = {
-  on: false, step: 0, cool: 0, x0: 0, stocks0: 3, foe: null, timers: [],
+  on: false, step: 0, cool: 0, x0: 0, stocks0: 3, foe: null, timers: [], forced: false, latch: false,
   steps: [
-    { key:'move',    title:'Move',     tip:'Hold A / D to walk left and right  (phone: drag the stick on the left)' },
-    { key:'jump',    title:'Jump',     tip:'Press Space to jump — press it again in the air for a double jump' },
-    { key:'attack',  title:'Attack',   tip:'Press J to swing at the dummy' },
-    { key:'special', title:'Special',  tip:'Press B — Sparky fires Chain Bolt, lightning that arcs and paralyses' },
-    { key:'shield',  title:'Shield',   tip:'Hold L (or Shift) to shield — you take less damage and get pushed less' },
-    { key:'final',   title:'Final Smash', tip:'Your FINAL SMASH is charged \u2014 press F  (phone: the \u2605 button) to unleash it' },
-    { key:'ko',      title:'Ring-out', tip:'Raise the dummy\u2019s damage, then smash it off the stage!' }
+    { key:'move', title:'WALK', keys:['A','D'], touch:[],
+      tip:'Hold A or D to walk left and right. On a phone, drag the stick on the left side.',
+      goal:'Walk away from where you started.' },
+    { key:'jump', title:'JUMP', keys:['SPACE'], touch:['tJump'],
+      tip:'Press SPACE to jump. Press it again in mid-air for a double jump — that is how you recover back onto the stage.',
+      goal:'Jump once (a double jump counts).' },
+    { key:'attack', title:'ATTACK', keys:['N'], touch:['tAtk'],
+      tip:'Press N next to the dummy to hit it. Add a direction for a tilt; hold N to charge a smash attack.',
+      goal:'Land one hit on the dummy.' },
+    { key:'special', title:'SPECIAL', keys:['B','K'], touch:['tSp'],
+      tip:'Press B (or K) for your Special — Sparky fires Chain Bolt. Direction + Special changes the move: up = recovery, down = down-B, left / right = side-B.',
+      goal:'Use your Special once.' },
+    { key:'shield', title:'SHIELD', keys:['L','SHIFT'], touch:['tSh'],
+      tip:'Hold L or SHIFT to shield. You take less damage and get pushed less. Hold a direction while shielding to roll.',
+      goal:'Shield once.' },
+    { key:'dodge', title:'DODGE', keys:['V'], touch:['tDodge'],
+      tip:'Press V to dodge — you turn ghostly and take no damage for a moment. 7 second cooldown.',
+      goal:'Dodge once.' },
+    { key:'final', title:'FINAL SMASH', keys:['F'], touch:['tFs'],
+      tip:'Your FINAL SMASH meter is full now. Press F (phone: the \u2605 button) to unleash it — it is a free hit on the dummy.',
+      goal:'Unleash your Final Smash.' },
+    { key:'ko', title:'RING-OUT', keys:['N','B'], touch:[],
+      tip:'The higher the damage %, the further the dummy flies. Knock it off the screen to take one of its stocks.',
+      goal:'Take one stock off the dummy.' }
   ],
-  start() {
-    if (NET.room) return;                       // 联机房间内不触发教程
-    this.on = true; this.step = 0; this.cool = 0; this.latch = false;
+  start(forced) {
+    if (NET.room) return false;                       // 联机房间内不触发教程
+    if (this.on) return true;
+    this.forced = forced === true;
+    this.on = true; this.step = 0; this.cool = 0; this.latch = false; this.koBoost = false;
     for (const t of this.timers) clearTimeout(t); this.timers.length = 0;
     settings.count = 2; settings.stocks = 3; settings.time = 300; settings.diff = 0; settings.playerChar = 0;
     UI.start.classList.add('hidden'); UI.result.classList.add('hidden');
@@ -31496,17 +31847,31 @@ const TUT = {
     this.foe = FIGHTERS[1] || null;
     if (this.foe) { this.foe.ctrl = null; this.foe.stocks = 3; this.stocks0 = 3; }   // ctrl=null → 木桩不还手
     this.x0 = FIGHTERS[0] ? FIGHTERS[0].pos.x : 0;
+    try { localStorage.setItem(TUT_STAGE, 'battle'); } catch (e) {}
     tutEl('tut').classList.remove('hidden');
     this.render();
-    banner('TUTORIAL', false);
+    /* 老玩家（身上是旧版本标记）也被强制重走一次 —— 给一句解释，别让人以为游戏坏了 */
+    try {
+      const prev = localStorage.getItem(TUT_KEY);
+      if (prev && prev !== TUT_VER) {
+        setTimeout(() => { try { toast('Tutorial updated \u2014 one quick run-through, then it is done for good'); } catch (e) {} }, 900);
+      }
+    } catch (e) {}
+    return true;
   },
   render() {
-    const i = Math.min(this.step, this.steps.length - 1);
+    const i = Math.min(this.step, this.steps.length - 1), s = this.steps[i];
     tutEl('tutStepNo').textContent = Math.min(this.step + 1, this.steps.length) + ' / ' + this.steps.length;
-    tutEl('tutPrompt').textContent = this.steps[i].tip;
-    tutEl('tutList').innerHTML = this.steps.map((s, k) =>
-      '<div class="tutItem ' + (k < this.step ? 'ok' : k === this.step ? 'now' : '') + '">' +
-      (k < this.step ? '✓ ' : '') + s.title + '</div>').join('');
+    tutEl('tutTitle').textContent = s.title;
+    tutEl('tutPrompt').textContent = s.tip;
+    tutEl('tutKeys').innerHTML = (s.keys || []).map(k => '<kbd>' + k + '</kbd>').join('') ||
+      '<span style="font:700 11px system-ui;opacity:.7">' + (isTouch ? 'use the on-screen button' : '') + '</span>';
+    tutEl('tutGoal').textContent = s.goal || '';
+    tutEl('tutDots').innerHTML = this.steps.map((x, k) =>
+      '<i class="' + (k < this.step ? 'ok' : k === this.step ? 'now' : '') + '"></i>').join('');
+    /* 触屏：把要按的那个键点亮，别让人找 */
+    document.querySelectorAll('.tutPulse').forEach(el => el.classList.remove('tutPulse'));
+    if (isTouch) for (const id of (s.touch || [])) { const el = tutEl(id); if (el) el.classList.add('tutPulse'); }
   },
   done() {
     const p = FIGHTERS[0], f = this.foe;
@@ -31518,6 +31883,7 @@ const TUT = {
                           /jab|tilt|smash|air|Atk/i.test(String(p.move.name))));   // 含空中攻击
       case 'special': return (p.spCount || 0) > 0;
       case 'shield':  return !!(p.input && p.input.shHeld) || p.shieldT > 0 || p.guardT > 0;
+      case 'dodge':   return (p.dodgeT || 0) > 0;
       case 'final':   return (p.fsUsed || 0) > 0;
       case 'ko':      return f.stocks < this.stocks0;
     }
@@ -31526,9 +31892,21 @@ const TUT = {
   tick(dt) {
     if (!this.on || this.step >= this.steps.length) return;
     if (match.state !== 'play') return;
-    // 关键：普攻/技能/防御都是【瞬时】动作，判定为真的窗口只有几帧。
-    // 必须先锁存「做到了」，再从容计时过关 —— 否则「判定为真」和「冷却结束」永远碰不上（卡死在某一步）。
+    /* 关键：普攻/技能/防御都是【瞬时】动作，判定为真的窗口只有几帧。
+       必须先锁存「做到了」，再从容计时过关 —— 否则「判定为真」和「冷却结束」永远碰不上（卡死在某一步）。 */
     if (this.steps[this.step].key === 'final' && FIGHTERS[0]) FIGHTERS[0].fsMeter = 1;   // 到这一步自动充满，方便第一次玩的人试
+    /* RING-OUT 步：把木桩当前伤害 % 实时显示在目标行里（玩家看得见「打到了多少」） */
+    if (this.steps[this.step].key === 'ko') {
+      /* ★ 2026-11-27：第一次玩的人很容易在这一步打不动木桩（3 分钟到了还没 KO → 卡在教程里）。
+         到这一步就把木桩抬到 150%：一次像样的攻击必定把它打出场，同时正好教「% 越高飞越远」。 */
+      if (!this.koBoost && this.foe) {
+        this.koBoost = true;
+        this.foe.damage = Math.max(150, this.foe.damage || 0);
+        try { toast('RING-OUT \u2014 the dummy is at 150%: one solid hit sends it flying'); } catch (e) {}
+      }
+      const g = tutEl('tutGoal');
+      if (g && this.foe) g.textContent = 'Take one stock off the dummy  ·  dummy ' + Math.round(this.foe.damage) + '%';
+    }
     if (!this.latch && this.done()) {
       this.latch = true; this.cool = .45;
       if (typeof SFX !== 'undefined') SFX.go(0);
@@ -31542,38 +31920,41 @@ const TUT = {
   },
   finish() {
     this.on = false;
-    try { localStorage.setItem(TUT_KEY, '1'); } catch (e) {}
-    tutEl('tutStepNo').textContent = '✓';
-    tutEl('tutPrompt').textContent = 'Nice! You know the basics \u2014 now pick any fighter and play.';
-    tutEl('tutList').innerHTML = '<div class="tutItem ok">✓ Tutorial complete</div>' +
-      '<div class="tutItem ok">A / D move · Space jump · J attack · B special · L shield</div>';
-    this.timers.push(setTimeout(() => this.exit(), 2600));
+    try { localStorage.setItem(TUT_STAGE, 'menu'); } catch (e) {}
+    try { ACC.rookieAdd('tut', 1); } catch (e) {}     // 新手活动任务「完成教程」
+    for (const t of this.timers) clearTimeout(t); this.timers.length = 0;
+    tutEl('tutStepNo').textContent = '\u2713';
+    tutEl('tutTitle').textContent = 'BASICS DONE';
+    tutEl('tutPrompt').textContent = 'Nice! Two quick things in the lobby next: one free summon, then your rookie rewards.';
+    tutEl('tutKeys').innerHTML = '<kbd>A</kbd><kbd>D</kbd> walk <kbd>SPACE</kbd> jump <kbd>N</kbd> attack <kbd>B</kbd> special <kbd>V</kbd> dodge <kbd>L</kbd> shield <kbd>F</kbd> final';
+    tutEl('tutGoal').textContent = 'Back to the lobby\u2026';
+    tutEl('tutDots').innerHTML = this.steps.map(() => '<i class="ok"></i>').join('');
+    this.timers.push(setTimeout(() => this.exit(), 2400));
   },
+  /* 没有 UI 入口 —— 教程按要求不可跳过。仅调试台可用：TUT.skip() */
   skip() {
-    try { localStorage.setItem(TUT_KEY, '1'); } catch (e) {}
+    try { localStorage.setItem(TUT_STAGE, 'menu'); } catch (e) {}
     this.exit();
   },
   exit() {
     this.on = false;
     tutEl('tut').classList.add('hidden');
+    document.querySelectorAll('.tutPulse').forEach(el => el.classList.remove('tutPulse'));
     match.state = 'menu';
     UI.result.classList.add('hidden'); UI.start.classList.remove('hidden');
     /* ★ 2026-11：PLAY 按钮由 BATTLE SETUP 页面接管，教程结束时**不要**再改写它
        （以前这里会把 onclick 抢成「直接开局」，绕过地图/命数页）。 */
     const tb = tutEl('tutBtn'); if (tb) tb.classList.remove('first');
+    /* 第二段：大厅引导（SUMMON → 新手活动）。函数在文件末尾才定义 → 运行时调用 */
+    this.timers.push(setTimeout(() => { try { window.__onboardStart && window.__onboardStart('afterBattle'); } catch (e) {} }, 420));
   }
 };
-tutEl('tutBtn').onclick = () => TUT.start();
+tutEl('tutBtn').onclick = () => TUT.start(true);
 { const _f = document.getElementById('tFs');                      // 触屏必杀技按钮
   if (_f) _f.addEventListener('pointerdown', e => { e.preventDefault(); const p = FIGHTERS[0]; if (p) p.tryFinal(); }); }
-tutEl('tutSkip').onclick = () => TUT.skip();
-let TUT_SEEN = false;
-try { TUT_SEEN = !!localStorage.getItem(TUT_KEY); } catch (e) {}
-if (!TUT_SEEN) {                                  // 第一次玩：不劫持 PLAY（PLAY 永远是真开打），改成高亮 TUTORIAL 按钮
-  const b = tutEl('tutBtn');
-  if (b) b.classList.add('first');
-  b.onclick = () => TUT.start();
-}
+let TUT_SEEN = TUT_DONE();
+/* 第一次玩：TUTORIAL 按钮永远发光（PLAY 永远是真开打，不劫持） */
+{ const b = tutEl('tutBtn'); if (b && !TUT_SEEN) b.classList.add('first'); }
 window.TUT = TUT;                                 // 便于排查（不能用 SB：SB 在本模块后方才声明 → TDZ）
 
 
@@ -32114,6 +32495,17 @@ function frame(now) {
         renderer.render(SUMMON3D.scene, SUMMON3D.cam);
         return;
       } catch (e) { /* 建场景失败就退回大厅 3D */ }
+    }
+    /* ★ 2026-11-27 圣诞礼物演出：雪天 + 3D 礼物盒 + 光柱（同一个 renderer，独占画布）
+       XMAS3D 在文件末尾的 initXmas 闭包里 → 走 window.__xmas3d，别直接引用（会 ReferenceError） */
+    const _x3 = window.__xmas3d;
+    if (_x3 && _x3.active) {
+      try {
+        _x3.resize(renderer.domElement.clientWidth || innerWidth, renderer.domElement.clientHeight || innerHeight);
+        _x3.frame(dt);
+        renderer.render(_x3.scene, _x3.cam);
+        return;
+      } catch (e) { window.__xmasRenderErr = String((e && e.message) || e); }
     }
     renderer.render(LOBBY.scene, LOBBY.cam);
     return;
@@ -35517,6 +35909,8 @@ const SUMMON_SKINS   = [{ id:'smiley_penguin', char:'smiley', name:'Penguin', fo
    「Sovereign of Gold」），现在整段删除 —— 皮肤池就只剩上面 3 套手工建模皮肤。
    老存档里的 gen_* id 由下面的 purgeSkins() 清掉（否则 equipSkins 还挂着不存在的皮肤，
    模型会按主题换色但界面里选不到）。 */
+/* ★ 2026-11-28 Santa Sparky：活动限定皮肤（只从圣诞礼物里 5% 出，召唤池里过滤掉 event:true） */
+SUMMON_SKINS.push({ id:'sparky_santa', char:'sparky', name:'Santa Sparky', for:'Sparky', event:true });
 try { ACC.purgeSkins && ACC.purgeSkins(SUMMON_SKINS.map(x => x.id)); } catch (e) {}
 
 /* ================= ★ 2026-11-19 卡池展示：选中某个池时，展台轮流展示该池的推荐内容 =============
@@ -35565,8 +35959,10 @@ function summonPoolLeft() {
            skins: SUMMON_SKINS.filter(s => !ACC.hasSkin(s.id)) };
 }
 function summonPull(quiet) {
-  if (quiet !== true && !ACC.spendGems(SUMMON_COST)) return { err:'gems' };
-  if (quiet !== true) { try { ACC.gemAdd('summons', 1); } catch (e) {} }
+  /* ★ 2026-11-27 新手教程的免费一抽：window.__tutFree 打开时不扣宝石，但照常记任务进度 */
+  const _tutFree = (typeof window !== 'undefined' && window.__tutFree === true);
+  if (quiet !== true && !_tutFree && !ACC.spendGems(SUMMON_COST)) return { err:'gems' };
+  if (quiet !== true) { try { ACC.gemAdd('summons', 1); } catch (e) {} try { ACC.rookieAdd('summons', 1); } catch (e) {} }
   const p = ACC.pity + 1, pe = ACC.getPityEpic() + 1;
   const R = GACHA.rate;
   /* ★ 2026-11-19 三个池各自「专池」：SUPREME = Cardboard 专池，PRISM ARRIVAL = Prism 专池；
@@ -35613,7 +36009,7 @@ function summonPull(quiet) {
     /* ★ 2026-11-20：传奇皮肤单独一档（legS）。池子按档过滤，抽完就**顺延降档**（传奇没了发史诗、
        史诗没了发传奇、全都没有才给碎片），永远不会「抽到重复的传奇皮肤只拿 250 碎片」。 */
     const wantLeg = (tier === 'legS');
-    const avail = SUMMON_SKINS.filter(x => !ACC.hasSkin(x.id));
+    const avail = SUMMON_SKINS.filter(x => !ACC.hasSkin(x.id) && !x.event);   // event:true = 活动限定，不进常规池
     let _pool = avail.filter(x => (wantLeg ? !!x.legendary : !x.legendary));
     if (!_pool.length) _pool = avail.filter(x => (wantLeg ? !x.legendary : !!x.legendary));
     if (!_pool.length) _pool = avail;
@@ -36797,8 +37193,10 @@ const WEAPON_BANNER = {
 };
 let SUMMON_BANNER = 'supreme';                 // 'supreme' | 'weapon'
 function weaponPull(quiet) {
-  if (quiet !== true && !ACC.spendGems(SUMMON_COST)) return { err:'gems' };
-  if (quiet !== true) { try { ACC.gemAdd('summons', 1); } catch (e) {} }
+  /* ★ 2026-11-27 新手教程的免费一抽（同 summonPull） */
+  const _tutFree = (typeof window !== 'undefined' && window.__tutFree === true);
+  if (quiet !== true && !_tutFree && !ACC.spendGems(SUMMON_COST)) return { err:'gems' };
+  if (quiet !== true) { try { ACC.gemAdd('summons', 1); } catch (e) {} try { ACC.rookieAdd('summons', 1); } catch (e) {} }
   const R = WEAPON_BANNER.rate, pe = ACC.getPityEpic() + 1;
   const forceEpic = pe >= GACHA.epicPity;
   let roll = Math.random() * 100, tier = 'weapon';
@@ -37810,8 +38208,12 @@ window.SB = {
     }).join('');
     /* ★ 第 88 轮：奖杯奖励能拿到的角色不在商店卖（两套来源分开，避免重复付费） */
     /* ★ Blizzard 不在商店卖：绑定邮箱才给 */
+    /* ★ 2026-11-28：Cardboard(sovereign)/Prism/姜饼 从商店下架 —— 前两个只在 SUMMON 抽，姜饼只在圣诞礼物里 */
+    const SHOP_HIDDEN = ['sovereign', 'prism', 'ginger'];
     const shop = CHARS.filter(c => !ACC.owns(c.id) && REWARD_CHAR_IDS.indexOf(c.id) < 0
-                                   && EMAIL_CHAR_IDS.indexOf(c.id) < 0 && TRIAL_CHAR_IDS.indexOf(c.id) < 0);
+                                   && EMAIL_CHAR_IDS.indexOf(c.id) < 0 && TRIAL_CHAR_IDS.indexOf(c.id) < 0
+                                   && SHOP_HIDDEN.indexOf(c.id) < 0);
+    const summonOnly = CHARS.filter(c => !ACC.owns(c.id) && SHOP_HIDDEN.indexOf(c.id) >= 0);
     const trophyOnly = CHARS.filter(c => !ACC.owns(c.id) && REWARD_CHAR_IDS.indexOf(c.id) >= 0);
     const emailOnly = CHARS.filter(c => !ACC.owns(c.id) && EMAIL_CHAR_IDS.indexOf(c.id) >= 0);
     $('rwShop').innerHTML = '<h4 style="font-size:12px;letter-spacing:1.2px;opacity:.8;margin:14px 0 8px">UNLOCK WITH COINS</h4>' +
@@ -37825,7 +38227,9 @@ window.SB = {
       (trophyOnly.length ? '<div style="font-size:11px;opacity:.55;margin-top:10px">Trophy-exclusive (not sold): ' +
         trophyOnly.map(c => escHtml(c.name)).join(', ') + '</div>' : '') +
       (emailOnly.length ? '<div style="font-size:11px;opacity:.75;margin-top:10px;color:#7ce8a4">Bind an email to unlock: ' +
-        emailOnly.map(c => escHtml(c.name)).join(', ') + '</div>' : '');
+        emailOnly.map(c => escHtml(c.name)).join(', ') + '</div>' : '') +
+      (summonOnly.length ? '<div style="font-size:11px;opacity:.7;margin-top:10px;color:#c9a4ff">Not sold — obtain from SUMMON / CHRISTMAS GIFTS: ' +
+        summonOnly.map(c => escHtml(c.name)).join(', ') + '</div>' : '');
     [].forEach.call($('rwBody').querySelectorAll('[data-claim]'), b => { b.onclick = () => claim(+b.dataset.claim); });
     const wb = $('rwBody').querySelector('[data-welcome]');
     if (wb) wb.onclick = () => {
@@ -37919,9 +38323,11 @@ window.SB = {
                 ownsHacker: ACC.owns('hacker'), hasSkin: ACC.hasSkin('dj_hacker'),
                 hasWeapon: ACC.hasWeapon('hacker_domain') },
         quests: gemQuestState(),
-        points: ptBridgeState() }, '*');
+        points: ptBridgeState(),
+        xmas: (window.__xmas ? window.__xmas.state() : null) }, '*');
     } catch (e) {}
   };
+  window.__evPushState = () => { try { pushState(); } catch (e) {} };   // 让其它模块（圣诞活动）能推状态
   const openEv = () => {
     if (!loaded) { try { frame.src = 'event/'; loaded = true; } catch (e) {} }
     sheet.classList.remove('hidden');
@@ -37967,6 +38373,11 @@ window.SB = {
     const d = e.data;
     if (!d || typeof d !== 'object') return;
     if (d.type === 'sb-event-state') pushState();
+    else if (d.type === 'sb-xmas-gift') {
+      /* ★ 2026-11-27：活动页（iframe）里点 OPEN GIFT → 用游戏内的 3D 礼物演出打开，不另开页面 */
+      try { window.__xmasOpenGift && window.__xmasOpenGift(); } catch (err) {}
+      setTimeout(pushState, 900);
+    }
     else if (d.type === 'sb-event-preview') {        // ★ 2026-11-18 兑换预览：看 Foundry 模型
       try {
         CHARPREV_UI._afterClose = () => { sheet.classList.remove('hidden'); pushState(); };
@@ -38078,6 +38489,18 @@ window.SB = {
 
   /* 每个活动：图标 / 名字 / 副标题 / 底色 / 点击行为 / 角标（按存档实时算，失败就当没有） */
   const ITEMS = [
+    /* ★ 2026-11-27 新手活动（7 天签到 + 新手任务）：排在第一位，新人一进大厅就看到它 */
+    { id:'rookie', name:'ROOKIE', sub:'7-DAY · FREE', icon:'i-gift', shot:'', bg:bg('#ffcf4d','#0f2a1e'),
+      go:() => { if (window.rookieOpen) window.rookieOpen(); else window.__openEventAt(''); },
+      hide:() => { try { return ACC.rookieState().ended; } catch (e) { return false; } },
+      flag:() => { try { const st = ACC.rookieState(); if (st.done) return ''; return st.dayDone ? '' : 'CLAIM'; }
+                   catch (e) { return ''; } } },
+    /* ★ 2026-11-27 圣诞活动：无限任务 + 礼物（有礼物待开时角标 GIFT） */
+    { id:'christmas', name:'CHRISTMAS', sub:'\u221e TASKS · GIFT', icon:'i-snow', shot:'', bg:bg('#c62828','#0b1a12'),
+      go:() => { try { window.__openEventAt('christmas'); } catch (e) {} },
+      hide:() => false,
+      flag:() => { try { const s = window.__xmas && window.__xmas.state(); return (s && s.pending.length) ? 'GIFT' : ''; }
+                   catch (e) { return ''; } } },
     { id:'events', name:'EVENTS', sub:'ALL ACTIVITIES', icon:'i-gift', shot:'hacker_dj', bg:bg('#4463d8','#0b1024'),
       go:() => window.__openEventAt(''),
       flag:() => (window.__evClaimCount && window.__evClaimCount() ? 'CLAIM' : '') },
@@ -38113,6 +38536,19 @@ window.SB = {
   let idx = 0, ticker = null;
 
   const draw = () => {
+    /* ★ 2026-11-27：过期/下线活动可以从轮播里剔除（item.hide 返回 true）——
+       新手活动只开 14 天，结束后不该继续占着这一格 */
+    const firstVisible = (from) => {
+      for (let k = 0; k < ITEMS.length; k++) {
+        const it = ITEMS[(from + k) % ITEMS.length];
+        let h = false; try { h = !!(it.hide && it.hide()); } catch (e) {}
+        if (!h) return (from + k) % ITEMS.length;
+      }
+      return -1;
+    };
+    const vis = firstVisible(idx);
+    if (vis < 0) return;
+    idx = vis;
     const it = ITEMS[idx];
     artEl.style.background = it.bg;
     /* ★ 2026-11-20 活动方块也用「真模型截图」：图片铺满 78×78（裁到上半身，头像才看得清）；
@@ -38991,6 +39427,1652 @@ console.log('[SB] Super Brawl demo loaded', window.SB.version);
   if (setBtn) setBtn.onclick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); openSettings(); };
   $('accClose').onclick = () => sheet.classList.add('hidden');
   window.__accRender = render;
+})();
+
+
+/* =====================================================================================
+   ★ 2026-11-27 新手活动（ROOKIE WEEK）+ 大厅引导（教程第二段）
+   -------------------------------------------------------------------------------------
+   1) ROOKIE：7 天签到 + 7 条新手任务，奖励表见上方 ROOKIE_CI / ROOKIE_TASKS，
+      合计正好 20,000 coins / 2,000 gems（ROOKIE_TOTAL 由表求和，页面上的数字也用它）。
+   2) COACH：战斗教程结束后**强制**继续：SUMMON（免费一抽）→ ROOKIE WEEK（领 Day 1）。
+      没做完不会消失（没有 Skip、没有 ✕），每一步都要求真的点/真的抽/真的领。
+   3) 首帧自动进入：第一次玩 + 没有 sbTutDone_v1 → 自动开战斗教程，玩家不用点任何按钮。
+   验收探针：window.__rookie（open/state/claimDay/claimTask）、window.__coach（state/step）。
+   ===================================================================================== */
+(function initOnboarding() {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const fmt = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+  /* ---------------- 样式（内联注入，零请求） ---------------- */
+  const css = document.createElement('style');
+  css.textContent = `
+  /* 大厅：ROOKIE WEEK 横幅（外观与 BOSS TRIAL 同一套尺寸，颜色用金色→翠绿区分） */
+  .lbbtn.rookie{position:relative;border-radius:14px;padding:8px 16px 8px 9px;gap:11px;
+    background:linear-gradient(180deg,#fff3b0,#ffcb3d 45%,#2ecc8f 140%);color:#20160a;text-align:left;
+    border:1px solid rgba(255,255,255,.55);box-shadow:0 6px 0 rgba(120,70,0,.4),0 0 26px rgba(255,206,64,.35)}
+  .lbbtn.rookie .rkArt{width:38px;height:38px;border-radius:10px;flex:0 0 auto;display:flex;align-items:center;
+    justify-content:center;background:rgba(32,22,10,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+  .lbbtn.rookie .rkArt svg{width:22px;height:22px;stroke:#20160a;fill:none;stroke-width:2}
+  .lbbtn.rookie .newdot{display:block;position:absolute;right:7px;top:7px;width:9px;height:9px;border-radius:50%;
+    background:#e8402a;box-shadow:0 0 10px rgba(255,80,50,.9)}
+  .lbbtn.rookie.done{filter:saturate(.55);box-shadow:0 6px 0 rgba(0,0,0,.3)}
+  .lbbtn.rookie.done .newdot{display:none}
+  .lbbtn.rookie.hot{animation:rkGlow 1.9s ease-in-out infinite}
+  @keyframes rkGlow{0%,100%{box-shadow:0 6px 0 rgba(120,70,0,.4),0 0 18px rgba(255,206,64,.3)}
+    50%{box-shadow:0 6px 0 rgba(120,70,0,.4),0 0 34px rgba(255,226,110,.85)}}
+
+  /* 新手活动面板 */
+  #sheetRookie{z-index:88}
+  #sheetRookie .rkBox{max-width:900px}
+  #rkBody{display:flex;flex-direction:column;gap:9px;padding-bottom:10px}
+  .rkHero{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;
+    background:linear-gradient(135deg,rgba(255,206,64,.22),rgba(46,204,143,.18) 55%,rgba(90,70,200,.16));
+    border:1px solid rgba(255,226,140,.45)}
+  .rkHero .ic{width:46px;height:46px;border-radius:14px;flex:0 0 auto;display:flex;align-items:center;
+    justify-content:center;background:rgba(255,226,140,.18);border:1px solid rgba(255,226,140,.5)}
+  .rkHero .ic svg{width:26px;height:26px;stroke:#ffd166;fill:none;stroke-width:2}
+  .rkHero .tx{flex:1 1 auto;min-width:0}
+  .rkHero .tx b{display:block;font:900 16px/1.15 system-ui,sans-serif;letter-spacing:1.4px;color:#fff}
+  .rkHero .tx i{display:block;font:600 11.5px/1.45 system-ui,sans-serif;font-style:normal;opacity:.82;margin-top:3px}
+  .rkTotals{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px}
+  .rkTotals span{font:900 11px/1 ui-monospace,monospace;letter-spacing:.6px;padding:5px 9px;border-radius:999px}
+  .rkTotals .gold{background:rgba(255,209,102,.18);border:1px solid rgba(255,209,102,.55);color:#ffe9a8}
+  .rkTotals .gem{background:rgba(123,224,192,.16);border:1px solid rgba(123,224,192,.5);color:#b6f5e5}
+  .rkTotals .rkLeft{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.20);color:#dbe8f6}
+  .rkTotals .rkEnd{background:rgba(255,92,92,.16);border:1px solid rgba(255,92,92,.55);color:#ffc0c0}
+  .rkTask.missed{opacity:.42}
+  .rkProg{display:flex;align-items:center;gap:8px;font:800 11px/1 system-ui,sans-serif;color:#cfd9ea}
+  .rkProg .bar{flex:1 1 auto;height:7px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+  .rkProg .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffd166,#2ecc8f)}
+  .rkSec{font:900 10.5px/1 ui-monospace,monospace;letter-spacing:1.7px;opacity:.6;margin:4px 1px 0}
+  .rkDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+  @media (max-width:620px){ .rkDays{grid-template-columns:repeat(4,minmax(0,1fr))} }
+  .rkDay{position:relative;border-radius:13px;padding:9px 7px 8px;text-align:center;min-height:88px;
+    background:rgba(255,255,255,.05);border:1.4px solid rgba(255,255,255,.13);display:flex;
+    flex-direction:column;align-items:center;justify-content:space-between;gap:5px}
+  .rkDay b{font:900 10px/1 ui-monospace,monospace;letter-spacing:.9px;opacity:.72}
+  .rkDay .rw{font:800 10px/1.35 ui-monospace,monospace}
+  .rkDay .rw u{display:block;text-decoration:none;color:#ffe9a8}
+  .rkDay .rw em{display:block;font-style:normal;color:#8ff0d4}
+  .rkDay .st{font:900 8.6px/1 system-ui,sans-serif;letter-spacing:.7px;opacity:.62}
+  .rkDay.locked{opacity:.5}
+  .rkDay.done{background:rgba(74,222,128,.12);border-color:rgba(74,222,128,.5)}
+  .rkDay.done .st{color:#8ff0b8;opacity:1}
+  .rkDay.today{background:linear-gradient(180deg,rgba(255,209,102,.24),rgba(255,159,28,.10));
+    border-color:rgba(255,209,102,.85);box-shadow:0 0 0 2px rgba(255,209,102,.18),0 0 20px rgba(255,196,64,.4)}
+  .rkDay button{margin-top:2px;border:0;border-radius:999px;padding:6px 10px;cursor:pointer;
+    font:900 9.5px/1 system-ui,sans-serif;letter-spacing:.7px;color:#2a1400;
+    background:linear-gradient(180deg,#ffe066,#ff9f1c);box-shadow:0 3px 0 rgba(120,70,0,.5)}
+  .rkDay button:active{transform:translateY(1px);box-shadow:0 2px 0 rgba(120,70,0,.5)}
+  .rkTasks{display:flex;flex-direction:column;gap:7px}
+  .rkTask{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:13px;
+    background:rgba(255,255,255,.05);border:1.2px solid rgba(255,255,255,.12)}
+  .rkTask .mid{flex:1 1 auto;min-width:0}
+  .rkTask .mid b{display:block;font:800 12px/1.25 system-ui,sans-serif}
+  .rkTask .mid i{display:block;font:700 10px/1.35 ui-monospace,monospace;font-style:normal;color:#ffe9a8;margin-top:2px}
+  .rkTask .pg{font:900 10.5px/1 ui-monospace,monospace;opacity:.75;white-space:nowrap}
+  .rkTask button{border:0;border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap;
+    font:900 10px/1 system-ui,sans-serif;letter-spacing:.6px;color:#06251d;
+    background:linear-gradient(180deg,#7ef0c8,#1fbf92);box-shadow:0 3px 0 rgba(0,60,45,.45)}
+  .rkTask button.off{background:rgba(255,255,255,.10);color:#c9d3e2;box-shadow:none;cursor:default}
+  .rkTask.done{opacity:.6}
+  .rkFoot{font:600 10.5px/1.5 system-ui,sans-serif;opacity:.6;text-align:center;margin-top:2px}
+
+  /* 引导（第二段）：遮罩四块 + 高亮环 + 卡片 */
+  #coach{position:fixed;inset:0;z-index:240;pointer-events:none}
+  #coach.hidden{display:none}
+  #coach .cv{position:fixed;background:rgba(3,6,14,.62);pointer-events:auto}
+  #coach .ring{position:fixed;border-radius:16px;pointer-events:none;
+    box-shadow:0 0 0 3px rgba(255,209,102,.95),0 0 26px rgba(255,196,64,.85);animation:coachRing 1.3s ease-in-out infinite}
+  @keyframes coachRing{0%,100%{box-shadow:0 0 0 3px rgba(255,209,102,.9),0 0 18px rgba(255,196,64,.6)}
+    50%{box-shadow:0 0 0 5px rgba(255,226,140,1),0 0 34px rgba(255,196,64,1)}}
+  #coachCard{position:fixed;z-index:250;width:min(430px,92vw);pointer-events:auto;
+    background:linear-gradient(160deg,rgba(18,24,44,.98),rgba(10,14,26,.98));border-radius:16px;
+    border:1.6px solid rgba(255,209,102,.6);box-shadow:0 18px 46px rgba(0,0,0,.6);padding:12px 14px 13px}
+  #coachCard .ccStep{font:900 9.5px/1 ui-monospace,monospace;letter-spacing:1.8px;color:#ffd166;opacity:.95}
+  #coachCard .ccTitle{font:900 15.5px/1.2 system-ui,sans-serif;letter-spacing:.7px;color:#fff;margin-top:4px}
+  #coachCard .ccText{font:600 12px/1.5 system-ui,sans-serif;color:#d7e2f5;margin-top:5px}
+  #coachCard .ccBtn{width:100%;margin-top:10px;border:0;border-radius:12px;padding:11px;cursor:pointer;
+    font:900 12.5px/1 system-ui,sans-serif;letter-spacing:.9px;color:#2a1400;
+    background:linear-gradient(180deg,#ffe066,#ff9f1c);box-shadow:0 4px 0 rgba(120,70,0,.5)}
+  #coachCard .ccBtn:active{transform:translateY(1px)}
+  #coachCard .ccTip{margin-top:7px;font:700 9.5px/1.4 system-ui,sans-serif;opacity:.55;text-align:center}
+
+  /* 面板里内联的引导条（抽卡 / 新手活动用，避免浮层挡住按钮） */
+  .coachInline{border-radius:13px;padding:10px 12px;margin:0 0 10px;
+    background:linear-gradient(160deg,rgba(255,209,102,.18),rgba(255,159,28,.08));
+    border:1.5px solid rgba(255,209,102,.65)}
+  .coachInline b{display:block;font:900 12.5px/1.25 system-ui,sans-serif;color:#fff}
+  .coachInline i{display:block;font:600 11px/1.45 system-ui,sans-serif;font-style:normal;color:#e2ebfa;margin-top:3px}
+  .coachInline button{width:100%;margin-top:8px;border:0;border-radius:11px;padding:10px;cursor:pointer;
+    font:900 12px/1 system-ui,sans-serif;letter-spacing:.8px;color:#2a1400;
+    background:linear-gradient(180deg,#ffe066,#ff9f1c);box-shadow:0 3px 0 rgba(120,70,0,.5)}
+  `;
+  document.head.appendChild(css);
+
+  /* ================= 新手活动面板 ================= */
+  const ROOKIE = (() => {
+    let sheet = null, body = null, openFlag = false;
+    const ensure = () => {
+      if (sheet) return;
+      sheet = document.createElement('div');
+      sheet.className = 'sheet hidden';
+      sheet.id = 'sheetRookie';
+      sheet.innerHTML = '<div class="sheetBox wide rkBox">'
+        + '<div class="sheetHead"><span>ROOKIE WEEK</span><button class="sheetClose" id="rkClose">\u2715</button></div>'
+        + '<div id="rkBody"></div></div>';
+      document.body.appendChild(sheet);
+      body = sheet.querySelector('#rkBody');
+      sheet.querySelector('#rkClose').onclick = close;
+      body.addEventListener('click', e => {
+        const b = e.target.closest('[data-rkday],[data-rktask]');
+        if (!b) return;
+        if (b.dataset.rkday !== undefined) claimDay();
+        else claimTask(b.dataset.rktask);
+      });
+    };
+    const claimedTotals = (st) => {
+      let coins = 0, gems = 0;
+      for (let i = 0; i < st.day; i++) { coins += st.cycle[i].coins; gems += st.cycle[i].gems; }
+      for (const t of st.tasks) if (t.claimed) { coins += t.coins; gems += t.gems; }
+      return { coins, gems };
+    };
+    const render = () => {
+      ensure();
+      const st = ACC.rookieState(), got = claimedTotals(st);
+      const total = st.total || ROOKIE_TOTAL;
+      const ended = !!st.ended;
+      const dayCoins = st.cycle.reduce((a, d) => a + d.coins, 0);
+      const dayGems = st.cycle.reduce((a, d) => a + d.gems, 0);
+      const pct = Math.round(((got.coins + got.gems / 10) / (total.coins + total.gems / 10)) * 100);
+      const countTxt = ended
+        ? '<span class="rkEnd">CAMP ENDED \u00b7 ' + st.endsOn + '</span>'
+        : '<span class="rkLeft">\u23f3 ' + st.daysLeft + ' day' + (st.daysLeft === 1 ? '' : 's')
+          + ' left \u00b7 ends ' + st.endsOn + '</span>';
+      const days = st.cycle.map((d, i) => {
+        const n = i + 1;
+        const done = n <= st.day, today = !ended && n === st.day + 1 && !st.dayDone;
+        const cls = 'rkDay' + (done ? ' done' : today ? ' today' : ' locked');
+        const stTxt = done ? '\u2713 CLAIMED' : ended ? 'MISSED' : today ? 'TODAY' : (n === st.day + 1 ? 'TOMORROW' : 'LOCKED');
+        return '<div class="' + cls + '"><b>DAY ' + n + '</b>'
+          + '<div class="rw"><u>' + fmt(d.coins) + ' coins</u><em>+' + d.gems + ' gems</em></div>'
+          + (today ? '<button data-rkday="1">CLAIM</button>' : '<div class="st">' + stTxt + '</div>')
+          + (done ? '<div class="st">\u2713 CLAIMED</div>' : '')
+          + '</div>';
+      }).join('');
+      const tasks = st.tasks.map(t => {
+        const cls = 'rkTask' + (t.claimed ? ' done' : '') + (ended && !t.claimed ? ' missed' : '');
+        return '<div class="' + cls + '"><div class="mid"><b>' + esc(t.label) + '</b>'
+          + '<i>+' + fmt(t.coins) + ' coins \u00b7 +' + t.gems + ' gems</i></div>'
+          + '<span class="pg">' + t.prog + '/' + t.goal + '</span>'
+          + (t.claimed ? '<button class="off">\u2713</button>'
+             : t.ready ? '<button data-rktask="' + t.id + '">CLAIM</button>'
+                       : '<button class="off">' + (ended ? 'ENDED' : '\u2026') + '</button>') + '</div>';
+      }).join('');
+      body.innerHTML =
+        '<div class="rkHero"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-gift"/></svg></div>'
+        + '<div class="tx"><b>' + (ended ? 'ROOKIE CAMP \u00b7 ENDED' : '7-DAY ROOKIE CAMP') + '</b>'
+        + '<i>' + (ended
+            ? 'This starter camp ran for 14 days and has closed. Rewards that were not claimed are gone.'
+            : 'Everything on this page is FREE. Check in once a day and finish the 7 starter tasks.') + '</i>'
+        + '<div class="rkTotals"><span class="gold">\ud83e\ude99 ' + fmt(total.coins) + ' coins</span>'
+        + '<span class="gem">\ud83d\udc8e ' + fmt(total.gems) + ' gems</span>' + countTxt + '</div></div></div>'
+        + '<div class="rkProg"><span>' + fmt(got.coins) + ' / ' + fmt(total.coins) + ' coins</span>'
+        + '<span class="bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%"></i></span>'
+        + '<span>' + fmt(got.gems) + ' / ' + fmt(total.gems) + ' gems</span></div>'
+        + '<div class="rkSec">DAILY CHECK-IN \u00b7 ' + st.day + ' / 7' + (st.dayDone ? ' \u00b7 DONE TODAY' : '') + '</div>'
+        + '<div class="rkDays">' + days + '</div>'
+        + '<div class="rkSec">STARTER TASKS \u00b7 ' + st.claimedCount + ' / ' + st.tasks.length + '</div>'
+        + '<div class="rkTasks">' + tasks + '</div>'
+        + '<div class="rkFoot">' + (ended ? 'Ended on ' + st.endsOn + '. ' : '')
+        + 'Check-in rewards are per calendar day (7 total: ' + fmt(dayCoins) + ' coins + '
+        + dayGems + ' gems). Tasks are one-time. Total value: ' + fmt(total.coins) + ' coins + ' + fmt(total.gems) + ' gems.</div>';
+      paintBanner();
+    };
+    const claimDay = () => {
+      if (ACC.rookieState().ended) { toast('ROOKIE WEEK has ended \u2014 the camp is closed'); return; }
+      const r = ACC.rookieCheckIn();
+      if (!r) { toast('Already claimed today \u2014 come back tomorrow'); return; }
+      try { SFX.special('wave'); } catch (e) {}
+      toast('DAY ' + r.day + ' \u00b7 +' + fmt(r.coins) + ' coins \u00b7 +' + r.gems + ' gems');
+      render();
+      try { window.__resSync && window.__resSync(); } catch (e) {}
+      try { if (window.__onboardNudge) window.__onboardNudge(); } catch (e) {}
+    };
+    const claimTask = (id) => {
+      const r = ACC.rookieTaskClaim(id);
+      if (r === -3) { toast('ROOKIE WEEK has ended \u2014 the camp is closed'); return; }
+      if (r === -2) { toast('Not finished yet'); return; }
+      if (r === -1) return;
+      try { SFX.special('wave'); } catch (e) {}
+      toast('+' + fmt(r.coins) + ' coins \u00b7 +' + r.gems + ' gems \u00b7 ' + r.label);
+      render();
+      try { window.__resSync && window.__resSync(); } catch (e) {}
+    };
+    const open = () => { ensure(); render(); sheet.classList.remove('hidden'); openFlag = true; };
+    const close = () => { if (sheet) sheet.classList.add('hidden'); openFlag = false; };
+    const isOpen = () => !!(sheet && !sheet.classList.contains('hidden'));
+    const paintBanner = () => {
+      const b = $('btnRookie'); if (!b) return;
+      let st = null; try { st = ACC.rookieState(); } catch (e) {}
+      if (!st) return;
+      /* ★ 14 天窗口结束 → 横幅直接收掉（活动方块那一格见 initEventCard 的 hide） */
+      if (st.ended) { b.style.display = 'none'; return; }
+      b.style.display = '';
+      const txt = b.querySelector('.lbTx i');
+      const dot = b.querySelector('.newdot');
+      if (st.done) {
+        b.classList.add('done'); b.classList.remove('hot');
+        if (txt) txt.textContent = 'COMPLETE \u00b7 all rewards claimed';
+        if (dot) dot.style.display = 'none';
+      } else {
+        b.classList.remove('done');
+        const taskReady = st.tasks.some(t => t.ready);
+        const ciReady = !st.dayDone && st.day < 7;
+        b.classList.toggle('hot', ciReady || taskReady);
+        if (dot) dot.style.display = (ciReady || taskReady) ? 'block' : 'none';
+        const tail = st.daysLeft + 'd left';
+        if (txt) txt.textContent = st.day >= 7
+          ? (taskReady ? 'All 7 days done \u00b7 tasks left \u00b7 ' + tail : 'All 7 days done \u00b7 ' + tail)
+          : (st.dayDone ? ('Day ' + (st.day + 1) + ' unlocks tomorrow \u00b7 ' + tail)
+                        : ('Day ' + (st.day + 1) + ' ready \u00b7 ' + tail));
+      }
+    };
+    /* 面板开着时点了外面 / 切到其它面板也关掉 */
+    document.addEventListener('click', e => {
+      if (!isOpen()) return;
+      const t = e.target;
+      if (t && t.closest && (t.closest('#sheetRookie') || t.closest('#btnRookie'))) return;
+      if (t && t.closest && t.closest('.sheet, .sSheet, #coachCard')) return;
+      close();
+    }, true);
+    return { open, close, render, isOpen, paintBanner, claimDay, claimTask, get sheet() { return sheet; } };
+  })();
+  window.rookieOpen = ROOKIE.open;
+  window.__rookie = {
+    open: ROOKIE.open, close: ROOKIE.close, state: () => ACC.rookieState(),
+    claimDay: () => { const r = ACC.rookieCheckIn(); ROOKIE.render(); return r; },
+    claimTask: (id) => { const r = ACC.rookieTaskClaim(id); ROOKIE.render(); return r; },
+    total: () => ROOKIE_TOTAL, refresh: ROOKIE.render,
+  };
+  try {
+    const br = $('btnRookie');
+    if (br) br.onclick = () => ROOKIE.open();
+    ROOKIE.paintBanner();
+    setInterval(() => { try { ROOKIE.paintBanner(); } catch (e) {} }, 4000);
+  } catch (e) {}
+
+  /* ================= 大厅引导（教程第二段） ================= */
+  const COACH = (() => {
+    const root = document.createElement('div');
+    root.id = 'coach'; root.className = 'hidden';
+    root.innerHTML = '<div class="cv" data-p="t"></div><div class="cv" data-p="b"></div>'
+      + '<div class="cv" data-p="l"></div><div class="cv" data-p="r"></div>'
+      + '<div class="ring"></div>'
+      + '<div id="coachCard"><div class="ccStep" id="ccStep"></div><div class="ccTitle" id="ccTitle"></div>'
+      + '<div class="ccText" id="ccText"></div><button class="ccBtn" id="ccBtn" style="display:none"></button>'
+      + '<div class="ccTip">This intro cannot be skipped \u2014 it takes about 30 seconds.</div></div>';
+    document.body.appendChild(root);
+    const panes = { t: root.querySelector('[data-p="t"]'), b: root.querySelector('[data-p="b"]'),
+                    l: root.querySelector('[data-p="l"]'), r: root.querySelector('[data-p="r"]') };
+    const ring = root.querySelector('.ring'), card = $('coachCard');
+    const ccStep = $('ccStep'), ccTitle = $('ccTitle'), ccText = $('ccText'), ccBtn = $('ccBtn');
+    let i = 0, on = false, timer = 0, bumped = null, inlineHost = null;
+
+    const clearInline = () => { document.querySelectorAll('.coachInline').forEach(el => el.remove()); inlineHost = null; };
+
+    const ALL_STEPS = [
+      { id:'summon', title:'SUMMON \u2014 your gems live here', target:'#summonBtn',
+        text:'Tap SUMMON (bottom-right). Fighters, skins and weapons all come from it \u2014 and your first pull here is FREE.',
+        wait: () => { const s = $('summonSheet'); return !!(s && !s.classList.contains('hidden')); } },
+      { id:'pull', title:'FREE SUMMON \u00d71',
+        inject:'#summonSheet .colR', reopen:0,
+        text:'Press the button below \u2014 this pull costs 0 gems and whatever you get is yours to keep.',
+        btn:{ label:'FREE SUMMON \u00d71', fn: freeSummon },
+        wait: () => { try { return ACC.rookieProg('summons') >= 1; } catch (e) { return false; } } },
+      { id:'close', title:'NICE PULL!', inject:'#summonSheet .colR', reopen:0,
+        text:'Close the panel (the \u2715 at the top right) to continue.',
+        btn:{ label:'CLOSE PANEL', fn: () => { try { summonClose(); } catch (e) {} } },
+        wait: () => { const s = $('summonSheet'); return !s || s.classList.contains('hidden'); } },
+      { id:'rookie', title:'ROOKIE WEEK \u2014 20,000 coins + 2,000 gems', target:'#btnRookie',
+        text:'Your starter event. Tap the golden ROOKIE WEEK banner: 7 daily check-ins + 7 tasks, all free.',
+        wait: () => ROOKIE.isOpen() },
+      { id:'claim', title:'CLAIM DAY 1', inject:'#rkBody', reopen:3,
+        text:'Tap CLAIM on Day 1 to take today\u2019s coins + gems. Come back tomorrow for Day 2.',
+        btn:{ label:'CLAIM DAY 1', fn: () => ROOKIE.claimDay() },
+        wait: () => { try { return ACC.rookieState().day >= 1; } catch (e) { return false; } } },
+      { id:'done', title:'YOU ARE READY \ud83c\udf89',
+        text:'That is everything. Tap any button in the lobby to play \u2014 finish the 7 tasks and come back for 7 days to collect all 20,000 coins and 2,000 gems.',
+        btn:{ label:'START PLAYING', fn: finish } }
+    ];
+    /* ★ 2026-11-27：新手活动过期后，引导跳过「打开活动 / 领 Day 1」两步 —— 横幅已收起、按钮点不到 */
+    let steps = ALL_STEPS;
+    const pickSteps = () => {
+      let ended = false;
+      try { ended = !!ACC.rookieState().ended; } catch (e) {}
+      steps = ended ? ALL_STEPS.filter(s => s.id !== 'rookie' && s.id !== 'claim') : ALL_STEPS;
+    };
+
+    function freeSummon() {
+      /* 免费一抽：不扣宝石，但照常记任务进度 + 播抽卡演出（window.__tutFree 由 summonPull 读取） */
+      try { SUMMON_BANNER = 'supreme'; } catch (e) {}
+      let r = null;
+      window.__tutFree = true;
+      try { r = summonPull(); } finally { window.__tutFree = false; }
+      if (!r || r.err) { toast('Summon failed \u2014 tap the button again'); return; }
+      try { SFX.special('wave'); } catch (e) {}
+      try {
+        summonAnimation(r, () => { try { summonPaint(r); } catch (e) {} try { window.__rebuildChars && window.__rebuildChars(); } catch (e) {} try { summonBtnPaint(); } catch (e) {} });
+      } catch (e) { try { summonPaint(r); } catch (e2) {} }
+      toast('FREE summon \u2014 ' + (r.name || 'reward') + ' added to your collection');
+    }
+
+    const place = (sel) => {
+      const el = sel ? document.querySelector(sel) : null;
+      const vw = innerWidth, vh = innerHeight;
+      if (!el) {
+        ring.style.display = 'none';
+        panes.t.style.cssText = 'left:0;top:0;right:0;bottom:0';
+        for (const k of ['b','l','r']) panes[k].style.display = 'none';
+        card.style.left = '50%'; card.style.transform = 'translateX(-50%)'; card.style.top = 'auto'; card.style.bottom = '84px';
+        return;
+      }
+      ring.style.display = 'block';
+      for (const k of ['b','l','r']) panes[k].style.display = 'block';
+      const r = el.getBoundingClientRect(), pad = 7;
+      const x1 = Math.max(0, r.left - pad), y1 = Math.max(0, r.top - pad);
+      const x2 = Math.min(vw, r.right + pad), y2 = Math.min(vh, r.bottom + pad);
+      panes.t.style.cssText = 'left:0;top:0;width:' + vw + 'px;height:' + y1 + 'px';
+      panes.b.style.cssText = 'left:0;top:' + y2 + 'px;width:' + vw + 'px;height:' + Math.max(0, vh - y2) + 'px';
+      panes.l.style.cssText = 'left:0;top:' + y1 + 'px;width:' + x1 + 'px;height:' + (y2 - y1) + 'px';
+      panes.r.style.cssText = 'left:' + x2 + 'px;top:' + y1 + 'px;width:' + Math.max(0, vw - x2) + 'px;height:' + (y2 - y1) + 'px';
+      ring.style.cssText = 'left:' + x1 + 'px;top:' + y1 + 'px;width:' + (x2 - x1) + 'px;height:' + (y2 - y1) + 'px';
+      /* 把目标抬到遮罩上面（大厅按钮都是 position:fixed，z-index 生效） */
+      if (bumped && bumped !== el) { bumped.style.zIndex = bumped.dataset._cz || ''; bumped = null; }
+      if (!bumped) { el.dataset._cz = el.style.zIndex || ''; el.style.zIndex = '245'; bumped = el; }
+      /* 卡片放在目标的另一侧，别挡住要点的东西 */
+      const cy = (r.top + r.bottom) / 2;
+      if (cy > vh * 0.55) { card.style.top = '74px'; card.style.bottom = 'auto'; }
+      else { card.style.top = 'auto'; card.style.bottom = '78px'; }
+      card.style.left = '50%'; card.style.transform = 'translateX(-50%)';
+    };
+
+    const show = () => {
+      const s = steps[i];
+      if (!s) return finish();
+      const sheetStep = !!s.inject;
+      root.classList.toggle('hidden', false);
+      /* 遮罩四块自己收点击（pointer-events:auto），容器保持穿透，让高亮的目标能直接点 */
+      root.style.pointerEvents = 'none';
+      if (sheetStep) {
+        ring.style.display = 'none';
+        for (const k in panes) panes[k].style.display = 'none';
+        card.style.display = 'none';
+        paintInline();
+      } else {
+        card.style.display = 'block';
+        clearInline();
+        place(s.target || null);
+      }
+      ccStep.textContent = 'STEP ' + (i + 1) + ' / ' + steps.length;
+      ccTitle.textContent = s.title;
+      ccText.textContent = s.text;
+      ccBtn.style.display = s.btn ? 'block' : 'none';
+      if (s.btn) { ccBtn.textContent = s.btn.label; ccBtn.onclick = () => { try { s.btn.fn(); } catch (e) {} }; }
+    };
+
+    /* 面板内联提示：summonPaint 会重建 innerHTML → 用 350ms 心跳补回来（幂等） */
+    const paintInline = () => {
+      const s = steps[i];
+      if (!s || !s.inject) return;
+      const host = document.querySelector(s.inject);
+      if (!host) return;
+      if (inlineHost === host && host.querySelector('.coachInline')) return;
+      clearInline();
+      inlineHost = host;
+      const box = document.createElement('div');
+      box.className = 'coachInline';
+      box.innerHTML = '<b>' + esc(s.title) + '</b><i>' + esc(s.text) + '</i>'
+        + (s.btn ? '<button type="button">' + esc(s.btn.label) + '</button>' : '');
+      if (s.btn) box.querySelector('button').onclick = () => { try { s.btn.fn(); } catch (e) {} };
+      host.insertBefore(box, host.firstChild);
+    };
+
+    const stepTo = (n) => {
+      if (bumped) { bumped.style.zIndex = bumped.dataset._cz || ''; bumped = null; }
+      clearInline();
+      i = n;
+      if (i >= steps.length) return finish();
+      show();
+    };
+
+    const tick = () => {
+      if (!on) return;
+      const s = steps[i];
+      if (!s) return finish();
+      if (s.inject) paintInline();
+      let ok = false;
+      try { ok = !!(s.wait && s.wait()); } catch (e) { ok = false; }
+      if (ok) { stepTo(i + 1); return; }
+      /* 玩家把面板自己关掉了（✕）→ 回到「打开入口」那一步，别让引导卡在看不见的提示上 */
+      if (s.inject) {
+        const host = document.querySelector(s.inject);
+        const sh = host && host.closest && host.closest('.sheet, .sSheet');
+        if (!host || (sh && sh.classList.contains('hidden'))) {
+          const back = (s.reopen === undefined) ? Math.max(0, i - 1) : s.reopen;
+          clearInline();
+          stepTo(back);
+          try { toast('Open it again to continue the tutorial'); } catch (e) {}
+          return;
+        }
+      }
+      if (!s.inject) place(s.target || null);
+    };
+
+    const start = () => {
+      if (on) return;
+      pickSteps();
+      on = true; i = 0;
+      root.classList.remove('hidden');
+      card.style.display = 'block';
+      show();
+      clearInterval(timer);
+      timer = setInterval(tick, 350);
+    };
+
+    function finish() {
+      on = false; clearInterval(timer); timer = 0;
+      clearInline();
+      document.querySelectorAll('.coachInline').forEach(el => el.remove());
+      root.classList.add('hidden');
+      if (bumped) { bumped.style.zIndex = bumped.dataset._cz || ''; bumped = null; }
+      try { summonForceClose(); } catch (e) {}
+      try { ROOKIE.close(); } catch (e) {}
+      try { localStorage.setItem(TUT_KEY, TUT_VER); localStorage.removeItem(TUT_STAGE); } catch (e) {}
+      try { ACC.rookieAdd('tut', 1); } catch (e) {}
+      try { SFX.special('wave'); } catch (e) {}
+      toast('Tutorial complete \u2014 welcome to Super Brawl!');
+    }
+
+    /* 遮罩上的「点这里」提示：点空白处不报错，只把卡片抖一下 */
+    for (const k in panes) panes[k].addEventListener('click', () => {
+      card.style.transform = 'translateX(-50%) scale(1.03)';
+      setTimeout(() => { card.style.transform = 'translateX(-50%)'; }, 130);
+    });
+    addEventListener('resize', () => { if (on && !steps[i].inject) place(steps[i].target || null); });
+
+    return { start, finish, tick, stepTo,
+             get on() { return on; }, get step() { return i; },
+             get steps() { return steps; } };   // getter：活动过期时 pickSteps() 会换掉这份列表
+  })();
+
+  window.__coach = { start: () => COACH.start(), finish: () => COACH.finish(),
+                     get on() { return COACH.on; }, get step() { return COACH.step; },
+                     get id() { return (COACH.steps[COACH.step] || {}).id; },
+                     get ver() { return TUT_VER; }, get done() { return TUT_DONE(); },
+                     jump: (n) => COACH.stepTo(n) };
+  /* 新手活动面板里领了东西后，让引导立刻前进一步，不用等 350ms 心跳 */
+  window.__onboardNudge = () => { try { COACH.tick(); } catch (e) {} };
+  window.__onboardStart = (from) => {
+    if (TUT_DONE()) return false;
+    if (COACH.on) return true;
+    if (from !== 'afterBattle' && !document.body.classList.contains('inMenu')) {
+      /* 还在战斗里（例如直接刷新进了大厅但 3D 还没切回来）→ 等一秒再试 */
+      setTimeout(() => { try { window.__onboardStart(from); } catch (e) {} }, 900);
+      return false;
+    }
+    COACH.start();
+    return true;
+  };
+
+  /* ================= 首帧自动进入（玩家不用点任何按钮） ================= */
+  (function onboardBoot() {
+    let tries = 0;
+    const tick = () => {
+      tries++;
+      /* ★ 2026-11-27：不是「有没有这个 key」，而是「key 是不是当前教程版本」——
+         老玩家身上写着 '1'，升到 '2' 后同样要重走一次；只有过完新版才写 '2'。 */
+      if (TUT_DONE()) return;
+      if (COACH.on || (typeof TUT !== 'undefined' && TUT.on)) return;
+      if (typeof match === 'undefined' || match.state !== 'menu') { if (tries < 60) setTimeout(tick, 500); return; }
+      if (typeof NET !== 'undefined' && NET.room) return;                      // 联机房间里不抢教程
+      if (!document.getElementById('summonBtn') || !document.getElementById('btnRookie')) {
+        if (tries < 60) setTimeout(tick, 400);
+        return;
+      }
+      let stage = ''; try { stage = localStorage.getItem(TUT_STAGE) || ''; } catch (e) {}
+      if (stage === 'menu') { try { COACH.start(); } catch (e) {} }
+      else { try { TUT.start(true); } catch (e) { if (tries < 8) setTimeout(tick, 700); } }
+    };
+    setTimeout(tick, 600);
+  })();
+})();
+
+
+
+/* =====================================================================================
+   ★ 2026-11-27 CHRISTMAS EVENT（圣诞活动）
+   -------------------------------------------------------------------------------------
+   规格（用户口径）：
+     · 任务**无限**，一次显示 5 条；任意做完 3 条 → 立刻换成 5 条新任务
+     · 任务要"更难"：例如「用某个**你已拥有**的角色淘汰 N 个敌人」
+     · 每完成 3 条 → 得 1 个礼物；礼物**自动打开**（不用先去点开面板）
+     · 打开演出：3D 礼物盒 + 雪天背景 + 下雪；光从盒缝里一点点透出来
+     · 玩家**点 5 次**才开：每点一次漏出更多光，光的颜色 = 奖励品质
+     · 奖励目前只做 **金币 / 钻石**（皮肤、角色留接口，暂不产出）
+   存档：独立 key `sbXmas_v1`（任务进度是本机活动进度；发的金币/钻石仍走 ACC 的钱包账本）
+   探针：window.__xmas（state / open / tap / close / give / hitMatch）
+   ===================================================================================== */
+(function initXmas() {
+  const $ = id => document.getElementById(id);
+  const fmt = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  /* ---------------- 品质 / 奖励（颜色就是 3D 里光的颜色） ---------------- */
+  const TIERS = [
+    { id:'common',    name:'COMMON',    color:0xdfe8f5, pct:36, type:'coins', min:400,  max:600 },
+    { id:'rare',      name:'RARE',      color:0x5cb3ff, pct:25, type:'coins', min:900,  max:1300 },
+    { id:'epic',      name:'EPIC',      color:0xb47bff, pct:15, type:'coins', min:2000, max:2600 },
+    { id:'legendary', name:'LEGENDARY', color:0xffd166, pct:10, type:'gems',  min:40,   max:60 },
+    { id:'mythic',    name:'MYTHIC',    color:0xff5cc8, pct:4,  type:'gems',  min:120,  max:160 },
+    /* ★ 2026-11-28：礼物池里加「EVENT 角色」和「活动皮肤」两档，各 5% */
+    { id:'eventChar', name:'EVENT',     color:0x8ef06a, pct:5,  type:'char',  char:'ginger' },
+    { id:'eventSkin', name:'SANTA',     color:0xff5a5a, pct:5,  type:'skin',  skin:'sparky_santa' },
+  ];
+  const css = t => '#' + new THREE.Color(t.color).getHexString();
+  const _fallbackGems = () => ({ tier:'mythic', name:'MYTHIC · DUPLICATE', color:0xff5cc8,
+                                 type:'gems', amount:160, label:'160 GEMS' });
+  const rollGift = () => {
+    let r = Math.random() * 100, acc = 0, t = TIERS[0];
+    for (const x of TIERS) { acc += x.pct; if (r <= acc) { t = x; break; } }
+    /* EVENT 角色：已经拥有就换成等值钻石（不会发重复） */
+    if (t.type === 'char') {
+      const c = CHARS.find(x => x.id === t.char);
+      if (!c || ACC.owns(c.id)) return _fallbackGems();
+      return { tier:'event', name:'EVENT · FIGHTER', color:t.color, type:'char',
+               char:c.id, label:c.name.toUpperCase() };
+    }
+    /* 活动皮肤：已有就换钻石 */
+    if (t.type === 'skin') {
+      if (ACC.hasSkin(t.skin)) return _fallbackGems();
+      const sk = (typeof SUMMON_SKINS !== 'undefined' ? SUMMON_SKINS : []).find(x => x.id === t.skin);
+      return { tier:'event', name:'EVENT · SKIN', color:t.color, type:'skin',
+               skin:t.skin, label:(sk ? sk.name : 'SPARKY SKIN').toUpperCase() };
+    }
+    const amount = ri(t.min, t.max);
+    return { tier:t.id, name:t.name, color:t.color, type:t.type, amount,
+             label: (t.type === 'gems' ? amount + ' GEMS' : fmt(amount) + ' COINS') };
+  };
+
+  /* ---------------- 无限任务：模板 + 生成器 ---------------- */
+  /* 难度按用户要求抬高：指定角色淘汰/胜利/伤害都是「一场之内很难随手完成」的量级 */
+  const DEFS = [
+    { type:'koChar',  w:34, make:(c) => { const g = 4 + ri(0, 3);
+        return { goal:g, label:'Knock out ' + g + ' opponents as ' + c.name }; } },
+    { type:'winChar', w:20, make:(c) => { const g = 2 + ri(0, 1);
+        return { goal:g, label:'Win ' + g + ' matches as ' + c.name }; } },
+    { type:'dmgChar', w:20, make:(c) => { const g = 500 + ri(0, 4) * 100;
+        return { goal:g, label:'Deal ' + g + '% damage as ' + c.name }; } },
+    { type:'koTotal', w:14, make:() => { const g = 8 + ri(0, 6);
+        return { goal:g, label:'Knock out ' + g + ' opponents in total' }; } },
+    { type:'playAny', w:6,  make:() => { const g = 4 + ri(0, 2);
+        return { goal:g, label:'Play ' + g + ' matches' }; } },
+    { type:'fsAny',   w:6,  make:() => { const g = 4 + ri(0, 2);
+        return { goal:g, label:'Use a Final Smash ' + g + ' times' }; } },
+    { type:'online',  w:3,  make:() => { const g = 1 + ri(0, 1);
+        return { goal:g, label:'Play ' + g + ' online match' + (g > 1 ? 'es' : '') }; } },
+  ];
+  const ownedChars = () => {
+    let ids = [];
+    try { ids = ACC.owned.filter(id => { const c = CHARS.find(x => x.id === id); return !!(c && !c.supreme); }); } catch (e) {}
+    if (!ids.length) ids = ['sparky'];
+    return ids.map(id => CHARS.find(c => c.id === id)).filter(Boolean);
+  };
+
+  /* ---------------- 存档 ---------------- */
+  const KEY = 'sbXmas_v1';
+  let S = null;
+  const load = () => {
+    let o = null;
+    try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (!o || typeof o !== 'object') o = {};
+    if (!Array.isArray(o.batch) || o.batch.length !== 5) o.batch = [];
+    if (!Array.isArray(o.pending)) o.pending = [];
+    if (!Number.isFinite(o.gifts)) o.gifts = 0;
+    if (!Number.isFinite(o.done)) o.done = 0;
+    if (!Number.isFinite(o.total)) o.total = 0;
+    return o;
+  };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  S = load();
+
+  const genBatch = () => {
+    const chars = ownedChars();
+    const usedTypes = new Set(), usedChars = new Set(), out = [];
+    let guard = 0;
+    while (out.length < 5 && guard++ < 400) {
+      /* 按权重挑模板 */
+      const totalW = DEFS.reduce((a, d) => a + d.w, 0);
+      let r = Math.random() * totalW, def = DEFS[0];
+      for (const d of DEFS) { r -= d.w; if (r <= 0) { def = d; break; } }
+      if (usedTypes.has(def.type) && out.length < DEFS.length) continue;      // 先保证类型不重样
+      const c = (def.type === 'koChar' || def.type === 'winChar' || def.type === 'dmgChar') ? pick(chars) : null;
+      if (c && usedChars.has(c.id) && usedChars.size < chars.length) continue; // 尽量不同角色
+      const t = def.make(c);
+      if (c) usedChars.add(c.id);
+      usedTypes.add(def.type);
+      out.push({
+        id: 'x' + Math.random().toString(36).slice(2, 8),
+        type: def.type, charId: c ? c.id : '', charName: c ? c.name : '',
+        goal: t.goal, prog: 0, done: false, label: t.label,
+      });
+    }
+    while (out.length < 5) {           // 兜底（角色太少 / 模板用尽）
+      const c = pick(chars);
+      out.push({ id:'x' + Math.random().toString(36).slice(2, 8), type:'playAny', charId:'', charName:'',
+                 goal: 3 + ri(0, 2), prog: 0, done: false, label: 'Play ' + 3 + '–5 matches' });
+    }
+    return out;
+  };
+  if (!S.batch.length) { S.batch = genBatch(); save(); }
+
+  const state = () => {
+    const done = S.batch.filter(t => t.done).length;
+    return { batch: S.batch, done, need: 3, nextIn: Math.max(0, 3 - done),
+             gifts: S.gifts | 0, total: S.total | 0, pending: S.pending.slice(),
+             owned: ownedChars().map(c => c.id) };
+  };
+
+  const rotate = () => {
+    const gift = rollGift();
+    S.gifts = (S.gifts | 0) + 1;
+    S.pending.push(gift);
+    S.batch = genBatch();
+    S.done = 0;
+    save();
+    render();
+    try { window.__evPushState && window.__evPushState(); } catch (e) {}
+    try { toast('GIFT EARNED \u00b7 3 tasks cleared \u2014 new tasks loaded'); } catch (e) {}
+    try { SFX.special('wave'); } catch (e) {}
+    setTimeout(() => { try { maybeAutoOpen(true); } catch (e) {} }, 700);
+    return gift;
+  };
+
+  /* ---------------- 进度钩子（对局结束 / 必杀技） ---------------- */
+  const apply = (fn) => {
+    let changed = false, finished = null;
+    for (const t of S.batch) {
+      if (t.done) continue;
+      const inc = fn(t);
+      if (inc > 0) {
+        t.prog = Math.min(t.goal, t.prog + inc);
+        changed = true;
+        if (t.prog >= t.goal) { t.done = true; finished = t; }
+      }
+    }
+    if (changed) {
+      save(); render();
+      if (finished) {
+        try { toast('TASK DONE \u00b7 ' + finished.label); } catch (e) {}
+        try { SFX.go(0); } catch (e) {}
+      }
+      if (S.batch.filter(t => t.done).length >= 3) rotate();
+    }
+    return finished;
+  };
+
+  window.__xmas = {
+    state,
+    hitMatch: (m) => {
+      try { return apply(t => {
+        if (t.done) return 0;
+        const same = !t.charId || t.charId === m.charId;
+        switch (t.type) {
+          case 'koChar':   return same ? (m.kos | 0) : 0;
+          case 'winChar':  return (same && m.won) ? 1 : 0;
+          case 'dmgChar':  return same ? Math.round(m.dmg || 0) : 0;
+          case 'koTotal':  return m.kos | 0;
+          case 'playAny':  return 1;
+          case 'online':   return m.online ? 1 : 0;
+          default:         return 0;
+        }
+      }); } catch (e) { return null; }
+    },
+    hitFinal: () => { try { return apply(t => (t.type === 'fsAny' && !t.done) ? 1 : 0); } catch (e) { return null; } },
+    open: () => {
+      /* 统一进 EVENTS（活动页内的一页）；活动页不可用时退回内置面板 */
+      try { if (window.__openEventAt) { window.__openEventAt('christmas'); return true; } } catch (e) {}
+      openSheet(); return true;
+    },
+    close: () => closeSheet(),
+    give: () => { S.gifts = (S.gifts | 0) + 1; S.pending.push(rollGift()); save(); render();
+                  try { window.__evPushState && window.__evPushState(); } catch (e) {}
+                  return state(); },
+    reset: () => { S = { batch: genBatch(), done: 0, gifts: 0, total: 0, pending: [] }; save(); render(); return state(); },
+    get store() { return S; },
+  };
+
+  /* ---------------- 样式 ---------------- */
+  const st = document.createElement('style');
+  st.textContent = `
+  /* 大厅：CHRISTMAS 横幅 */
+  .lbbtn.xmas{position:relative;border-radius:14px;padding:8px 16px 8px 9px;gap:11px;
+    background:linear-gradient(180deg,#ff8a8a,#c62828 45%,#0f7a4a 150%);color:#fff;text-align:left;
+    border:1px solid rgba(255,255,255,.55);box-shadow:0 6px 0 rgba(90,10,10,.45),0 0 26px rgba(255,90,90,.35)}
+  .lbbtn.xmas .xmArt{width:38px;height:38px;border-radius:10px;flex:0 0 auto;display:flex;align-items:center;
+    justify-content:center;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+  .lbbtn.xmas .xmArt svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2}
+  .lbbtn.xmas .lbTx i{color:#ffe3c0;opacity:.95}
+  .lbbtn.xmas .newdot{display:block;position:absolute;right:7px;top:7px;width:9px;height:9px;border-radius:50%;
+    background:#ffe066;box-shadow:0 0 10px rgba(255,224,102,.95)}
+  .lbbtn.xmas.hot{animation:xmGlow 1.9s ease-in-out infinite}
+  /* ★ 2026-11-27 横屏手机（高度<520px）：底栏按钮缩一圈（这份样式最后注入，能压住 .lbbtn.rookie 的 padding） */
+  @media (max-height:520px){
+    .lbbtn,.lbbtn.trial,.lbbtn.rookie{padding:5px 9px;gap:6px;border-radius:11px;width:auto;min-width:0}
+    .lbbtn .lbTx i{display:none}
+    .lbbtn .lbTx b{font-size:10.5px;letter-spacing:.3px}
+    .lbbtn .ico,.lbbtn .rkArt,.lbbtn .trialArt{width:20px;height:20px}
+  }
+  @keyframes xmGlow{0%,100%{box-shadow:0 6px 0 rgba(90,10,10,.45),0 0 18px rgba(255,90,90,.3)}
+    50%{box-shadow:0 6px 0 rgba(90,10,10,.45),0 0 36px rgba(255,150,150,.9)}}
+
+  /* 活动面板 */
+  #sheetXmas{z-index:88}
+  #XmBody{display:flex;flex-direction:column;gap:9px;padding-bottom:10px}
+  .xmHero{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;
+    background:linear-gradient(135deg,rgba(198,40,40,.30),rgba(15,122,74,.22) 60%,rgba(90,140,255,.16));
+    border:1px solid rgba(255,180,180,.42)}
+  .xmHero .ic{width:48px;height:48px;border-radius:14px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);font-size:26px;line-height:1}
+  .xmHero .tx{flex:1 1 auto;min-width:0}
+  .xmHero .tx b{display:block;font:900 16px/1.15 system-ui,sans-serif;letter-spacing:1.3px;color:#fff}
+  .xmHero .tx i{display:block;font:600 11.5px/1.45 system-ui,sans-serif;font-style:normal;opacity:.85;margin-top:3px}
+  .xmStat{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px}
+  .xmStat span{font:900 11px/1 ui-monospace,monospace;letter-spacing:.5px;padding:5px 9px;border-radius:999px}
+  .xmStat .g1{background:rgba(255,224,102,.16);border:1px solid rgba(255,224,102,.55);color:#ffe9a8}
+  .xmStat .g2{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#dbe8f6}
+  .xmBar{display:flex;align-items:center;gap:9px;font:800 11px/1 system-ui,sans-serif;color:#cfd9ea}
+  .xmBar .bar{flex:1 1 auto;height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+  .xmBar .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffd166,#2ecc8f);transition:width .35s}
+  .xmTasks{display:flex;flex-direction:column;gap:7px}
+  .xmTask{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:13px;
+    background:rgba(255,255,255,.05);border:1.2px solid rgba(255,255,255,.12)}
+  .xmTask .mid{flex:1 1 auto;min-width:0}
+  .xmTask .mid b{display:block;font:800 12.5px/1.3 system-ui,sans-serif;color:#fff}
+  .xmTask .mid .pb{height:6px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}
+  .xmTask .mid .pb i{display:block;height:100%;background:linear-gradient(90deg,#7ec8ff,#b47bff)}
+  .xmTask .pg{font:900 10.5px/1 ui-monospace,monospace;opacity:.8;white-space:nowrap}
+  .xmTask.done{background:rgba(74,222,128,.12);border-color:rgba(74,222,128,.5)}
+  .xmTask.done .mid .pb i{background:linear-gradient(90deg,#4ade80,#22c55e)}
+  .xmTask .ok{font:900 13px/1 system-ui;color:#8ff0b8}
+  .xmGift{margin-top:2px;border:0;border-radius:13px;padding:12px;cursor:pointer;
+    font:900 13px/1 system-ui,sans-serif;letter-spacing:.8px;color:#2a1400;
+    background:linear-gradient(180deg,#ffe066,#ff9f1c);box-shadow:0 4px 0 rgba(120,70,0,.5)}
+  .xmFoot{font:600 10.5px/1.5 system-ui,sans-serif;opacity:.62;text-align:center}
+
+  /* 3D 演出覆盖层（雪在 canvas 里，这里只放文字/点击层/结算卡） */
+  #xmasFx{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;
+    justify-content:flex-start;pointer-events:none;font-family:system-ui,sans-serif}
+  #xmasFx.hidden{display:none}
+  #xmasFx .xfTop{margin-top:max(14px,env(safe-area-inset-top));text-align:center;pointer-events:none}
+  #xmasFx .xfTop b{display:block;font:900 clamp(16px,4vw,24px)/1.1 system-ui;letter-spacing:3px;color:#fff;
+    text-shadow:0 2px 18px rgba(120,190,255,.9),0 0 40px rgba(255,255,255,.5)}
+  #xmasFx .xfTop i{display:block;font:800 11px/1.4 ui-monospace,monospace;letter-spacing:1.6px;color:#cfe4ff;
+    font-style:normal;margin-top:7px;opacity:.9}
+  #xmasFx .xfDots{display:flex;gap:7px;margin-top:12px}
+  #xmasFx .xfDots b{width:26px;height:5px;border-radius:99px;background:rgba(255,255,255,.22);display:block}
+  #xmasFx .xfDots b.on{background:#fff;box-shadow:0 0 14px rgba(255,255,255,.95)}
+  #xmasFx .xfTap{position:absolute;inset:0;pointer-events:auto;cursor:pointer}
+  #xmasFx .xfCard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.9);opacity:0;
+    transition:opacity .3s ease,transform .35s cubic-bezier(.2,1.6,.4,1);text-align:center;pointer-events:none;
+    padding:22px 26px;border-radius:20px;background:rgba(8,12,24,.9);border:2px solid rgba(255,255,255,.35);
+    box-shadow:0 24px 60px rgba(0,0,0,.6);min-width:min(320px,86vw)}
+  #xmasFx .xfCard.on{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
+  #xmasFx .xfRar{font:900 12px/1 ui-monospace,monospace;letter-spacing:3px}
+  #xmasFx .xfAmt{font:900 clamp(26px,7vw,40px)/1.1 system-ui;color:#fff;margin-top:8px;letter-spacing:1px}
+  #xmasFx .xfSub{font:700 10.5px/1.4 ui-monospace,monospace;letter-spacing:1.4px;opacity:.6;margin-top:8px}
+  #xmasFx .xfBtn{margin-top:16px;border:0;border-radius:12px;padding:12px 30px;cursor:pointer;
+    font:900 13px/1 system-ui;letter-spacing:1px;color:#2a1400;background:linear-gradient(180deg,#ffe066,#ff9f1c);
+    box-shadow:0 4px 0 rgba(120,70,0,.5)}
+  #xmasFx .xfFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .18s}
+  #xmasFx .xfFlash.on{opacity:1}
+  #xmasFx .xfClose{position:absolute;right:14px;top:max(14px,env(safe-area-inset-top));pointer-events:auto;
+    border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;
+    width:38px;height:38px;font:900 16px/1 system-ui;cursor:pointer}
+  `;
+  document.head.appendChild(st);
+
+  /* ---------------- 面板 ---------------- */
+  let sheet = null, body = null, openFlag = false;
+  const ensure = () => {
+    if (sheet) return;
+    sheet = document.createElement('div');
+    sheet.className = 'sheet hidden'; sheet.id = 'sheetXmas';
+    sheet.innerHTML = '<div class="sheetBox wide"><div class="sheetHead"><span>CHRISTMAS EVENT</span>'
+      + '<button class="sheetClose" id="xmClose">\u2715</button></div><div id="XmBody"></div></div>';
+    document.body.appendChild(sheet);
+    body = sheet.querySelector('#XmBody');
+    sheet.querySelector('#xmClose').onclick = () => closeSheet();
+    body.addEventListener('click', e => {
+      if (e.target.closest('[data-xmgift]')) { openGiftCeremony(); }
+    });
+  };
+  const render = () => {
+    if (!sheet) return;
+    const st2 = state();
+    const rows = st2.batch.map(t => {
+      const p = Math.min(t.goal, t.prog);
+      return '<div class="xmTask' + (t.done ? ' done' : '') + '"><div class="mid"><b>' + t.label + '</b>'
+        + '<div class="pb"><i style="width:' + Math.round(p / t.goal * 100) + '%"></i></div></div>'
+        + '<span class="pg">' + p + '/' + t.goal + '</span>'
+        + (t.done ? '<span class="ok">\u2713</span>' : '') + '</div>';
+    }).join('');
+    body.innerHTML =
+      '<div class="xmHero"><div class="ic">\ud83c\udf84</div><div class="tx"><b>CHRISTMAS GIFTS \u00b7 INFINITE</b>'
+      + '<i>5 tasks are always live. Clear <b>any 3</b> \u2192 the list refreshes and a gift is yours. Gifts open automatically.</i>'
+      + '<div class="xmStat"><span class="g1">\ud83c\udf81 ' + st2.gifts + ' gifts earned</span>'
+      + '<span class="g2">' + st2.done + ' / 3 cleared in this set</span>'
+      + (st2.pending.length ? '<span class="g1">' + st2.pending.length + ' GIFT READY</span>' : '') + '</div></div></div>'
+      + '<div class="xmBar"><span>Next gift</span><span class="bar"><i style="width:'
+      + Math.round(st2.done / 3 * 100) + '%"></i></span><span>' + st2.done + ' / 3</span></div>'
+      + '<div class="xmTasks">' + rows + '</div>'
+      + (st2.pending.length ? '<button class="xmGift" data-xmgift="1">OPEN GIFT \u00b7 ' + st2.pending.length + '</button>' : '')
+      + '<div class="xmFoot">Tasks never run out \u2014 every set of 3 gives one gift. Rewards: coins &amp; gems (skins and fighters come later).</div>';
+  };
+  const openSheet = () => { ensure(); render(); sheet.classList.remove('hidden'); openFlag = true; };
+  const closeSheet = () => { if (sheet) sheet.classList.add('hidden'); openFlag = false; };
+
+  /* ---------------- 3D：雪天 + 礼物盒 + 光 ---------------- */
+  const XMAS3D = (() => {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x07101f);
+    scene.fog = new THREE.Fog(0x07101f, 24, 78);
+    const cam = new THREE.PerspectiveCamera(44, 16 / 9, .1, 300);
+    cam.position.set(0, 3.1, 8.8);
+    const look = new THREE.Vector3(0, 1.7, 0);
+
+    scene.add(new THREE.HemisphereLight(0x9fc6ff, 0x0a1626, 1.05));
+    const keyL = new THREE.DirectionalLight(0xdfefff, 1.35); keyL.position.set(-6, 9, 6); scene.add(keyL);
+    const rimL = new THREE.DirectionalLight(0x6fa8ff, .85); rimL.position.set(6, 5, -7); scene.add(rimL);
+
+    /* 雪地 */
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48),
+      new THREE.MeshStandardMaterial({ color:0xd8e8ff, roughness:.96, metalness:0 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -1.28; scene.add(ground);
+    /* 远处松树剪影（便宜的氛围） */
+    const treeMat = new THREE.MeshStandardMaterial({ color:0x12321f, roughness:.9, flatShading:true });
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + 0.4, r = 13 + (i % 3) * 2.4, h = 3.4 + (i % 4) * .8;
+      const tr = new THREE.Mesh(new THREE.ConeGeometry(1.5 + (i % 3) * .3, h, 7), treeMat);
+      tr.position.set(Math.cos(a) * r, -1.25 + h / 2, Math.sin(a) * r - 4);
+      scene.add(tr);
+    }
+
+    /* 礼物盒 */
+    const gift = new THREE.Group(); gift.position.y = 0; scene.add(gift);
+    const RED = 0xbf2f2b, GOLD = 0xffd166;
+    const boxMat = new THREE.MeshStandardMaterial({ color:RED, roughness:.5, metalness:.12, flatShading:true });
+    const lidMat = new THREE.MeshStandardMaterial({ color:0xd23a35, roughness:.45, metalness:.16, flatShading:true });
+    const ribMat = new THREE.MeshStandardMaterial({ color:GOLD, roughness:.26, metalness:.9, emissive:0x5a3a00, emissiveIntensity:.5 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.2, 3.0), boxMat); gift.add(base);
+    gift.add(new THREE.Mesh(new THREE.BoxGeometry(3.06, 2.26, .44), ribMat));
+    gift.add(new THREE.Mesh(new THREE.BoxGeometry(.44, 2.26, 3.06), ribMat));
+    const lid = new THREE.Group(); lid.position.y = 1.28; gift.add(lid);
+    lid.add(new THREE.Mesh(new THREE.BoxGeometry(3.26, .52, 3.26), lidMat));
+    lid.add(new THREE.Mesh(new THREE.BoxGeometry(3.32, .58, .44), ribMat));
+    lid.add(new THREE.Mesh(new THREE.BoxGeometry(.44, .58, 3.32), ribMat));
+    /* 蝴蝶结：贴在盖子顶上（local y 相对盖子中心，盖子顶面在 +0.26） */
+    const bow = new THREE.Group(); bow.position.y = .28; lid.add(bow);
+    const bowL = new THREE.Mesh(new THREE.TorusGeometry(.34, .10, 8, 18), ribMat);
+    bowL.position.set(-.34, .30, 0); bowL.rotation.z = .55; bowL.scale.setScalar(.9); bow.add(bowL);
+    const bowR = new THREE.Mesh(new THREE.TorusGeometry(.34, .10, 8, 18), ribMat);
+    bowR.position.set(.34, .30, 0); bowR.rotation.z = -.55; bowR.scale.setScalar(.9); bow.add(bowR);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(.19, 14, 10), ribMat);
+    knot.position.set(0, .26, 0); bow.add(knot);
+
+    /* 光：点光 + 光柱 + 光束片 */
+    const beamMat = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0,
+      side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending });
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(2.8, 11, 30, 1, true), beamMat);
+    beam.rotation.z = Math.PI; beam.position.y = 6.4; scene.add(beam);
+    const rayMat = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0,
+      depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide });
+    const rays = new THREE.Group(); scene.add(rays);
+    for (let i = 0; i < 10; i++) {
+      const r = new THREE.Mesh(new THREE.PlaneGeometry(.34, 9), rayMat);
+      const a = (i / 10) * Math.PI * 2;
+      r.position.set(Math.cos(a) * 1.5, 4.6, Math.sin(a) * 1.5);
+      r.rotation.y = -a + Math.PI / 2; r.rotation.z = .12;
+      rays.add(r);
+    }
+    const glowL = new THREE.PointLight(0xffffff, 0, 16, 2); glowL.position.set(0, 1.15, 0); scene.add(glowL);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(.55, 20, 16),
+      new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false }));
+    core.position.y = 1.05; scene.add(core);
+
+    /* 雪：1500 个点，围着相机往下落 */
+    const SNOW_N = 1500, snowGeo = new THREE.BufferGeometry();
+    const sp = new Float32Array(SNOW_N * 3), sv = new Float32Array(SNOW_N);
+    for (let i = 0; i < SNOW_N; i++) {
+      sp[i * 3] = (Math.random() - .5) * 46;
+      sp[i * 3 + 1] = Math.random() * 30 - 1;
+      sp[i * 3 + 2] = (Math.random() - .5) * 46 - 4;
+      sv[i] = 1.6 + Math.random() * 3.4;
+    }
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color:0xffffff, size:.085,
+      transparent:true, opacity:.9, depthWrite:false, sizeAttenuation:true }));
+    scene.add(snow);
+
+    /* 光尘：随点击向外扩散 */
+    const DUST_N = 260, dustGeo = new THREE.BufferGeometry();
+    const dp = new Float32Array(DUST_N * 3), dv = new Float32Array(DUST_N * 3);
+    for (let i = 0; i < DUST_N; i++) { dp[i * 3] = 0; dp[i * 3 + 1] = 1.1; dp[i * 3 + 2] = 0;
+      const a = Math.random() * Math.PI * 2, s = .6 + Math.random() * 1.4;
+      dv[i * 3] = Math.cos(a) * s; dv[i * 3 + 1] = .6 + Math.random() * 1.6; dv[i * 3 + 2] = Math.sin(a) * s; }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+    const dustMat = new THREE.PointsMaterial({ color:0xffffff, size:.16, transparent:true, opacity:0,
+      blending:THREE.AdditiveBlending, depthWrite:false });
+    const dust = new THREE.Points(dustGeo, dustMat); scene.add(dust);
+
+    /* 每次点击的扩散光环 */
+    const rings = [];
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(1, .04, 6, 40),
+        new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false }));
+      m.rotation.x = Math.PI / 2; m.position.y = 1.1; m.visible = false; scene.add(m); rings.push({ m, t: 0 });
+    }
+
+    const st2 = { t:0, power:0, open:false, openT:0, color:0xffffff, active:false, taps:0, dustT:0 };
+    const setColor = (hex) => {
+      st2.color = hex;
+      const c = new THREE.Color(hex);
+      beamMat.color.copy(c); rayMat.color.copy(c); glowL.color.copy(c);
+      core.material.color.copy(c); dustMat.color.copy(c);
+      for (const r of rings) r.m.material.color.copy(c);
+    };
+    const resize = (w, h) => {
+      if (!w || !h) return;
+      cam.aspect = w / h; cam.updateProjectionMatrix();
+    };
+    const start = (color) => {
+      st2.active = true; st2.power = 0; st2.taps = 0; st2.open = false; st2.openT = 0; st2.t = 0;
+      setColor(color || 0xffffff);
+      for (const r of rings) { r.t = 0; r.m.visible = false; r.m.material.opacity = 0; }
+      dustMat.opacity = 0; beamMat.opacity = 0; rayMat.opacity = 0;
+      glowL.intensity = 0; core.material.opacity = 0;
+      lid.position.y = 1.28; lid.rotation.set(0, 0, 0);
+      gift.scale.setScalar(.86); gift.rotation.y = 0;
+    };
+    const burst = () => {
+      const pos = dustGeo.getAttribute('position');
+      for (let i = 0; i < DUST_N; i++) { pos.array[i * 3] = 0; pos.array[i * 3 + 1] = 1.05; pos.array[i * 3 + 2] = 0; }
+      pos.needsUpdate = true;
+      st2.dustT = .75;
+      const r = rings.find(x => !x.m.visible); if (r) { r.t = .001; r.m.visible = true; }
+    };
+    const tap = () => {
+      if (!st2.active || st2.open) return st2.taps;
+      st2.taps = Math.min(5, st2.taps + 1);
+      st2.power = st2.taps / 5;
+      burst();
+      return st2.taps;
+    };
+    const openBox = () => { st2.open = true; st2.power = 1; st2.openT = 0; };
+    const frame = (dt) => {
+      const t = (st2.t += dt);
+      /* 雪 */
+      const pos = snowGeo.getAttribute('position');
+      for (let i = 0; i < SNOW_N; i++) {
+        pos.array[i * 3 + 1] -= sv[i] * dt * (1 + st2.power * .5);
+        pos.array[i * 3] += Math.sin(t * .6 + i) * dt * .25;
+        if (pos.array[i * 3 + 1] < -1.4) { pos.array[i * 3 + 1] = 28; pos.array[i * 3] = (Math.random() - .5) * 46; }
+      }
+      pos.needsUpdate = true;
+      /* 盒子呼吸 / 缓慢旋转 */
+      if (!st2.open) {
+        gift.rotation.y += dt * .22;
+        gift.position.y = Math.sin(t * 1.1) * .05;
+        gift.scale.setScalar(.86 + st2.power * .1);
+        /* 每点一次盖子被光顶起一点点（可看见的进度，而不是只变亮） */
+        lid.position.y = 1.28 + st2.power * 0.18;
+        lid.rotation.z = st2.power * .07;
+      } else {
+        st2.openT += dt;
+        gift.rotation.y += dt * (.4 + st2.openT * 1.4);
+        lid.position.y = 1.28 + st2.openT * 4.6;
+        lid.rotation.z = Math.min(1.1, st2.openT * 2.4);
+        lid.rotation.y = st2.openT * 2.2;
+        gift.position.y = Math.min(1.2, st2.openT * 2.2);
+      }
+      /* 光随点击递增；开盒后先炸一下，0.6s 后收一点，别把盒子/奖励卡糊成全白 */
+      const p = st2.power;
+      const settle = st2.open ? Math.max(.34, 1 - Math.max(0, st2.openT - .55) * 1.5) : 1;
+      beamMat.opacity = p * (st2.open ? .75 : .42) * settle;
+      rayMat.opacity = p * (st2.open ? .5 : .26) * settle;
+      glowL.intensity = p * (st2.open ? 26 : 9) * settle;
+      core.material.opacity = p * .9;
+      core.scale.setScalar(1 + p * .8 + (st2.open ? st2.openT * 3 : 0));
+      rays.rotation.y += dt * (.5 + p * 1.6);
+      rays.children.forEach((r, i) => { r.scale.y = .55 + p * .9 + Math.sin(t * 2 + i) * .05; });
+      /* 光尘 */
+      if (st2.dustT > 0) {
+        st2.dustT = Math.max(0, st2.dustT - dt);
+        const dpa = dustGeo.getAttribute('position');
+        for (let i = 0; i < DUST_N; i++) {
+          dpa.array[i * 3] += dv[i * 3] * dt * 2.2;
+          dpa.array[i * 3 + 1] += dv[i * 3 + 1] * dt * 1.6;
+          dpa.array[i * 3 + 2] += dv[i * 3 + 2] * dt * 2.2;
+        }
+        dpa.needsUpdate = true;
+        dustMat.opacity = Math.min(1, st2.dustT * 1.6);
+      } else dustMat.opacity *= .92;
+      /* 光环 */
+      for (const r of rings) {
+        if (!r.m.visible) continue;
+        r.t += dt;
+        const k = r.t / .85;
+        if (k >= 1) { r.m.visible = false; r.m.material.opacity = 0; continue; }
+        r.m.scale.setScalar(1 + k * 5.5);
+        r.m.material.opacity = (1 - k) * .55;
+      }
+      /* 相机推进（开盒后稍微退远一点，别让盒子被裁掉） */
+      const cz = st2.open ? 6.6 : 8.8 - p * 2.1;
+      cam.position.z += (cz - cam.position.z) * Math.min(1, dt * 2.2);
+      cam.position.y += ((st2.open ? 3.8 : 3.1) - cam.position.y) * Math.min(1, dt * 2.2);
+      cam.lookAt(look);
+    };
+    return { scene, cam, resize, start, tap, openBox, frame, setColor,
+             get active() { return st2.active; }, get taps() { return st2.taps; }, get power() { return st2.power; },
+             stop() { st2.active = false; } };
+  })();
+  window.__xmas3d = XMAS3D;
+
+  /* ---------------- 覆盖层 + 自动打开 ---------------- */
+  let fx = null;
+  const ensureFx = () => {
+    if (fx) return;
+    fx = document.createElement('div');
+    fx.id = 'xmasFx'; fx.className = 'hidden';
+    fx.innerHTML = '<div class="xfTop"><b>CHRISTMAS GIFT</b><i id="xfHint">TAP THE PRESENT 5 TIMES</i></div>'
+      + '<div class="xfDots" id="xfDots"><b></b><b></b><b></b><b></b><b></b></div>'
+      + '<div class="xfTap" id="xfTap"></div>'
+      + '<div class="xfFlash" id="xfFlash"></div>'
+      + '<button class="xfClose" id="xfClose">\u2715</button>'
+      + '<div class="xfCard" id="xfCard"><div class="xfRar" id="xfRar"></div><div class="xfAmt" id="xfAmt"></div>'
+      + '<div class="xfSub">CHRISTMAS EVENT REWARD</div><button class="xfBtn" id="xfBtn">COLLECT</button></div>';
+    document.body.appendChild(fx);
+    $('xfTap').onclick = () => onTap();
+    $('xfClose').onclick = () => closeCeremony(true);
+    $('xfBtn').onclick = () => closeCeremony(false);
+  };
+  const xmasVeil = (on) => {
+    document.body.classList.toggle('xmasGift', !!on);
+    for (const ch of document.body.children) {
+      if (!ch.id || ch.tagName === 'SCRIPT' || ch.tagName === 'STYLE') continue;
+      /* 只留演出层 / 画布 / toast；活动面板自己也要藏起来（否则 3D 礼物被面板挡住） */
+      if (ch.id === 'xmasFx' || ch.id === 'netToast' || ch.tagName === 'CANVAS') continue;
+      if (on) {
+        if (ch.dataset.xmHide === undefined) ch.dataset.xmHide = ch.style.visibility || '';
+        ch.style.visibility = 'hidden';
+      } else {
+        ch.style.visibility = (ch.dataset && ch.dataset.xmHide) || '';
+        if (ch.dataset) delete ch.dataset.xmHide;
+      }
+    }
+  };
+
+  let cur = null, opened = false, snoozeUntil = 0;   // opened=已点满（防重复入账）/ snooze=玩家主动关掉后的冷却
+  const openGiftCeremony = () => {
+    if (XMAS3D.active) return false;
+    if (!S.pending.length) { try { toast('No gift yet \u2014 clear 3 tasks'); } catch (e) {} return false; }
+    ensureFx();
+    cur = S.pending[0]; opened = false;
+    XMAS3D.start(cur.color);
+    fx.classList.remove('hidden');
+    $('xfCard').classList.remove('on');
+    $('xfHint').textContent = 'TAP THE PRESENT 5 TIMES';
+    [].forEach.call($('xfDots').children, b => b.classList.remove('on'));
+    xmasVeil(true);
+    try { SFX.init(); SFX.special('wave'); } catch (e) {}
+    return true;
+  };
+
+  const onTap = () => {
+    if (!cur || !XMAS3D.active || opened) return;
+    const n = XMAS3D.tap();
+    [].forEach.call($('xfDots').children, (b, i) => b.classList.toggle('on', i < n));
+    $('xfHint').textContent = n >= 5 ? 'OPEN!' : 'TAP THE PRESENT ' + (5 - n) + ' MORE TIME' + (5 - n === 1 ? '' : 'S');
+    try { SFX.tone(420 + n * 120, 620 + n * 160, .07, 'triangle', .06); } catch (e) {}
+    if (n >= 5) finishOpen();
+  };
+
+  let finishing = false;
+  const finishOpen = () => {
+    if (finishing || opened) return;
+    finishing = true; opened = true;
+    XMAS3D.openBox();
+    const flash = $('xfFlash');
+    flash.classList.add('on');
+    setTimeout(() => flash.classList.remove('on'), 220);
+    try { SFX.special('wave'); SFX.go(0); } catch (e) {}
+    /* 奖励在这一刻真的入账（即使玩家马上关页面也不会丢） */
+    const g = cur;
+    try {
+      if (g.type === 'gems') ACC.addGems(g.amount);
+      else if (g.type === 'coins') ACC.addCoins(g.amount);
+      else if (g.type === 'char') { ACC.unlock(g.char); toast('NEW FIGHTER · ' + g.label + '  (EVENT)'); }
+      else if (g.type === 'skin') { ACC.addSkin(g.skin); toast('NEW SKIN · ' + g.label + '  · equip it in SKIN'); }
+      S.pending.shift(); S.total = (S.total | 0) + 1; save();
+      try { window.__resSync && window.__resSync(); } catch (e) {}
+      try { window.__evPushState && window.__evPushState(); } catch (e) {}
+    } catch (e) {}
+    render();
+    setTimeout(() => {
+      const card = $('xfCard');
+      $('xfRar').textContent = g.name;
+      $('xfRar').style.color = css(g);
+      $('xfAmt').textContent = g.label;
+      card.classList.add('on');
+      $('xfHint').textContent = 'GIFT OPENED';
+      finishing = false;
+    }, 520);
+  };
+
+  const closeCeremony = (abort) => {
+    /* 已经点满 → 奖励已入账，关掉就行；没点满就退出 = 礼物留到下次（不会丢） */
+    finishing = false;
+    XMAS3D.stop();
+    if (fx) fx.classList.add('hidden');
+    xmasVeil(false);
+    cur = null; opened = false;
+    try { summonForceClose(); } catch (e) {}
+    if (abort) {
+      snoozeUntil = Date.now() + 60000;
+      try { toast('Gift kept \u2014 open it again from the Christmas event'); } catch (e) {}
+    } else {
+      try { toast('Gift collected \u2014 reward added'); } catch (e) {}
+    }
+  };
+
+  /* 自动打开：拿到礼物就开（在菜单里、没有其它面板挡着、不在教程里） */
+  const busyElsewhere = () => !!document.querySelector(
+    '#summonSheet:not(.hidden),#skinSheet:not(.hidden),#weaponSheet:not(.hidden),' +
+    '#sheetSetup:not(.hidden),#profSheet:not(.hidden),#frPanel:not(.hidden),#mmBox:not(.hidden),' +
+    '#sheetEvent:not(.hidden),#sheetRookie:not(.hidden),#sheetRewards:not(.hidden),' +
+    '#sheetChars:not(.hidden),#sheetRoom:not(.hidden),#sheetTrial:not(.hidden)');
+  const maybeAutoOpen = (force) => {
+    if (window.__xmasNoAuto) return false;            // 调试/验收用：临时关掉自动打开
+    if (XMAS3D.active || !S.pending.length) return false;
+    if (!force && Date.now() < snoozeUntil) return false;
+    if (typeof match === 'undefined' || match.state !== 'menu') return false;
+    if (window.__coach && window.__coach.on) return false;
+    if (typeof TUT !== 'undefined' && TUT.on) return false;
+    if (!force && busyElsewhere()) return false;
+    return openGiftCeremony();
+  };
+  setInterval(() => { try { maybeAutoOpen(false); } catch (e) {} }, 1500);
+  window.__xmasOpenGift = openGiftCeremony;
+
+  /* ---------------- 大厅横幅 + 活动方块 ---------------- */
+  const paintBanner = () => {
+    const b = $('btnXmas'); if (!b) return;
+    const st2 = state();
+    const dot = b.querySelector('.newdot');
+    const txt = b.querySelector('.lbTx i');
+    const ready = st2.pending.length > 0;
+    b.classList.toggle('hot', ready);
+    if (dot) dot.style.display = ready ? 'block' : 'none';
+    if (txt) txt.textContent = ready
+      ? (st2.pending.length + ' gift ready \u00b7 tap to open')
+      : (st2.done + '/3 cleared \u00b7 gift every 3 tasks');
+  };
+  try {
+    const b = $('btnXmas');
+    if (b) b.onclick = () => openSheet();
+    paintBanner();
+    setInterval(() => { try { paintBanner(); } catch (e) {} }, 3000);
+  } catch (e) {}
+
+  /* 探针/调试 */
+  window.__xmasPaint = paintBanner;
+  window.__xmasRender = render;
+  window.__xmasMaybeOpen = maybeAutoOpen;
+})();
+
+
+/* ★ 2026-11-27 底栏高度 → CSS 变量 --lbH：竖屏 #pvTools 用它把技能/皮肤/武器条顶到底栏上方，
+   否则底部按钮一多（CHRISTMAS / ROOKIE / BOSS TRIAL …）就会盖住那三个按钮。 */
+(function bottomBarMetrics() {
+  const bar = document.getElementById('lobbyBar');
+  if (!bar) return;
+  const set = () => {
+    try { document.documentElement.style.setProperty('--lbH', Math.round(bar.getBoundingClientRect().height) + 'px'); } catch (e) {}
+  };
+  set();
+  try { new ResizeObserver(set).observe(bar); } catch (e) {}
+  addEventListener('resize', set);
+  setInterval(set, 2500);   // 兜底（字体/按钮文案变化时 ResizeObserver 偶尔不触发）
+})();
+
+
+/* =====================================================================================
+   ★ 2026-11-27 新角色：姜饼 Gingerbread（拳击手套饼干人）
+   -------------------------------------------------------------------------------------
+   外观：姜饼人（棕色饼干身 + 白色糖霜 + 白色眼睛 + 三颗纽扣 + 红色拳击手套）
+   招式：
+     左右B 冲刺拳（Sprinkle Rush）：向前冲刺；路上撞到敌人 → 停下，原地打出一圈把周围敌人击飞
+     中立B 影子拳（Shadow Fists）：3 秒内打出快到只剩影子的连拳，范围内敌人无法脱身，合计 30%
+     下B   上勾拳（Sugar Upper）：上勾拳，击退为主
+     上B   糖霜升龙（Sugar Lift）：向上打出一段伤害，15%
+     大招  姜饼碎裂（Ginger Shatter）：自身碎裂成碎片向四周发射，每片 20% + 击退；
+           2 秒后回旋镖式飞回、沿途再造成伤害并重新拼成自己
+   ===================================================================================== */
+
+/* ---------------- 模型：姜饼人 ---------------- */
+function kitGinger(def) {
+  const H = def.shape.headR, mats = kitMats(def), g = new THREE.Group();
+  const icing = cmat(0xfff4e2, { roughness:.42 });
+  const choco = cmat(0x3a2414, { roughness:.5 });
+  const glove = cmat(0xd6342c, { roughness:.36, metalness:.05 });
+  const glove2 = cmat(0xf05a4a, { roughness:.34 });
+
+  /* 躯干：厚饼干身（略扁），前面一层浅色糖霜肚子 */
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.56, .62, 6, 14), mats.body);
+  torso.position.y = 1.16; torso.scale.set(1.26, 1.0, .84); g.add(torso);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(.32, 12, 10), mats.body2);
+  belly.position.set(0, 1.02, .28); belly.scale.set(1.05, 1.35, .42); g.add(belly);
+
+  /* 头：圆饼脸 + 白眼睛 + 糖霜微笑 */
+  const head = new THREE.Group(); head.position.y = 2.44; g.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(H, 16, 12), mats.body);
+  skull.scale.set(1.16, 1.04, .86); head.add(skull);
+  for (const s of [-1, 1]) {
+    const white = new THREE.Mesh(new THREE.SphereGeometry(H * .23, 10, 8), icing);
+    white.position.set(s * H * .34, H * .20, H * .93); white.scale.set(1.15, 1.2, .55); head.add(white);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(H * .095, 8, 6), choco);
+    pupil.position.set(s * H * .34, H * .20, H * 1.06); head.add(pupil);
+    /* 眉毛：两道糖霜 */
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(H * .34, H * .07, H * .10), icing);
+    brow.position.set(s * H * .34, H * .46, H * .92); brow.rotation.z = s * .18; head.add(brow);
+    /* 腮红小糖粒 */
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(H * .10, 6, 5), cmat(0xff9f8a, { roughness:.5 }));
+    cheek.position.set(s * H * .58, -.02, H * .80); head.add(cheek);
+  }
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(H * .30, H * .045, 6, 16, Math.PI), icing);
+  smile.position.set(0, -H * .16, H * .92); smile.rotation.z = Math.PI; head.add(smile);
+  /* 头顶糖霜波浪（饼干标志性的锯齿糖霜） */
+  for (let i = 0; i < 5; i++) {
+    const w = new THREE.Mesh(new THREE.SphereGeometry(H * .12, 6, 5), icing);
+    w.position.set((i - 2) * H * .34, H * .86, H * .10); w.scale.set(1, .8, .8); head.add(w);
+  }
+
+  /* 三颗纽扣 */
+  for (let i = 0; i < 3; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(.085, 10, 8), choco);
+    b.position.set(0, 1.34 - i * .22, .50); b.scale.set(1, 1, .55); g.add(b);
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(.022, 5, 4), cmat(0x120c06));
+      eye.position.set(s * .032, 1.34 - i * .22 + .02, .555); g.add(eye);
+    }
+  }
+
+  /* 手臂 + 拳击手套（手套比普通手大一圈，正面亮红） */
+  const armL = kitArm(g, -1, mats, { x: .62, y: 1.58, w: .17, len: .50, hand: .18 });
+  const armR = kitArm(g,  1, mats, { x: .62, y: 1.58, w: .17, len: .50, hand: .18 });
+  for (const [arm, s] of [[armL, -1], [armR, 1]]) {
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(.30, 12, 10), glove);
+    gl.position.set(s * .02, -1.00, .06); gl.scale.set(1.05, 1.15, 1.15); arm.add(gl);
+    const knuckle = new THREE.Mesh(new THREE.SphereGeometry(.20, 10, 8), glove2);
+    knuckle.position.set(s * .02, -1.02, .26); knuckle.scale.set(1, 1, .7); arm.add(knuckle);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(.20, .22, .12, 10), icing);
+    cuff.position.set(s * .02, -.80, .04); arm.add(cuff);
+  }
+
+  /* 腿 + 糖霜袜子（白脚踝） */
+  const legL = kitLeg(g, -1, mats, { x: .26, y: .80, w: .20, len: .46, fw: .42 });
+  const legR = kitLeg(g,  1, mats, { x: .26, y: .80, w: .20, len: .46, fw: .42 });
+  for (const leg of [legL, legR]) {
+    const sock = new THREE.Mesh(new THREE.CylinderGeometry(.215, .215, .14, 10), icing);
+    sock.position.set(0, -.50, 0); leg.add(sock);
+  }
+
+  /* 肩/腕糖霜花边（手臂上的白线，站起来才像姜饼人） */
+  for (const s of [-1, 1]) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(.06, .34, .06), icing);
+    stripe.position.set(s * .62, 1.40, -.02); g.add(stripe);
+  }
+
+  return { group: g, torso, belly, head, armL, armR, legL, legR };
+}
+
+/* 大招：碎成碎片（每片 20%） */
+FSPECIALS.ginger = { name:'Ginger Shatter', style:'gingerShatter', color:0xffd9a0,
+                     beats:1, gap:.10, dmg:0, bb:0, bg:0, w:0, dur:2.7 };
+
+/* ---------------- 碎片（回旋镖） ---------------- */
+const GINGER_SHARDS = [];
+try { window.__ginger = { get shards() { return GINGER_SHARDS; }, shatter: (f) => gingerShatterStart(f || FIGHTERS[0]) }; } catch (e) {}
+function gingerShatterStart(f) {
+  for (const s of GINGER_SHARDS) { try { scene.remove(s.mesh); } catch (e) {} }
+  GINGER_SHARDS.length = 0;
+  const n = 10, col = f.def.body;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (RND() - .5) * .5;
+    const sp = 22 + RND() * 8;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(.34 + RND() * .16, .30 + RND() * .14, .16),
+      cmat(i % 3 === 0 ? 0xfff4e2 : col, { roughness:.55 }));
+    m.position.set(f.pos.x, f.pos.y + 1.1, 0);
+    scene.add(m);
+    GINGER_SHARDS.push({ owner:f, mesh:m, x:f.pos.x, y:f.pos.y + 1.1,
+      vx:Math.cos(a) * sp, vy:Math.sin(a) * sp + 6, t:0, phase:'out',
+      hitOut:false, hitBack:false, spin:(RND() - .5) * 14, a });
+  }
+  try { FX.flash(f.pos.x, f.pos.y + 1.1, .5, 9, 0xffd9a0, .4); } catch (e) {}
+  try { FX.burst(f.pos.x, f.pos.y + 1.1, .24, 0xffd9a0, 26, 22); } catch (e) {}
+  try { callout(f, 'GINGER SHATTER', 0xffd9a0); } catch (e) {}
+  try { SFX.special('heavy'); } catch (e) {}
+  f.gingerBroken = true;
+  try { f.mesh.userData.group.visible = false; } catch (e) {}
+}
+
+function gingerShardsTick(dt) {
+  if (!GINGER_SHARDS.length) return;
+  for (let i = GINGER_SHARDS.length - 1; i >= 0; i--) {
+    const s = GINGER_SHARDS[i], o = s.owner;
+    s.t += dt;
+    if (s.phase === 'out') {
+      s.vy -= 34 * dt;                      // 重力（飞出去时是抛物线）
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.x < -CFG.blast.x + 2 || s.x > CFG.blast.x - 2) { s.vx *= -1; s.x = THREE.MathUtils.clamp(s.x, -CFG.blast.x + 2, CFG.blast.x - 2); }
+      if (s.t > 2.0) { s.phase = 'back'; s.hitBack = false; }
+    } else {
+      /* 回旋镖：朝本体飞回，快、带追踪 */
+      const tx = o.pos.x, ty = o.pos.y + 1.1;
+      const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy) || 1;
+      const spd = 46 + Math.min(22, s.t * 7);
+      s.x += (dx / d) * spd * dt; s.y += (dy / d) * spd * dt;
+      if (d < .55) {                        // 回到身上 → 拼回去
+        try { scene.remove(s.mesh); } catch (e) {}
+        GINGER_SHARDS.splice(i, 1);
+        if (!GINGER_SHARDS.length) {
+          o.gingerBroken = false;
+          try { o.mesh.userData.group.visible = true; } catch (e) {}
+          try { FX.ring(o.pos.x, o.pos.y + 1.1, .3, 4.5, 0xffe9c8, .34); } catch (e) {}
+          try { FX.flash(o.pos.x, o.pos.y + 1.1, .4, 5, 0xffe9c8, .3); } catch (e) {}
+          try { SFX.special('wave'); } catch (e) {}
+          try { callout(o, 'REFORMED', 0xffe9c8); } catch (e) {}
+        }
+        continue;
+      }
+    }
+    s.mesh.position.set(s.x, s.y, 0);
+    s.mesh.rotation.x += s.spin * dt; s.mesh.rotation.z += s.spin * .6 * dt;
+    /* 命中：出程/回程各一次，每片 20% + 击退 */
+    const out = s.phase === 'out';
+    if (out ? s.hitOut : s.hitBack) continue;
+    for (const f of FIGHTERS) {
+      if (!f || f === o || f.eliminated) continue;
+      if (isTeammate && isTeammate(o, f)) continue;
+      const dx = f.pos.x - s.x, dy = (f.pos.y + 1.05) - s.y;
+      if (Math.hypot(dx, dy) > 1.15) continue;
+      const dir = dx >= 0 ? 1 : -1;
+      const ang = out ? 26 : -34;
+      try {
+        f.takeHit(o, { dmg:20, bb:14, bg:28, ang:out ? ang : 150, dir }, dir, 1);
+      } catch (e) {
+        try { f.damage = Math.min(999, f.damage + 20); } catch (e2) {}
+      }
+      if (out) s.hitOut = true; else s.hitBack = true;
+      try { FX.spark(s.x, s.y, .22, 4, 0xffd9a0); } catch (e) {}
+      try { SFX.special('hit'); } catch (e) {}
+      break;
+    }
+  }
+}
+
+/* ---------------- 侧B冲刺 + 中立B影子拳 的逐帧逻辑（固定步内调用） ---------------- */
+Fighter.prototype.gingerTick = function (dt) {
+  window.__gTick = (window.__gTick || 0) + 1;
+  window.__gDt = dt;
+  /* 侧B：冲刺 */
+  if (this.gr) {
+    const g = this.gr; g.t += dt;
+    const dir = g.dir || this.facing || 1;
+    this.vel.x = dir * (g.cfg.dashSpd || 24);
+    try { FX.trail(this.pos.x - dir * .4, this.pos.y + 1.05, .26, g.cfg.color || 0xffb347); } catch (e) {}
+    let hit = false;
+    if (!g.done) for (const f of FIGHTERS) {
+      if (!f || f === this || f.eliminated) continue;
+      if (isTeammate && isTeammate(this, f)) continue;
+      if (Math.abs(f.pos.x - this.pos.x) > (g.cfg.reach || 1.75)) continue;
+      if (Math.abs((f.pos.y + 1.0) - (this.pos.y + 1.05)) > 2.2) continue;
+      hit = true; break;
+    }
+    if (hit && !g.done) {
+      /* 撞到人 → 立刻停下 + 一圈旋拳 */
+      g.done = true; this.vel.x = 0;
+      const R = g.cfg.radius || 3.9;
+      for (const f of FIGHTERS) {
+        if (!f || f === this || f.eliminated) continue;
+        if (isTeammate && isTeammate(this, f)) continue;
+        const dx = f.pos.x - this.pos.x, dy = f.pos.y - this.pos.y;
+        if (Math.hypot(dx, dy) > R) continue;
+        const d2 = dx >= 0 ? 1 : -1;
+        try { f.takeHit(this, { dmg:g.cfg.dmg || 8, bb:g.cfg.bb || 16, bg:g.cfg.bg || 46,
+                                ang:38, dir:d2 }, d2, 1); } catch (e) {}
+      }
+      try { FX.ring(this.pos.x, this.pos.y + 1.05, .3, R * 2.1, g.cfg.color || 0xffb347, .34); } catch (e) {}
+      try { FX.flash(this.pos.x, this.pos.y + 1.05, .4, 5, 0xffe9c8, .3); } catch (e) {}
+      try { callout(this, 'SPRINKLE RUSH', 0xffb347); } catch (e) {}
+      try { SFX.special('heavy'); } catch (e) {}
+      shake = Math.max(shake, .5);
+      this.gr = null; this.state = 'idle';
+      return;
+    }
+    if (g.t >= (g.cfg.dur || .46) || g.done) { this.gr = null; }
+  }
+
+  /* 下B：上勾拳 —— 出手 0.14s 后判定，正面 2.3 内 11% + 强击退 */
+  if (this.gu) {
+    const g = this.gu; g.t += dt;
+    if (!g.hit && g.t >= .14) {
+      g.hit = true;
+      const dir = g.dir || this.facing || 1, R = 2.35;
+      for (const f of FIGHTERS) {
+        if (!f || f === this || f.eliminated) continue;
+        if (isTeammate && isTeammate(this, f)) continue;
+        const dx = f.pos.x - this.pos.x, dy = f.pos.y - this.pos.y;
+        if (Math.abs(dx) > R || dy > 2.6 || dy < -1.4) continue;
+        if (Math.sign(dx || dir) !== dir && Math.abs(dx) > .35) continue;
+        try {
+          const d0 = (g.cfg.dmg || 11) * ((this.s && this.s.mul && this.s.mul.dmg) || 1);
+          f.damage = Math.min(999, f.damage + d0);
+          f.maxDamage = Math.max(f.maxDamage || 0, f.damage);
+          f.vel.y = Math.max(f.vel.y, 17 + f.damage * .11);
+          f.vel.x = dir * 4.5;
+          f.hitstun = Math.max(f.hitstun || 0, .30);
+          f.lastHitBy = this;
+          f.flashT = Math.max(f.flashT || 0, .10);
+          g.hitDone = d0;
+        } catch (e) {}
+      }
+      try { FX.ring(this.pos.x + dir * .7, this.pos.y + 2.3, .3, 2.2, g.cfg.color, .3); } catch (e) {}
+      try { FX.spark(this.pos.x + dir * .7, this.pos.y + 2.4, .26, 8, 0xffe9c8); } catch (e) {}
+      try { SFX.special('hit'); } catch (e) {}
+      shake = Math.max(shake, .35);
+    }
+    if (g.t >= .42) this.gu = null;
+  }
+
+  /* 上B：升龙 —— 起手 0.10s 内，身周 2.7 内的敌人吃一次 15%（只判一次）
+     引擎自带的 recover 多段伤害会被清零：否则 15 + 5 = 20，和规格对不上 */
+  if (this.recoverAtk && this.recoverAtk.cfg && this.recoverAtk.cfg.kind === 'recover') {
+    if (this.recoverAtk.cfg.upDmg && !this.gingerUpDmg) {
+      this.gingerUpDmg = this.recoverAtk.cfg.upDmg || 15;
+      this.recoverAtk.cfg = Object.assign({}, this.recoverAtk.cfg, { dmg: 0 });
+    }
+  }
+  if (this.recoverAtk && this.recoverAtk.cfg && this.recoverAtk.cfg.kind === 'recover' && !this.gingerUpHit && this.gingerUpDmg) {
+    const c = this.recoverAtk.cfg;
+    if ((this.recoverAtk.t || 0) > (c.dur || .6) - .16) {
+      this.gingerUpHit = true;
+      for (const f of FIGHTERS) {
+        if (!f || f === this || f.eliminated) continue;
+        if (isTeammate && isTeammate(this, f)) continue;
+        const dx = f.pos.x - this.pos.x, dy = f.pos.y - this.pos.y;
+        if (Math.hypot(dx, dy) > 2.7) continue;
+        const dir = Math.sign(dx) || (this.facing || 1);
+        try { f.takeHit(this, { dmg:this.gingerUpDmg, bb:c.bb || 13, bg:c.bg || 48, ang:88 }, dir, 1); } catch (e) {}
+      }
+      try { FX.ring(this.pos.x, this.pos.y + 1.0, .3, 3.0, 0xffe1b0, .32); } catch (e) {}
+    }
+  }
+  if (!this.recoverAtk) this.gingerUpHit = false;
+
+  /* 中立B：影子拳（3s、每 tick 一跳、钉住圈内敌人） */
+  if (this.gn) {
+    const g = this.gn; g.t += dt; g.next -= dt;
+    const R = g.cfg.radius || 3.6;
+    /* 只影子的残影：左右交替快速生成拳影 */
+    if (!g.trailT || g.trailT <= 0) {
+      g.trailT = .035;
+      const side = g.side = !g.side;
+      const fx = this.pos.x + (this.facing || 1) * (1.0 + (side ? .35 : 0));
+      try { FX.trail(fx, this.pos.y + 1.2 + (side ? .18 : -.10), .30, 0xffd9a0); } catch (e) {}
+      try { FX.spark(fx, this.pos.y + 1.2 + (side ? .18 : -.10), .18, 2, 0xffe9c8); } catch (e) {}
+      try { SFX.tone(side ? 240 : 200, 120, .05, 'square', .035); } catch (e) {}
+    } else g.trailT -= dt;
+    {
+      /* ★ 连续掉血：每帧按 total/dur 累加 → 3 秒整正好 30%，不受帧率/跳帧影响；
+         同时把圈内敌人钉住（netT + 清速度），他们「无法脱身」 */
+      const perSec = ((g.cfg.total || 30) / (g.cfg.dur || 3.0)) * ((this.s && this.s.mul && this.s.mul.dmg) || 1);
+      for (const f of FIGHTERS) {
+        if (!f || f === this || f.eliminated) continue;
+        if (isTeammate && isTeammate(this, f)) continue;
+        const dx = f.pos.x - this.pos.x, dy = f.pos.y - this.pos.y;
+        if (Math.hypot(dx, dy) > R) continue;
+        f.netT = Math.max(f.netT || 0, .16);
+        f.vel.x *= .18;
+        try {
+          f.damage = Math.min(999, f.damage + perSec * dt);
+          f.maxDamage = Math.max(f.maxDamage || 0, f.damage);
+          f.flashT = Math.max(f.flashT || 0, .06);
+          f.lastHitBy = this;
+          g.hits = (g.hits || 0) + 1;
+        } catch (e) {}
+      }
+    }
+    if (g.t >= (g.cfg.dur || 3.0)) {
+      this.gn = null;
+      try { FX.ring(this.pos.x, this.pos.y + 1.1, .3, R * 2, 0xffd9a0, .3); } catch (e) {}
+    }
+  }
+
+  /* 大招碎片 */
+  gingerShardsTick(dt);
+};
+
+
+/* 模型注册（KITS 在后面才定义，所以放在文件末尾） */
+KITS.ginger = kitGinger;
+
+
+/* =====================================================================================
+   ★ 2026-11-30 大厅底栏紧凑化（用户指令）
+   -------------------------------------------------------------------------------------
+   1) ONLINE GAME 原样不动；SELECT CHARACTER 原样不动。
+   2) ROOM + OFFLINE PLAY 挤进同一行，宽/高各减半（桌面 118×24，手机 100×20）。
+   3) BOSS TRIAL 从底栏移出去 → 放到右上角「活动方块(#evCard)」下面，改名 BOSS，缩小很多（78×30）。
+   底栏顺序：ROOKIE WEEK → SELECT CHARACTER → [ROOM | OFFLINE PLAY] → ONLINE GAME，
+   高度 354px → ~200px（桌面）/ 313px → ~180px（手机）。
+   ⚠ 样式必须在**最后**注入（initXmas 等模块在 head 末尾 append <style>，静态 CSS 压不住它们）。
+   ===================================================================================== */
+(function lobbyCompact() {
+  const bar = document.getElementById('lobbyBar');
+  const room = document.getElementById('btnRoom');
+  const off  = document.getElementById('btnStart');
+  const boss = document.getElementById('btnTrial');
+  const evCard = document.getElementById('evCard');
+  if (!bar || !room || !off) return;
+
+  /* ---- 1) ROOM + OFFLINE PLAY 合成一行 ---- */
+  let row = document.getElementById('lbRow');
+  if (!row) {
+    row = document.createElement('div');
+    row.id = 'lbRow';
+    bar.insertBefore(row, room);
+  }
+  row.appendChild(room); row.appendChild(off);
+
+  /* ---- 2) BOSS TRIAL → 活动方块下面，变小 ---- */
+  if (boss && evCard && evCard.parentNode) {
+    let mini = document.getElementById('bossMini');
+    if (!mini) {
+      mini = document.createElement('div');
+      mini.id = 'bossMini';
+      evCard.parentNode.insertBefore(mini, evCard.nextSibling);
+    }
+    mini.appendChild(boss);
+    const bb = boss.querySelector('.lbTx b'); if (bb) bb.textContent = 'BOSS';
+    const bi = boss.querySelector('.lbTx i'); if (bi) bi.textContent = '3 stages';
+  }
+
+  /* ---- 3) 样式（最后注入 → 压得住 head 末尾那些模块样式） ---- */
+  const css = `
+  /* 底栏：间距收紧（高度靠按钮瘦身，宽度靠「一行两个」） */
+  #lobbyBar{gap:6px}
+  /* ★ 一行两个：宽度 = 与普通按钮同宽的一半，高度 = 普通按钮的一半（48 → 24） */
+  #lbRow{display:flex;gap:6px;width:min(52vw,236px)}
+  #lbRow .lbbtn{flex:1 1 0;width:auto;min-width:0;height:24px;min-height:0;padding:0 7px;border-radius:10px;
+    gap:5px;font-size:9px;letter-spacing:.3px;justify-content:center;
+    box-shadow:0 3px 0 rgba(0,0,0,.35),0 6px 14px rgba(0,0,0,.3)}
+  #lbRow .lbbtn:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
+  #lbRow .lbbtn .ico{width:12px;height:12px}
+  #lbRow .lbbtn .lbTx{line-height:1}
+  #lbRow .lbbtn .lbTx b{font-size:9.5px;letter-spacing:.3px}
+  #lbRow .lbbtn .lbTx i{display:none}
+  /* ★ BOSS：活动方块下面的小药丸（78×30），保留宣传图缩略 */
+  #bossMini{position:fixed;right:12px;top:146px;z-index:45}
+  #bossMini .lbbtn{position:relative;width:78px;min-width:0;height:30px;min-height:0;padding:0 6px 0 4px;border-radius:10px;
+    display:flex;align-items:center;justify-content:flex-start;gap:5px;box-shadow:0 4px 0 rgba(120,50,0,.45),0 7px 16px rgba(0,0,0,.34)}
+  #bossMini .lbbtn .trialArt{width:22px;height:22px;border-radius:6px;flex:0 0 auto}
+  #bossMini .lbbtn .trialArt img,#bossMini .lbbtn .trialArt svg{border-radius:5px}
+  #bossMini .lbbtn .lbTx b{font-size:9.5px;letter-spacing:.5px}
+  #bossMini .lbbtn .lbTx i{display:none}
+  body:not(.inMenu) #bossMini{display:none!important}                 /* 只属于大厅 */
+  body.setupOpen #bossMini,body.sheetOpen #bossMini,body.summoning #bossMini{
+    opacity:0!important;pointer-events:none!important;transition:opacity .16s}
+  /* 手机竖屏：行宽跟着 .lbbtn 的 64vw/206 走，高度 40 → 20 */
+  @media (max-width:600px){
+    #lobbyBar{gap:5px}
+    #lbRow{width:min(64vw,206px);gap:5px}
+    #lbRow .lbbtn{height:20px;min-height:0;padding:0 5px;border-radius:8px;gap:4px}
+    #lbRow .lbbtn .ico{width:10px;height:10px}
+    #lbRow .lbbtn .lbTx b{font-size:8.5px;letter-spacing:.1px}
+  }
+  /* 横屏手机（高度很小）：底栏回到单列（原来的两列网格是为 7 个入口准备的，现在只有 4 个），
+     否则这一行会被网格拆开。 */
+  @media (max-height:520px){
+    #lobbyBar{display:flex;flex-direction:column;max-width:none;left:238px;gap:5px}
+    #lbRow{width:min(52vw,236px)}
+    #lbRow .lbbtn{height:18px;min-height:0}
+  }`;
+  let st = document.getElementById('lobbyCompactCSS');
+  if (!st) {
+    st = document.createElement('style');
+    st.id = 'lobbyCompactCSS';
+    (document.head || document.documentElement).appendChild(st);
+  }
+  st.textContent = css;
+  /* 底栏高度变了 → 立刻刷一次 --lbH（pvTools 靠它定位） */
+  try {
+    const h = Math.round(bar.getBoundingClientRect().height) + 'px';
+    document.documentElement.style.setProperty('--lbH', h);
+  } catch (e) {}
 })();
 
 </script>
