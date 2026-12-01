@@ -92,9 +92,39 @@
         .btn-icon:hover { color: #fff; transform: scale(1.1); }
         .friend-category { font-size: 12px; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin: 15px 0 5px 8px; }
         .btn-accept { background: var(--green); border: none; color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 12px; cursor: pointer; margin-left: auto; }
+
+        /* --- MOBILE / DRAWER / STATUS --- */
+        #navScrim { display: none; }
+        #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 88px; background: #111214;
+                 border: 1px solid #333; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px;
+                 z-index: 6000; display: none; max-width: 80vw; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+        .chat-header .hdr-toggle { display: none; background: #383a40; border: none; color: #fff; width: 34px; height: 30px;
+                 border-radius: 6px; margin-right: 10px; cursor: pointer; flex-shrink: 0; font-size: 16px; line-height: 1; }
+        #netStatus { font-size: 12px; color: var(--text-muted); white-space: nowrap; margin-left: 10px; flex: 1; }
+        .chat-header > span#chatTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        @media (max-width: 760px) {
+            .server-bar { width: 56px; padding-top: 8px; gap: 6px; }
+            .server-icon { width: 40px; height: 40px; font-size: 14px; }
+            .separator { width: 24px; }
+            .sidebar { position: fixed; left: 56px; top: 0; bottom: 0; width: 250px; z-index: 60;
+                       transform: translateX(-130%); transition: transform .22s ease; box-shadow: 2px 0 14px rgba(0,0,0,.55); }
+            body.nav-open .sidebar { transform: none; }
+            body.nav-open #navScrim { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 55; }
+            .chat-header .hdr-toggle { display: flex; align-items: center; justify-content: center; }
+            #userSearch { width: 96px !important; font-size: 12px !important; }
+            .chat-area { min-width: 0; }
+            .chat-input-wrapper { padding: 0 10px 14px 10px; gap: 8px; }
+            .modal { width: calc(100vw - 48px); }
+            .message { gap: 10px; }
+            .poll-container { min-width: 0; max-width: 100%; }
+        }
     </style>
 </head>
 <body>
+
+    <div id="navScrim"></div>
+    <div id="toast"></div>
 
     <!-- 1. Server List -->
     <div class="server-bar" id="serverListBar">
@@ -122,7 +152,9 @@
     <!-- 3. Main Chat -->
     <div class="chat-area">
         <div class="chat-header">
+            <button id="navToggle" class="hdr-toggle" title="Channels">&#9776;</button>
             <span id="chatTitle">Welcome to StudyCord</span>
+            <span id="netStatus"></span>
             <input type="text" placeholder="Search users to add..." id="userSearch" style="background:#1e1f22; border:none; padding:4px 8px; color:#fff; border-radius:4px; outline:none;" onkeypress="if(event.key==='Enter') searchUser(this.value)">
         </div>
         
@@ -197,406 +229,552 @@
     </div>
 
     <script>
-        const myUsername = localStorage.getItem('schoolExamsSavedUser');
-        if (!myUsername) {
-            alert("Please log in from the main portal first!");
-            window.location.href = "../index.html";
+const myUsername = localStorage.getItem('schoolExamsSavedUser') || '';
+if (!myUsername) {
+    alert("Please log in from the main portal first!");
+    location.replace("../index.html");
+}
+
+if (myUsername) {
+    document.getElementById('myName').innerText = myUsername;
+    document.getElementById('myAvatar').innerText = myUsername.charAt(0).toUpperCase();
+}
+
+let currentServerId = null;
+let currentServerName = null;
+let currentChannelId = null;
+let currentDmUser = null;
+
+let lastMessageId = 0;
+let fetchTimer = null;
+let fetching = false;
+let currentFetchId = 0;
+let isFirstBoot = true;
+let polling = false;
+let lastErrShown = '';
+
+const POLL_MS = 2500;          // 正常轮询间隔
+const POLL_MS_SLOW = 6000;     // 失败后的退避间隔
+const API_TIMEOUT = 10000;
+
+/* ---------- helpers ---------- */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let toastTimer = null;
+function toast(msg) {
+    let t = document.getElementById('toast');
+    t.innerText = msg;
+    t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2600);
+}
+
+function setStatus(ok, ms) {
+    const el = document.getElementById('netStatus');
+    if (!el) return;
+    if (ok) {
+        el.innerHTML = `<span style="color:var(--green)">●</span> ${ms != null ? Math.round(ms) + 'ms' : 'online'}`;
+        el.title = 'Server round-trip';
+    } else {
+        el.innerHTML = `<span style="color:#f85149">●</span> 重连中…`;
+        el.title = 'Request failed, retrying';
+    }
+}
+
+async function api(action, data = {}) {
+    const fd = new FormData();
+    fd.append('action', action);
+    fd.append('username', myUsername);
+    for (let key in data) {
+        if (data[key] !== null && data[key] !== undefined) fd.append(key, data[key]);
+    }
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), API_TIMEOUT);
+    const t0 = performance.now();
+    try {
+        const res = await fetch('../studycord_backend.php', { method: 'POST', body: fd, signal: ctl.signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        json._ms = performance.now() - t0;
+        return json;
+    } catch (e) {
+        return { success: false, message: 'network', _ms: performance.now() - t0 };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/* ---------- polling (serialised, never piles up) ---------- */
+function stopPolling() {
+    polling = false;
+    clearTimeout(fetchTimer);
+    fetchTimer = null;
+}
+
+function startPolling() {
+    stopPolling();
+    polling = true;
+    fetchTimer = setTimeout(pollTick, 200);
+}
+
+async function pollTick() {
+    if (!polling) return;
+    const ok = await fetchMessages();
+    if (!polling) return;
+    // 只有上一次请求结束后才排下一次 → 慢的时候不会堆积请求
+    fetchTimer = setTimeout(pollTick, ok ? POLL_MS : POLL_MS_SLOW);
+}
+
+/* ---------- servers ---------- */
+async function loadServers() {
+    const res = await api('load_servers');
+    if (!res.success) { toast('加载服务器列表失败: ' + (res.message || 'network')); return; }
+
+    const serverBar = document.getElementById('serverListBar');
+    const homeBtn = serverBar.children[0].outerHTML;
+    const sep = serverBar.children[1].outerHTML;
+    const addBtn = `<div class="server-icon add-server" data-add="1" title="Add a Server">+</div>`;
+    const exitBtn = `<a href="../index.html" class="server-icon" style="background:#da373c; margin-top: auto; margin-bottom: 10px;" title="Exit to Portal">🚪</a>`;
+
+    let serverHTML = '';
+    res.servers.forEach(s => {
+        serverHTML += `<div class="server-icon" data-server-id="${s.id}" data-server-name="${esc(s.name)}" title="${esc(s.name)}">${esc(s.name.charAt(0).toUpperCase())}</div>`;
+    });
+    serverBar.innerHTML = homeBtn + sep + serverHTML + addBtn + exitBtn;
+    markActiveServer();
+
+    if (isFirstBoot) {
+        isFirstBoot = false;
+        let autoServer = res.servers.find(s => s.id == 16) || res.servers[0];
+        if (autoServer) loadServer(autoServer.id, autoServer.name);
+        else loadDMs();
+    }
+}
+
+function markActiveServer() {
+    document.querySelectorAll('.server-icon').forEach(i => i.classList.remove('active'));
+    if (currentServerId == null) {
+        const home = document.querySelector('.server-icon.home');
+        if (home) home.classList.add('active');
+        return;
+    }
+    const icon = document.querySelector(`.server-icon[data-server-id="${currentServerId}"]`);
+    if (icon) icon.classList.add('active');
+}
+
+document.getElementById('serverListBar').addEventListener('click', e => {
+    const icon = e.target.closest('.server-icon');
+    if (!icon) return;
+    if (icon.dataset.add) { document.getElementById('createServerModal').style.display = 'flex'; return; }
+    if (icon.dataset.serverId) { loadServer(icon.dataset.serverId, icon.dataset.serverName); return; }
+    if (icon.classList.contains('home')) loadDMs();
+});
+
+async function createServer() {
+    const name = document.getElementById('newServerName').value.trim();
+    if (!name) return;
+    const res = await api('create_server', { server_name: name });
+    if (res.success) {
+        document.getElementById('createServerModal').style.display = 'none';
+        document.getElementById('newServerName').value = '';
+        await loadServers();
+        loadServer(res.server_id, name);
+    } else {
+        toast('创建失败: ' + (res.message || 'network'));
+    }
+}
+
+async function joinServer() {
+    const id = document.getElementById('joinServerId').value.trim();
+    if (!id) return;
+    const res = await api('join_server', { server_id: id });
+    if (res.success) {
+        document.getElementById('createServerModal').style.display = 'none';
+        document.getElementById('joinServerId').value = '';
+        await loadServers();
+        loadServer(res.server_id, res.server_name);
+    } else {
+        toast(res.message || '加入失败');
+    }
+}
+
+function showInviteModal() {
+    document.getElementById('inviteServerIdDisplay').value = currentServerId;
+    document.getElementById('inviteModal').style.display = 'flex';
+}
+
+/* ---------- direct messages ---------- */
+async function loadDMs() {
+    currentServerId = null;
+    currentChannelId = null;
+    currentDmUser = null;
+    currentFetchId++;
+    lastErrShown = '';
+    stopPolling();
+    markActiveServer();
+
+    document.getElementById('sidebarHeader').innerHTML = `<span>Direct Messages</span>`;
+    document.getElementById('chatTitle').innerText = "Friends";
+    document.getElementById('messageContainer').innerHTML = `<div style="text-align:center; color:gray; margin-top: 50px;">Select a friend to start chatting!</div>`;
+    document.getElementById('chatInput').disabled = true;
+    document.getElementById('chatInput').placeholder = "Message...";
+    closeNav();
+
+    const res = await api('load_friends');
+    if (!res.success) { toast('加载好友失败: ' + (res.message || 'network')); return; }
+    setStatus(true, res._ms);
+
+    let html = '';
+    if (res.pending.length > 0) {
+        html += `<div class="friend-category">Pending Requests</div>`;
+        res.pending.forEach(p => {
+            html += `<div class="list-item" style="cursor:default;">
+                        <div class="avatar-small" style="background:#e67e22;">${esc(p.charAt(0).toUpperCase())}</div>
+                        <span style="flex:1; overflow:hidden; text-overflow:ellipsis;">${esc(p)}</span>
+                        <button class="btn-accept" data-accept="${esc(p)}">Accept</button>
+                    </div>`;
+        });
+    }
+    html += `<div class="friend-category">Friends - ${res.friends.length}</div>`;
+    if (res.friends.length === 0) {
+        html += `<div style="color:gray; padding:10px; font-size:12px;">No friends yet. Search for a username at the top to add them!</div>`;
+    } else {
+        res.friends.forEach(f => {
+            html += `<div class="list-item" data-dm="${esc(f)}">
+                        <div class="avatar-small" style="background:#3ba55c;">${esc(f.charAt(0).toUpperCase())}</div>
+                        <span style="overflow:hidden; text-overflow:ellipsis;">${esc(f)}</span>
+                    </div>`;
+        });
+    }
+    document.getElementById('channelList').innerHTML = html;
+}
+
+async function acceptFriend(user) {
+    const res = await api('accept_friend', { target: user });
+    if (res.success) loadDMs();
+    else toast('接受失败: ' + (res.message || 'network'));
+}
+
+function openDM(friendName) {
+    currentChannelId = 0;
+    currentDmUser = friendName;
+    currentFetchId++;
+    lastErrShown = '';
+    lastMessageId = 0;
+
+    document.getElementById('chatTitle').innerText = `@ ${friendName}`;
+    document.getElementById('messageContainer').innerHTML = "";
+
+    const input = document.getElementById('chatInput');
+    input.disabled = false;
+    input.placeholder = `Message @${friendName}`;
+
+    closeNav();
+    startPolling();
+}
+
+/* ---------- servers / channels ---------- */
+async function loadServer(id, name) {
+    currentServerId = id;
+    currentServerName = name;
+    currentFetchId++;
+    lastErrShown = '';
+    stopPolling();
+    markActiveServer();
+    closeNav();
+
+    document.getElementById('chatTitle').innerText = "Loading…";
+    document.getElementById('messageContainer').innerHTML = `<div style="color:gray; text-align:center; margin-top:40px;">Loading ${esc(name)}…</div>`;
+
+    const res = await api('load_channels', { server_id: id });
+    if (!res.success) { toast('加载频道失败: ' + (res.message || 'network')); setStatus(false); return; }
+    setStatus(true, res._ms);
+
+    const addChannelBtn = (res.owner === myUsername)
+        ? `<span class="btn-icon" title="Create Channel" onclick="document.getElementById('createChannelModal').style.display='flex'">+</span>` : ``;
+    const inviteBtn = `<span class="btn-icon" title="Invite Friends" onclick="showInviteModal()">✉️</span>`;
+
+    document.getElementById('sidebarHeader').innerHTML = `
+        <span style="font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${esc(name)}</span>
+        <div style="display:flex; gap:10px;">${inviteBtn} ${addChannelBtn}</div>
+    `;
+
+    let html = '';
+    res.channels.forEach(c => {
+        let lockIcon = c.is_readonly == 1 ? '🔒 ' : '# ';
+        html += `<div class="list-item" data-channel='${esc(JSON.stringify({ id: c.id, name: c.name, ro: c.is_readonly, owner: res.owner }))}'>${lockIcon}${esc(c.name)}</div>`;
+    });
+    document.getElementById('channelList').innerHTML = html;
+
+    if (res.channels.length > 0) {
+        joinChannel(res.channels[0].id, res.channels[0].name, res.channels[0].is_readonly, res.owner);
+    } else {
+        document.getElementById('chatTitle').innerText = '# ' + name;
+        document.getElementById('messageContainer').innerHTML = `<div style="text-align:center; color:gray; margin-top: 50px;">This server has no channels yet.</div>`;
+        document.getElementById('chatInput').disabled = true;
+    }
+}
+
+document.getElementById('channelList').addEventListener('click', e => {
+    const acc = e.target.closest('[data-accept]');
+    if (acc) { acceptFriend(acc.dataset.accept); return; }
+    const dm = e.target.closest('[data-dm]');
+    if (dm) { openDM(dm.dataset.dm); return; }
+    const ch = e.target.closest('[data-channel]');
+    if (ch) {
+        try {
+            const c = JSON.parse(ch.dataset.channel);
+            joinChannel(c.id, c.name, c.ro, c.owner);
+        } catch (err) { }
+    }
+});
+
+async function submitCreateChannel() {
+    const name = document.getElementById('newChannelName').value.trim();
+    const isReadonly = document.querySelector('input[name="chanPerms"]:checked').value;
+    if (!name || !currentServerId) return;
+
+    const res = await api('create_channel', { server_id: currentServerId, channel_name: name, is_readonly: isReadonly });
+    if (res.success) {
+        document.getElementById('createChannelModal').style.display = 'none';
+        document.getElementById('newChannelName').value = '';
+        loadServer(currentServerId, currentServerName);
+    } else {
+        toast(res.message || '创建频道失败');
+    }
+}
+
+function joinChannel(id, name, isReadonly, serverOwner) {
+    currentChannelId = id;
+    currentDmUser = null;
+    currentFetchId++;
+    lastErrShown = '';
+    lastMessageId = 0;
+
+    document.getElementById('chatTitle').innerText = (isReadonly == 1 ? '🔒 ' : '# ') + name;
+    document.getElementById('messageContainer').innerHTML = "";
+
+    const input = document.getElementById('chatInput');
+    if (isReadonly == 1 && serverOwner !== myUsername) {
+        input.disabled = true;
+        input.placeholder = "Read-Only Channel. You can still click to vote on polls!";
+    } else {
+        input.disabled = false;
+        input.placeholder = `Message #${name}`;
+    }
+
+    closeNav();
+    startPolling();
+}
+
+/* ---------- polls ---------- */
+function openPollModal() {
+    if (currentChannelId === null || currentChannelId === 0) return toast("Polls can only be created in Servers!");
+    document.getElementById('createPollModal').style.display = 'flex';
+}
+
+async function submitPoll() {
+    const q = document.getElementById('pollQuestion').value.trim();
+    const o1 = document.getElementById('pollOpt1').value.trim();
+    const o2 = document.getElementById('pollOpt2').value.trim();
+    const o3 = document.getElementById('pollOpt3').value.trim();
+    const o4 = document.getElementById('pollOpt4').value.trim();
+
+    if (!q || !o1 || !o2) return toast("Question and at least 2 options are required!");
+
+    let opts = [o1, o2];
+    if (o3) opts.push(o3);
+    if (o4) opts.push(o4);
+
+    const res = await api('send_poll', { channel_id: currentChannelId, question: q, options: JSON.stringify(opts) });
+    if (res.success) {
+        document.getElementById('createPollModal').style.display = 'none';
+        ['pollQuestion', 'pollOpt1', 'pollOpt2', 'pollOpt3', 'pollOpt4'].forEach(id => document.getElementById(id).value = '');
+        fetchMessages();
+    } else {
+        toast(res.message || '发送投票失败');
+    }
+}
+
+async function votePoll(msgId, optIndex) {
+    const res = await api('vote_poll', { message_id: msgId, option_index: optIndex });
+    if (res.success) fetchMessages();
+    else toast('投票失败: ' + (res.message || 'network'));
+}
+
+/* ---------- chat ---------- */
+async function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text || input.disabled) return;
+    if (currentChannelId === null) return;
+
+    input.value = '';
+    const res = await api('send_message', { channel_id: currentChannelId, receiver: currentDmUser, content: text });
+    if (!res.success) {
+        input.value = text;   // 发失败把文字还给他，不要静默丢掉
+        toast(res.message || "Failed to send message.");
+        setStatus(false);
+        return;
+    }
+    fetchMessages();          // 立刻取回来，自己发的话马上看到
+}
+
+async function fetchMessages() {
+    if (currentChannelId === null) return false;
+    const activeFetchId = currentFetchId;
+    const res = await api('fetch_messages', {
+        channel_id: currentChannelId,
+        receiver: currentDmUser || '',
+        last_id: lastMessageId
+    });
+    if (activeFetchId !== currentFetchId) return true;   // 已经切了频道，丢掉旧结果
+    if (!res.success) {
+        setStatus(false);
+        // 权限/服务器错误只提示一次，避免每 2.5s 弹一条
+        if (res.message && res.message !== 'network' && res.message !== lastErrShown) {
+            lastErrShown = res.message;
+            toast(res.message);
         }
+        return false;
+    }
+    setStatus(true, res._ms);
 
-        document.getElementById('myName').innerText = myUsername;
-        document.getElementById('myAvatar').innerText = myUsername.charAt(0).toUpperCase();
+    const container = document.getElementById('messageContainer');
 
-        let currentServerId = null;
-        let currentServerName = null;
-        let currentChannelId = null;
-        let currentDmUser = null;
-        
-        let lastMessageId = 0; 
-        let chatInterval = null;
-        let currentFetchId = 0; 
-        let isFirstBoot = true;
+    if (res.messages && res.messages.length > 0) {
+        let html = '';
+        res.messages.forEach(m => {
+            let date = new Date(m.created_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            let contentHTML = esc(m.content);
 
-        async function api(action, data = {}) {
-            const fd = new FormData();
-            fd.append('action', action);
-            fd.append('username', myUsername);
-            for (let key in data) fd.append(key, data[key]);
-            
-            try {
-                const res = await fetch('../studycord_backend.php', { method: 'POST', body: fd });
-                return await res.json();
-            } catch(e) { return { success: false }; }
-        }
-
-        async function loadServers() {
-            const res = await api('load_servers');
-            if (!res.success) return;
-
-            const serverBar = document.getElementById('serverListBar');
-            const homeBtn = serverBar.children[0].outerHTML;
-            const sep = serverBar.children[1].outerHTML;
-            const addBtn = `<div class="server-icon add-server" onclick="document.getElementById('createServerModal').style.display='flex'" title="Add a Server">+</div>`;
-            const exitBtn = `<a href="../index.html" class="server-icon" style="background:#da373c; margin-top: auto; margin-bottom: 10px;" title="Exit to Portal">🚪</a>`;
-
-            let serverHTML = '';
-            res.servers.forEach(s => {
-                serverHTML += `<div class="server-icon" onclick="loadServer(${s.id}, '${s.name.replace(/'/g, "\\'")}')" title="${s.name}">${s.name.charAt(0).toUpperCase()}</div>`;
-            });
-
-            serverBar.innerHTML = homeBtn + sep + serverHTML + addBtn + exitBtn;
-
-            if (isFirstBoot) {
-                isFirstBoot = false; 
-                let autoServer = res.servers.find(s => s.id == 16);
-                if (autoServer) {
-                    loadServer(autoServer.id, autoServer.name);
-                } else {
-                    loadDMs();
-                }
-            }
-        }
-
-        async function createServer() {
-            const name = document.getElementById('newServerName').value;
-            if(!name) return;
-            const res = await api('create_server', { server_name: name });
-            if (res.success) {
-                document.getElementById('createServerModal').style.display = 'none';
-                loadServers();
-                loadServer(res.server_id, name);
-            }
-        }
-
-        async function joinServer() {
-            const id = document.getElementById('joinServerId').value.trim();
-            if(!id) return;
-            const res = await api('join_server', { server_id: id });
-            if (res.success) {
-                document.getElementById('createServerModal').style.display = 'none';
-                document.getElementById('joinServerId').value = '';
-                loadServers();
-                loadServer(res.server_id, res.server_name);
-            } else {
-                alert(res.message);
-            }
-        }
-
-        function showInviteModal() {
-            document.getElementById('inviteServerIdDisplay').value = currentServerId;
-            document.getElementById('inviteModal').style.display = 'flex';
-        }
-
-        async function loadDMs() {
-            currentServerId = null;
-            currentChannelId = null;
-            currentDmUser = null;
-            
-            document.querySelectorAll('.server-icon').forEach(icon => icon.classList.remove('active'));
-            document.querySelector('.server-icon.home').classList.add('active');
-
-            document.getElementById('sidebarHeader').innerHTML = `<span>Direct Messages</span>`;
-            document.getElementById('chatTitle').innerText = "Friends";
-            document.getElementById('messageContainer').innerHTML = `<div style="text-align:center; color:gray; margin-top: 50px;">Select a friend to start chatting!</div>`;
-            document.getElementById('chatInput').disabled = true;
-            document.getElementById('chatInput').placeholder = "Message...";
-            clearInterval(chatInterval);
-
-            const res = await api('load_friends');
-            if (res.success) {
-                let html = '';
-                if (res.pending.length > 0) {
-                    html += `<div class="friend-category">Pending Requests</div>`;
-                    res.pending.forEach(p => {
-                        html += `<div class="list-item" style="cursor:default;">
-                                    <div class="avatar-small" style="background:#e67e22;">${p.charAt(0).toUpperCase()}</div>
-                                    <span style="flex:1; overflow:hidden; text-overflow:ellipsis;">${p}</span>
-                                    <button class="btn-accept" onclick="acceptFriend('${p}')">Accept</button>
-                                </div>`;
-                    });
-                }
-                html += `<div class="friend-category">Friends - ${res.friends.length}</div>`;
-                if (res.friends.length === 0) {
-                    html += `<div style="color:gray; padding:10px; font-size:12px;">No friends yet. Search for a username at the top to add them!</div>`;
-                } else {
-                    res.friends.forEach(f => {
-                        html += `<div class="list-item" onclick="openDM('${f.replace(/'/g, "\\'")}')">
-                                    <div class="avatar-small" style="background:#3ba55c;">${f.charAt(0).toUpperCase()}</div>
-                                    <span style="overflow:hidden; text-overflow:ellipsis;">${f}</span>
-                                </div>`;
-                    });
-                }
-                document.getElementById('channelList').innerHTML = html;
-            }
-        }
-
-        async function acceptFriend(user) {
-            const res = await api('accept_friend', { target: user });
-            if (res.success) loadDMs(); 
-        }
-
-        function openDM(friendName) {
-            currentChannelId = 0; 
-            currentDmUser = friendName;
-            currentFetchId++; 
-            lastMessageId = 0; 
-            
-            document.getElementById('chatTitle').innerText = `@ ${friendName}`;
-            document.getElementById('messageContainer').innerHTML = ""; 
-            
-            const input = document.getElementById('chatInput');
-            input.disabled = false;
-            input.placeholder = `Message @${friendName}`;
-
-            clearInterval(chatInterval);
-            fetchMessages(); 
-            chatInterval = setInterval(fetchMessages, 5000); 
-        }
-
-        async function loadServer(id, name) {
-            currentServerId = id;
-            currentServerName = name;
-            
-            document.querySelectorAll('.server-icon').forEach(icon => icon.classList.remove('active'));
-            event.target.classList.add('active');
-            
-            const res = await api('load_channels', { server_id: id });
-            if(res.success) {
-                let addChannelBtn = (res.owner === myUsername) 
-                    ? `<span class="btn-icon" title="Create Channel" onclick="document.getElementById('createChannelModal').style.display='flex'">+</span>` : ``;
-                
-                let inviteBtn = `<span class="btn-icon" title="Invite Friends" onclick="showInviteModal()">✉️</span>`;
-
-                document.getElementById('sidebarHeader').innerHTML = `
-                    <span style="font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${name}</span> 
-                    <div style="display:flex; gap:10px;">${inviteBtn} ${addChannelBtn}</div>
-                `;
-                
-                let html = '';
-                res.channels.forEach(c => {
-                    let lockIcon = c.is_readonly == 1 ? '🔒 ' : '# ';
-                    html += `<div class="list-item" onclick="joinChannel(${c.id}, '${c.name.replace(/'/g, "\\'")}', ${c.is_readonly}, '${res.owner}')">${lockIcon}${c.name}</div>`;
-                });
-                document.getElementById('channelList').innerHTML = html;
-                
-                if (res.channels.length > 0) joinChannel(res.channels[0].id, res.channels[0].name, res.channels[0].is_readonly, res.owner);
-            }
-        }
-
-        async function submitCreateChannel() {
-            const name = document.getElementById('newChannelName').value;
-            const isReadonly = document.querySelector('input[name="chanPerms"]:checked').value;
-            if(!name || !currentServerId) return;
-
-            const res = await api('create_channel', { server_id: currentServerId, channel_name: name, is_readonly: isReadonly });
-            if (res.success) {
-                document.getElementById('createChannelModal').style.display = 'none';
-                document.getElementById('newChannelName').value = ''; 
-                loadServer(currentServerId, currentServerName); 
-            } else {
-                alert(res.message);
-            }
-        }
-
-        async function joinChannel(id, name, isReadonly, serverOwner) {
-            currentChannelId = id;
-            currentDmUser = null; 
-            currentFetchId++; 
-            lastMessageId = 0; 
-            
-            document.getElementById('chatTitle').innerText = (isReadonly == 1 ? '🔒 ' : '# ') + name;
-            document.getElementById('messageContainer').innerHTML = ""; 
-            
-            const input = document.getElementById('chatInput');
-            
-            if (isReadonly == 1 && serverOwner !== myUsername) {
-                input.disabled = true;
-                input.placeholder = "Read-Only Channel. You can still click to vote on polls!";
-            } else {
-                input.disabled = false;
-                input.placeholder = `Message #${name}`;
-            }
-
-            clearInterval(chatInterval);
-            fetchMessages(); 
-            chatInterval = setInterval(fetchMessages, 5000); 
-        }
-
-        // --- POLL FUNCTIONS ---
-        function openPollModal() {
-            if (currentChannelId === null || currentChannelId === 0) return alert("Polls can only be created in Servers!");
-            document.getElementById('createPollModal').style.display = 'flex';
-        }
-
-        async function submitPoll() {
-            const q = document.getElementById('pollQuestion').value.trim();
-            const o1 = document.getElementById('pollOpt1').value.trim();
-            const o2 = document.getElementById('pollOpt2').value.trim();
-            const o3 = document.getElementById('pollOpt3').value.trim();
-            const o4 = document.getElementById('pollOpt4').value.trim();
-
-            if (!q || !o1 || !o2) return alert("Question and at least 2 options are required!");
-
-            let opts = [o1, o2];
-            if (o3) opts.push(o3);
-            if (o4) opts.push(o4);
-
-            const res = await api('send_poll', {
-                channel_id: currentChannelId,
-                question: q,
-                options: JSON.stringify(opts)
-            });
-
-            if (res.success) {
-                document.getElementById('createPollModal').style.display = 'none';
-                document.getElementById('pollQuestion').value = '';
-                document.getElementById('pollOpt1').value = '';
-                document.getElementById('pollOpt2').value = '';
-                document.getElementById('pollOpt3').value = '';
-                document.getElementById('pollOpt4').value = '';
-                fetchMessages(); // refresh to show poll
-            } else {
-                alert(res.message);
-            }
-        }
-
-        async function votePoll(msgId, optIndex) {
-            await api('vote_poll', { message_id: msgId, option_index: optIndex });
-            fetchMessages(); // Instantly fetch to update visual bars
-        }
-
-        // --- CHAT SYSTEM ---
-        async function sendMessage() {
-            const input = document.getElementById('chatInput');
-            const text = input.value.trim();
-            if(!text || input.disabled) return;
-            if(currentChannelId === null) return;
-            
-            input.value = ''; 
-            const res = await api('send_message', { channel_id: currentChannelId, receiver: currentDmUser, content: text });
-            if (!res.success) alert(res.message || "Failed to send message.");
-        }
-
-        async function fetchMessages() {
-            if(currentChannelId === null) return;
-            const activeFetchId = currentFetchId; 
-            
-            const res = await api('fetch_messages', { channel_id: currentChannelId, receiver: currentDmUser, last_id: lastMessageId });
-            if (activeFetchId !== currentFetchId) return; 
-
-            const container = document.getElementById('messageContainer');
-
-            // 1. Render new texts & polls
-            if (res.success && res.messages && res.messages.length > 0) {
-                res.messages.forEach(m => {
-                    let date = new Date(m.created_at * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-                    let contentHTML = m.content;
-
-                    if (m.is_poll == 1) {
-                        try {
-                            let poll = JSON.parse(m.content);
-                            contentHTML = `<div class="poll-container" id="poll_${m.id}">
-                                <div class="poll-question">${poll.q}</div>
-                                ${poll.options.map((opt, i) => `
-                                    <div class="poll-option" id="poll_opt_${m.id}_${i}" onclick="votePoll(${m.id}, ${i})">
-                                        <div class="poll-bg" id="poll_bg_${m.id}_${i}"></div>
-                                        <div class="poll-text"><span>${opt}</span> <span id="poll_cnt_${m.id}_${i}">(0)</span></div>
-                                    </div>
-                                `).join('')}
-                            </div>`;
-                        } catch(e) { contentHTML = "[Broken Poll]"; }
-                    }
-
-                    container.innerHTML += `
-                        <div class="message">
-                            <div class="avatar-small" style="background: #3498db; cursor:pointer;" onclick="openProfile(event, '${m.sender}')">${m.sender.charAt(0).toUpperCase()}</div>
-                            <div>
-                                <div class="msg-header">
-                                    <span class="msg-username" onclick="openProfile(event, '${m.sender}')">${m.sender}</span>
-                                    <span class="msg-timestamp">${date}</span>
-                                </div>
-                                <div class="msg-content">${contentHTML}</div>
+            if (m.is_poll == 1) {
+                try {
+                    let poll = JSON.parse(m.content);
+                    if (!Array.isArray(poll.options)) throw new Error('bad poll');
+                    contentHTML = `<div class="poll-container" id="poll_${m.id}">
+                        <div class="poll-question">${esc(poll.q)}</div>
+                        ${poll.options.map((opt, i) => `
+                            <div class="poll-option" id="poll_opt_${m.id}_${i}" data-msg="${m.id}" data-opt="${i}">
+                                <div class="poll-bg" id="poll_bg_${m.id}_${i}"></div>
+                                <div class="poll-text"><span>${esc(opt)}</span> <span id="poll_cnt_${m.id}_${i}">(0)</span></div>
                             </div>
-                        </div>
-                    `;
-                });
-                lastMessageId = res.messages[res.messages.length - 1].id; 
-                container.scrollTop = container.scrollHeight; 
+                        `).join('')}
+                    </div>`;
+                } catch (e) { contentHTML = "[Broken Poll]"; }
             }
 
-            // 2. Process and update Poll Votes dynamically
-            if (res.success && res.poll_votes) {
-                let voteMap = {}; // Tally up votes
-                res.poll_votes.forEach(v => {
-                    if (!voteMap[v.message_id]) voteMap[v.message_id] = { total: 0, opts: {}, myVote: null };
-                    if (!voteMap[v.message_id].opts[v.option_index]) voteMap[v.message_id].opts[v.option_index] = 0;
-                    
-                    voteMap[v.message_id].opts[v.option_index]++;
-                    voteMap[v.message_id].total++;
-                    
-                    if (v.username === myUsername) voteMap[v.message_id].myVote = v.option_index;
-                });
-
-                for (let msgId in voteMap) {
-                    let pData = voteMap[msgId];
-                    let optIndex = 0;
-                    
-                    while(document.getElementById(`poll_opt_${msgId}_${optIndex}`)) {
-                        let cnt = pData.opts[optIndex] || 0;
-                        let pct = pData.total > 0 ? (cnt / pData.total) * 100 : 0;
-                        
-                        document.getElementById(`poll_cnt_${msgId}_${optIndex}`).innerText = `(${cnt})`;
-                        document.getElementById(`poll_bg_${msgId}_${optIndex}`).style.width = `${pct}%`;
-                        
-                        let optDiv = document.getElementById(`poll_opt_${msgId}_${optIndex}`);
-                        if (pData.myVote === optIndex) {
-                            optDiv.classList.add('voted');
-                        } else {
-                            optDiv.classList.remove('voted');
-                        }
-                        optIndex++;
-                    }
-                }
-            }
-        }
-
-        // --- PROFILES & FRIENDS ---
-        function openProfile(e, username) {
-            e.stopPropagation();
-            const popup = document.getElementById('profilePopup');
-            popup.innerHTML = `
-                <div style="display:flex; align-items:center; gap: 15px; border-bottom: 1px solid #333; padding-bottom: 10px; margin-bottom:10px;">
-                    <div class="avatar-small" style="background:#e74c3c; width:50px; height:50px; font-size:24px;">${username.charAt(0).toUpperCase()}</div>
+            html += `
+                <div class="message">
+                    <div class="avatar-small" style="background: #3498db; cursor:pointer;" data-u="${esc(m.sender)}">${esc(m.sender.charAt(0).toUpperCase())}</div>
                     <div>
-                        <h3 style="margin:0; font-size:18px; color:#fff;">${username}</h3>
-                        <span style="font-size:12px; color: var(--text-muted);">Student</span>
+                        <div class="msg-header">
+                            <span class="msg-username" data-u="${esc(m.sender)}">${esc(m.sender)}</span>
+                            <span class="msg-timestamp">${date}</span>
+                        </div>
+                        <div class="msg-content">${contentHTML}</div>
                     </div>
                 </div>
-                <button class="btn btn-add-friend" onclick="sendFriendRequest('${username}')">Send Friend Request</button>
             `;
-            let x = e.clientX; let y = e.clientY;
-            if (x + 250 > window.innerWidth) x -= 250;
-            if (y + 150 > window.innerHeight) y -= 150;
-            popup.style.left = x + 'px'; popup.style.top = y + 'px';
-            popup.style.display = 'block';
+        });
+        const nearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 120;
+        container.insertAdjacentHTML('beforeend', html);
+        lastMessageId = res.messages[res.messages.length - 1].id;
+        if (nearBottom) container.scrollTop = container.scrollHeight;
+    }
+
+    if (res.poll_votes) {
+        let voteMap = {};
+        res.poll_votes.forEach(v => {
+            if (!voteMap[v.message_id]) voteMap[v.message_id] = { total: 0, opts: {}, myVote: null };
+            if (!voteMap[v.message_id].opts[v.option_index]) voteMap[v.message_id].opts[v.option_index] = 0;
+            voteMap[v.message_id].opts[v.option_index]++;
+            voteMap[v.message_id].total++;
+            if (v.username === myUsername) voteMap[v.message_id].myVote = Number(v.option_index);
+        });
+
+        for (let msgId in voteMap) {
+            let pData = voteMap[msgId];
+            let optIndex = 0;
+            while (document.getElementById(`poll_opt_${msgId}_${optIndex}`)) {
+                let cnt = pData.opts[optIndex] || 0;
+                let pct = pData.total > 0 ? (cnt / pData.total) * 100 : 0;
+                document.getElementById(`poll_cnt_${msgId}_${optIndex}`).innerText = `(${cnt})`;
+                document.getElementById(`poll_bg_${msgId}_${optIndex}`).style.width = `${pct}%`;
+                let optDiv = document.getElementById(`poll_opt_${msgId}_${optIndex}`);
+                if (pData.myVote === optIndex) optDiv.classList.add('voted');
+                else optDiv.classList.remove('voted');
+                optIndex++;
+            }
         }
+    }
+    return true;
+}
 
-        document.addEventListener('click', () => { document.getElementById('profilePopup').style.display = 'none'; });
+document.getElementById('messageContainer').addEventListener('click', e => {
+    const poll = e.target.closest('[data-msg]');
+    if (poll) { votePoll(Number(poll.dataset.msg), Number(poll.dataset.opt)); return; }
+    const u = e.target.closest('[data-u]');
+    if (u) { openProfile(e, u.dataset.u); return; }
+});
 
-        async function sendFriendRequest(targetUsername) {
-            if (targetUsername === myUsername) return alert("You can't add yourself!");
-            await api('add_friend', { target: targetUsername });
-            alert(`Friend request sent to ${targetUsername}!`);
-            document.getElementById('profilePopup').style.display = 'none';
-        }
+/* ---------- profiles & friends ---------- */
+function openProfile(e, username) {
+    e.stopPropagation();
+    const popup = document.getElementById('profilePopup');
+    popup.innerHTML = `
+        <div style="display:flex; align-items:center; gap: 15px; border-bottom: 1px solid #333; padding-bottom: 10px; margin-bottom:10px;">
+            <div class="avatar-small" style="background:#e74c3c; width:50px; height:50px; font-size:24px;">${esc(username.charAt(0).toUpperCase())}</div>
+            <div>
+                <h3 style="margin:0; font-size:18px; color:#fff;">${esc(username)}</h3>
+                <span style="font-size:12px; color: var(--text-muted);">Student</span>
+            </div>
+        </div>
+        <button class="btn btn-add-friend" id="btnAddFriend">Send Friend Request</button>
+    `;
+    document.getElementById('btnAddFriend').onclick = () => sendFriendRequest(username);
+    let x = e.clientX; let y = e.clientY;
+    if (x + 250 > window.innerWidth) x -= 250;
+    if (y + 150 > window.innerHeight) y -= 150;
+    if (x < 0) x = 8;
+    if (y < 0) y = 8;
+    popup.style.left = x + 'px'; popup.style.top = y + 'px';
+    popup.style.display = 'block';
+}
 
-        function searchUser(query) {
-            if(!query) return;
-            openProfile({clientX: window.innerWidth/2, clientY: window.innerHeight/2, stopPropagation:()=>{}}, query);
-            document.getElementById('userSearch').value = '';
-        }
+document.addEventListener('click', () => { document.getElementById('profilePopup').style.display = 'none'; });
 
-        // Boot
-        loadServers();
+async function sendFriendRequest(targetUsername) {
+    if (targetUsername === myUsername) return toast("You can't add yourself!");
+    const res = await api('add_friend', { target: targetUsername });
+    document.getElementById('profilePopup').style.display = 'none';
+    if (res.success) toast(`Friend request sent to ${targetUsername}!`);
+    else toast('发送失败: ' + (res.message || 'network'));
+}
+
+function searchUser(query) {
+    if (!query) return;
+    openProfile({ clientX: window.innerWidth / 2, clientY: window.innerHeight / 2, stopPropagation: () => { } }, query);
+    document.getElementById('userSearch').value = '';
+}
+
+/* ---------- mobile drawer ---------- */
+function openNav() { document.body.classList.add('nav-open'); }
+function closeNav() { document.body.classList.remove('nav-open'); }
+document.getElementById('navToggle').addEventListener('click', e => {
+    e.stopPropagation();
+    document.body.classList.toggle('nav-open');
+});
+document.getElementById('navScrim').addEventListener('click', closeNav);
+
+// 页面回到前台立刻补一次（手机浏览器切走会暂停定时器）
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && polling) { stopPolling(); startPolling(); }
+});
+
+/* ---------- boot ---------- */
+if (myUsername) loadServers();
     </script>
 </body>
 </html>
