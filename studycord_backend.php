@@ -164,7 +164,7 @@ if ($action === 'load_servers') {
     $sc_ban = sc_ban($pdo, $username);
     if ($sc_ban) {
         echo json_encode(["success" => false, "banned" => true,
-            "message" => "你已被封禁至 " . date('Y-m-d H:i', (int)$sc_ban['until'])]);
+            "message" => "You are banned until " . date('Y-m-d H:i', (int)$sc_ban['until'])]);
         exit;
     }
     // 管理员自动加入 191（Admins Chat）
@@ -205,7 +205,7 @@ if ($action === 'send_message') {
     $sc_ban = sc_ban($pdo, $username);
     if ($sc_ban) {
         echo json_encode(["success" => false, "banned" => true,
-            "message" => "你已被封禁至 " . date('Y-m-d H:i', (int)$sc_ban['until'])]);
+            "message" => "You are banned until " . date('Y-m-d H:i', (int)$sc_ban['until'])]);
         exit;
     }
     $channel_id = (int)$_POST['channel_id'];

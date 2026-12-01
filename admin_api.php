@@ -3,7 +3,7 @@
  * SchoolExams admin API — roles (owner/admin), bans (max 7 days), and global mail.
  *
  * Roles live in admin_roles(username, role) where role is 'owner' or 'admin'.
- * The account "Admin" is seeded as owner (displayed as 主人); other admins are added
+ * The account "Admin" is seeded as owner (displayed as Owner); other admins are added
  * from the portal panel. Only the owner may remove admin rights.
  *
  * Auth model matches the rest of the site: the caller states its username
@@ -38,7 +38,7 @@ function role_of($pdo, $username) {
         return $r === 'owner' ? 'owner' : ($r === 'admin' ? 'admin' : null);
     } catch (Exception $e) { return null; }
 }
-function role_label($role) { return $role === 'owner' ? '主人' : ($role === 'admin' ? '管理员' : ''); }
+function role_label($role) { return $role === 'owner' ? 'Owner' : ($role === 'admin' ? 'Admin' : ''); }
 function user_exists($pdo, $username) {
     $st = $pdo->prepare("SELECT 1 FROM users WHERE username = ? LIMIT 1");
     $st->execute([$username]);
@@ -50,7 +50,7 @@ function active_ban($pdo, $username) {
     return $st->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 function touch_roles($pdo) {
-    // 一次性建表（每次调用只做 IF NOT EXISTS，成本 ~0.1ms，且不会失败报错）
+    // create tables once (IF NOT EXISTS, ~0.1ms, never throws)
     $pdo->exec("CREATE TABLE IF NOT EXISTS admin_roles (username VARCHAR(50) NOT NULL PRIMARY KEY,
         role VARCHAR(12) NOT NULL DEFAULT 'admin', added_by VARCHAR(50) DEFAULT '', added_at BIGINT DEFAULT 0)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS player_bans (username VARCHAR(50) NOT NULL PRIMARY KEY,
@@ -61,7 +61,7 @@ function touch_roles($pdo) {
 $my_role = role_of($pdo, $me);
 $need = function ($owner_only = false) use ($my_role) {
     if ($owner_only ? ($my_role !== 'owner') : (!$my_role)) {
-        echo json_encode(['success' => false, 'message' => $owner_only ? '仅主人可以执行此操作。' : '需要管理员权限。']);
+        echo json_encode(['success' => false, 'message' => $owner_only ? 'Only the owner can do that.' : 'Admin permission required.']);
         exit;
     }
 };
@@ -92,10 +92,10 @@ if ($action === 'admins') {
     $need();
     touch_roles($pdo);
     $rows = $pdo->query("SELECT username, role, added_by, added_at FROM admin_roles ORDER BY role DESC, username ASC")->fetchAll(PDO::FETCH_ASSOC);
-    $out = [['username' => OWNER, 'role' => 'owner', 'label' => '主人', 'added_by' => '—', 'added_at' => 0]];
+    $out = [['username' => OWNER, 'role' => 'owner', 'label' => 'Owner', 'added_by' => '—', 'added_at' => 0]];
     foreach ($rows as $r) {
         if ($r['username'] === OWNER) continue;
-        $out[] = ['username' => $r['username'], 'role' => 'admin', 'label' => '管理员',
+        $out[] = ['username' => $r['username'], 'role' => 'admin', 'label' => 'Admin',
                   'added_by' => $r['added_by'], 'added_at' => (int)$r['added_at']];
     }
     echo json_encode(['success' => true, 'admins' => $out, 'can_remove' => $my_role === 'owner']);
@@ -106,25 +106,25 @@ if ($action === 'add_admin') {
     $need();
     touch_roles($pdo);
     $target = trim($_POST['target'] ?? '');
-    if ($target === '') { echo json_encode(['success' => false, 'message' => '请输入用户名。']); exit; }
-    if (!user_exists($pdo, $target)) { echo json_encode(['success' => false, 'message' => '没有这个玩家。']); exit; }
-    if (role_of($pdo, $target) === 'owner') { echo json_encode(['success' => false, 'message' => '主人已经是最高权限。']); exit; }
+    if ($target === '') { echo json_encode(['success' => false, 'message' => 'Enter a username.']); exit; }
+    if (!user_exists($pdo, $target)) { echo json_encode(['success' => false, 'message' => 'No such player.']); exit; }
+    if (role_of($pdo, $target) === 'owner') { echo json_encode(['success' => false, 'message' => 'The owner already holds the highest role.']); exit; }
     $st = $pdo->prepare("INSERT INTO admin_roles (username, role, added_by, added_at) VALUES (?, 'admin', ?, ?)
                          ON DUPLICATE KEY UPDATE role = 'admin', added_by = VALUES(added_by), added_at = VALUES(added_at)");
     $st->execute([$target, $me, time()]);
-    echo json_encode(['success' => true, 'message' => $target . ' 已成为管理员。']);
+    echo json_encode(['success' => true, 'message' => $target . ' is now an admin.']);
     exit;
 }
 
 if ($action === 'remove_admin') {
-    $need(true); // 只有主人能撤
+    $need(true); // owner only
     touch_roles($pdo);
     $target = trim($_POST['target'] ?? '');
-    if ($target === '') { echo json_encode(['success' => false, 'message' => '请输入用户名。']); exit; }
-    if ($target === OWNER) { echo json_encode(['success' => false, 'message' => '不能撤销主人的权限。']); exit; }
+    if ($target === '') { echo json_encode(['success' => false, 'message' => 'Enter a username.']); exit; }
+    if ($target === OWNER) { echo json_encode(['success' => false, 'message' => 'The owner cannot be demoted.']); exit; }
     $st = $pdo->prepare("DELETE FROM admin_roles WHERE username = ?");
     $st->execute([$target]);
-    echo json_encode(['success' => true, 'removed' => $st->rowCount(), 'message' => $target . ' 的管理员权限已撤销。']);
+    echo json_encode(['success' => true, 'removed' => $st->rowCount(), 'message' => $target . ' no longer has admin rights.']);
     exit;
 }
 
@@ -155,12 +155,12 @@ if ($action === 'ban') {
     $target = trim($_POST['target'] ?? '');
     $days = (float)($_POST['days'] ?? 0);
     $reason = substr(trim($_POST['reason'] ?? ''), 0, 180);
-    if ($target === '') { echo json_encode(['success' => false, 'message' => '请输入用户名。']); exit; }
-    if ($target === OWNER || role_of($pdo, $target)) { echo json_encode(['success' => false, 'message' => '不能封禁管理员或主人。']); exit; }
-    if (!user_exists($pdo, $target)) { echo json_encode(['success' => false, 'message' => '没有这个玩家。']); exit; }
-    if ($days <= 0) { echo json_encode(['success' => false, 'message' => '时长必须大于 0。']); exit; }
+    if ($target === '') { echo json_encode(['success' => false, 'message' => 'Enter a username.']); exit; }
+    if ($target === OWNER || role_of($pdo, $target)) { echo json_encode(['success' => false, 'message' => 'Cannot ban an admin or the owner.']); exit; }
+    if (!user_exists($pdo, $target)) { echo json_encode(['success' => false, 'message' => 'No such player.']); exit; }
+    if ($days <= 0) { echo json_encode(['success' => false, 'message' => 'Duration must be greater than 0.']); exit; }
     if ($days > MAX_BAN_DAYS) { $days = MAX_BAN_DAYS; }
-    // 最少 10 分钟，避免手滑就封 0 秒
+    // floor at 10 minutes so a typo cannot ban for 0s
     $seconds = max(600, (int)round($days * 86400));
     $until = time() + $seconds;
     $st = $pdo->prepare("INSERT INTO player_bans (username, reason, banned_by, banned_at, until) VALUES (?, ?, ?, ?, ?)
@@ -168,7 +168,7 @@ if ($action === 'ban') {
                          banned_at = VALUES(banned_at), until = VALUES(until)");
     $st->execute([$target, $reason, $me, time(), $until]);
     echo json_encode(['success' => true, 'until' => $until, 'seconds' => $seconds,
-                      'message' => $target . ' 已被封禁 ' . round($seconds / 86400, 2) . ' 天。']);
+                      'message' => $target . ' banned for ' . round($seconds / 86400, 2) . ' days.']);
     exit;
 }
 
@@ -176,10 +176,10 @@ if ($action === 'unban') {
     $need();
     touch_roles($pdo);
     $target = trim($_POST['target'] ?? '');
-    if ($target === '') { echo json_encode(['success' => false, 'message' => '请输入用户名。']); exit; }
+    if ($target === '') { echo json_encode(['success' => false, 'message' => 'Enter a username.']); exit; }
     $st = $pdo->prepare("DELETE FROM player_bans WHERE username = ?");
     $st->execute([$target]);
-    echo json_encode(['success' => true, 'removed' => $st->rowCount(), 'message' => $target . ' 已解封。']);
+    echo json_encode(['success' => true, 'removed' => $st->rowCount(), 'message' => $target . ' unbanned.']);
     exit;
 }
 
@@ -202,11 +202,11 @@ if ($action === 'mail_send') {
     $rtype = $_POST['reward_type'] ?? 'none';
     $ramount = trim($_POST['reward_amount'] ?? '');
     $rname = trim($_POST['reward_name'] ?? '');
-    if ($message === '') { echo json_encode(['success' => false, 'message' => '内容不能为空。']); exit; }
+    if ($message === '') { echo json_encode(['success' => false, 'message' => 'Message cannot be empty.']); exit; }
     if (!in_array($rtype, ['none', 'coins', 'gems', 'pet'], true)) $rtype = 'none';
     $st = $pdo->prepare("INSERT INTO global_mail (sender, title, message, reward_type, reward_amount, reward_name) VALUES (?, ?, ?, ?, ?, ?)");
     $st->execute([$me, $title, $message, $rtype, $ramount, $rname]);
-    echo json_encode(['success' => true, 'id' => $pdo->lastInsertId(), 'message' => '已发送给全体玩家。']);
+    echo json_encode(['success' => true, 'id' => $pdo->lastInsertId(), 'message' => 'Sent to all players.']);
     exit;
 }
 

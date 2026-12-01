@@ -44,7 +44,7 @@ $is_admin = ($my_role !== null);
 $my_ban = mb_ban($pdo, $username);
 if ($my_ban && $action !== 'load') {
     die(json_encode(["success" => false, "banned" => true,
-        "message" => "你已被封禁至 " . date('Y-m-d H:i', (int)$my_ban['until'])]));
+        "message" => "You are banned until " . date('Y-m-d H:i', (int)$my_ban['until'])]));
 }
 
 // --- LOAD MAILBOX ---
@@ -63,7 +63,7 @@ if ($action === 'load') {
         "success" => true,
         "is_admin" => $is_admin,
         "role" => $my_role,
-        "role_label" => ($my_role === 'owner' ? '主人' : ($is_admin ? '管理员' : '')),
+        "role_label" => ($my_role === 'owner' ? 'Owner' : ($is_admin ? 'Admin' : '')),
         "banned" => $my_ban ? ['until' => (int)$my_ban['until'], "reason" => $my_ban['reason']] : null,
         "coins" => (int)$user['coins'],
         "gems" => (int)$user['gems'],
