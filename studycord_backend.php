@@ -77,19 +77,32 @@ function sc_norm($text) {
     return ' ' . trim($t) . ' ';
 }
 function sc_sensitive_hit($text) {
-    static $words = [
-        'nigger', 'nigga', 'niggas', 'niggaz', 'kike', 'spic', 'spick', 'chink', 'gook',
-        'wetback', 'beaner', 'coon', 'darkie', 'paki', 'raghead', 'towelhead',
-        'faggot', 'faggots', 'fag', 'fags', 'dyke', 'tranny', 'trannie', 'shemale',
-        'retard', 'retarded', 'spaz', 'mongoloid',
-        'nazi', 'hitler', 'heil hitler', 'sieg heil', 'kkk', 'white power', 'gas the jews',
-    ];
+    static $words = null;
+    if ($words === null) {
+        $words = @include __DIR__ . '/sc_words.php';
+        if (!is_array($words)) $words = [];
+    }
     $t = sc_norm($text);
     foreach ($words as $w) {
         if (strpos($t, ' ' . $w . ' ') !== false) return $w;
     }
     return null;
 }
+// 封禁时把导致封禁的消息（以及同一人最近 10 分钟的发言）从库里删掉
+function sc_purge_messages($pdo, $username, $word) {
+    $n = 0;
+    try {
+        $st = $pdo->prepare("DELETE FROM sc_messages WHERE sender = ? AND content LIKE ?");
+        $st->execute([$username, '%' . $word . '%']);
+        $n += $st->rowCount();
+        $st = $pdo->prepare("DELETE FROM sc_messages WHERE sender = ? AND created_at > ?");
+        $st->execute([$username, time() - 600]);
+        $n += $st->rowCount();
+        $pdo->exec("DELETE v FROM sc_poll_votes v LEFT JOIN sc_messages m ON m.id = v.message_id WHERE m.id IS NULL");
+    } catch (Exception $e) { }
+    return $n;
+}
+
 function sc_autoban($pdo, $username, $word, $where) {
     $until = time() + 7 * 86400;
     $reason = 'Auto-ban: sent blocked word "' . $word . '" in ' . $where . ' — hate speech / slurs are not allowed.';
@@ -272,10 +285,12 @@ if ($action === 'send_message') {
             }
             $where = ($channel_id === 0) ? ('a DM') : ('#' . ($chName !== '' ? $chName : $channel_id));
             list($until, $reason) = sc_autoban($pdo, $username, $hit, $where);
+            $purged = sc_purge_messages($pdo, $username, $hit);
             echo json_encode([
                 'success' => false, 'banned' => true, 'word' => $hit,
-                'until' => $until,
-                'message' => 'You are banned until ' . date('Y-m-d H:i', $until) . '. Reason: ' . $reason,
+                'until' => $until, 'deleted' => $purged,
+                'message' => 'You are banned until ' . date('Y-m-d H:i', $until) . '. Reason: ' . $reason
+                             . ' Your message was deleted.',
             ]);
             exit;
         }
@@ -332,9 +347,11 @@ if ($action === 'send_poll') {
             $chName = (string)$st->fetchColumn();
         } catch (Exception $e) { }
         list($until, $reason) = sc_autoban($pdo, $username, $hit, '#' . ($chName !== '' ? $chName : (int)$_POST['channel_id']));
+        $purged = sc_purge_messages($pdo, $username, $hit);
         echo json_encode([
-            'success' => false, 'banned' => true, 'word' => $hit, 'until' => $until,
-            'message' => 'You are banned until ' . date('Y-m-d H:i', $until) . '. Reason: ' . $reason,
+            'success' => false, 'banned' => true, 'word' => $hit, 'until' => $until, 'deleted' => $purged,
+            'message' => 'You are banned until ' . date('Y-m-d H:i', $until) . '. Reason: ' . $reason
+                         . ' Your message was deleted.',
         ]);
         exit;
     }

@@ -167,8 +167,30 @@ if ($action === 'ban') {
                          ON DUPLICATE KEY UPDATE reason = VALUES(reason), banned_by = VALUES(banned_by),
                          banned_at = VALUES(banned_at), until = VALUES(until)");
     $st->execute([$target, $reason, $me, time(), $until]);
-    echo json_encode(['success' => true, 'until' => $until, 'seconds' => $seconds,
-                      'message' => $target . ' banned for ' . round($seconds / 86400, 2) . ' days.']);
+
+    // 封禁同时把这个人含屏蔽词的消息删掉（封禁理由通常就是这些消息）
+    $purged = 0;
+    $words = @include __DIR__ . '/sc_words.php';
+    if (is_array($words)) {
+        try {
+            $sel = $pdo->prepare("SELECT id, content FROM sc_messages WHERE sender = ?");
+            $sel->execute([$target]);
+            $del = $pdo->prepare("DELETE FROM sc_messages WHERE id = ?");
+            foreach ($sel->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $txt = function_exists('mb_strtolower') ? mb_strtolower($row['content'], 'UTF-8') : strtolower($row['content']);
+                $norm = ' ' . trim(preg_replace('/[^a-z0-9]+/', ' ', strtr($txt,
+                    ['0' => 'o', '1' => 'i', '3' => 'e', '4' => 'a', '5' => 's', '@' => 'a', '$' => 's', '!' => 'i']))) . ' ';
+                foreach ($words as $w) {
+                    if (strpos($norm, ' ' . $w . ' ') !== false) { $del->execute([$row['id']]); $purged++; break; }
+                }
+            }
+            $pdo->exec("DELETE v FROM sc_poll_votes v LEFT JOIN sc_messages m ON m.id = v.message_id WHERE m.id IS NULL");
+        } catch (Exception $e) { }
+    }
+
+    echo json_encode(['success' => true, 'until' => $until, 'seconds' => $seconds, 'deleted' => $purged,
+                      'message' => $target . ' banned for ' . round($seconds / 86400, 2) . ' days.'
+                                   . ($purged ? ' ' . $purged . ' message(s) removed.' : '')]);
     exit;
 }
 
