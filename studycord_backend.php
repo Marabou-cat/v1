@@ -48,11 +48,58 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS sc_poll_votes (message_id INT, username V
 $action = $_POST['action'] ?? '';
 $username = $_POST['username'] ?? '';
 
+sc_prune($pdo);
+
 // --- 权限：只有服务器成员可以读写该服务器的频道 ---
 function sc_is_member($pdo, $server_id, $username) {
     $st = $pdo->prepare("SELECT 1 FROM sc_server_members WHERE server_id = ? AND username = ? LIMIT 1");
     $st->execute([(int)$server_id, $username]);
     return (bool)$st->fetchColumn();
+}
+
+// --- 1 周保留：只在确实有过期数据时才删（MIN(created_at) 走索引，~0.1ms）---
+function sc_prune($pdo) {
+    $cut = time() - 7 * 86400;
+    try {
+        $min = $pdo->query("SELECT MIN(created_at) FROM sc_messages")->fetchColumn();
+        if ($min === false || $min === null || (int)$min >= $cut) return;   // 没有过期数据
+        $pdo->prepare("DELETE FROM sc_messages WHERE created_at < ?")->execute([$cut]);
+        $pdo->exec("DELETE v FROM sc_poll_votes v LEFT JOIN sc_messages m ON m.id = v.message_id WHERE m.id IS NULL");
+    } catch (Exception $e) { }
+}
+
+// --- 敏感词（仇恨/歧视类）自动封禁 ---
+function sc_norm($text) {
+    $t = function_exists('mb_strtolower') ? mb_strtolower($text, 'UTF-8') : strtolower($text);
+    // 常见替代写法：n1gger / n!gger / n@zi …
+    $t = strtr($t, ['0' => 'o', '1' => 'i', '3' => 'e', '4' => 'a', '5' => 's', '@' => 'a', '$' => 's', '!' => 'i']);
+    $t = preg_replace('/[^a-z0-9]+/', ' ', $t);
+    return ' ' . trim($t) . ' ';
+}
+function sc_sensitive_hit($text) {
+    static $words = [
+        'nigger', 'nigga', 'niggas', 'niggaz', 'kike', 'spic', 'spick', 'chink', 'gook',
+        'wetback', 'beaner', 'coon', 'darkie', 'paki', 'raghead', 'towelhead',
+        'faggot', 'faggots', 'fag', 'fags', 'dyke', 'tranny', 'trannie', 'shemale',
+        'retard', 'retarded', 'spaz', 'mongoloid',
+        'nazi', 'hitler', 'heil hitler', 'sieg heil', 'kkk', 'white power', 'gas the jews',
+    ];
+    $t = sc_norm($text);
+    foreach ($words as $w) {
+        if (strpos($t, ' ' . $w . ' ') !== false) return $w;
+    }
+    return null;
+}
+function sc_autoban($pdo, $username, $word, $where) {
+    $until = time() + 7 * 86400;
+    $reason = 'Auto-ban: sent blocked word "' . $word . '" in ' . $where . ' — hate speech / slurs are not allowed.';
+    try {
+        $pdo->prepare("INSERT INTO player_bans (username, reason, banned_by, banned_at, until) VALUES (?, ?, 'auto-filter', ?, ?)
+                       ON DUPLICATE KEY UPDATE reason = VALUES(reason), banned_by = VALUES(banned_by),
+                       banned_at = VALUES(banned_at), until = VALUES(until)")
+            ->execute([$username, $reason, time(), $until]);
+    } catch (Exception $e) { }
+    return [$until, $reason];
 }
 
 // --- 管理员 / 封禁 ---
@@ -164,7 +211,7 @@ if ($action === 'load_servers') {
     $sc_ban = sc_ban($pdo, $username);
     if ($sc_ban) {
         echo json_encode(["success" => false, "banned" => true,
-            "message" => "You are banned until " . date('Y-m-d H:i', (int)$sc_ban['until'])]);
+            "message" => "You are banned until " . date('Y-m-d H:i', (int)$sc_ban['until']) . ($sc_ban['reason'] !== '' ? '. Reason: ' . $sc_ban['reason'] : '')]);
         exit;
     }
     // 管理员自动加入 191（Admins Chat）
@@ -205,13 +252,35 @@ if ($action === 'send_message') {
     $sc_ban = sc_ban($pdo, $username);
     if ($sc_ban) {
         echo json_encode(["success" => false, "banned" => true,
-            "message" => "You are banned until " . date('Y-m-d H:i', (int)$sc_ban['until'])]);
+            "message" => "You are banned until " . date('Y-m-d H:i', (int)$sc_ban['until']) . ($sc_ban['reason'] !== '' ? '. Reason: ' . $sc_ban['reason'] : '')]);
         exit;
     }
     $channel_id = (int)$_POST['channel_id'];
     $receiver = strip_tags($_POST['receiver'] ?? '');
     $content = strip_tags($_POST['content'] ?? '');
-    
+
+    if ($content) {
+        $hit = sc_sensitive_hit($content);
+        if ($hit) {
+            $chName = '';
+            if ($channel_id > 0) {
+                try {
+                    $st = $pdo->prepare("SELECT name FROM sc_channels WHERE id = ?");
+                    $st->execute([$channel_id]);
+                    $chName = (string)$st->fetchColumn();
+                } catch (Exception $e) { }
+            }
+            $where = ($channel_id === 0) ? ('a DM') : ('#' . ($chName !== '' ? $chName : $channel_id));
+            list($until, $reason) = sc_autoban($pdo, $username, $hit, $where);
+            echo json_encode([
+                'success' => false, 'banned' => true, 'word' => $hit,
+                'until' => $until,
+                'message' => 'You are banned until ' . date('Y-m-d H:i', $until) . '. Reason: ' . $reason,
+            ]);
+            exit;
+        }
+    }
+
     if ($content) {
         if ($channel_id === 0 && $receiver) {
             $stmt = $pdo->prepare("INSERT INTO sc_messages (channel_id, sender, receiver, content, created_at, is_poll) VALUES (0, ?, ?, ?, ?, 0)");
@@ -252,6 +321,22 @@ if ($action === 'send_poll') {
     foreach($options as $opt) {
         $val = strip_tags($opt);
         if($val) $clean_options[] = $val;
+    }
+
+    $hit = sc_sensitive_hit($question . ' ' . implode(' ', $clean_options));
+    if ($hit) {
+        $chName = '';
+        try {
+            $st = $pdo->prepare("SELECT name FROM sc_channels WHERE id = ?");
+            $st->execute([(int)$_POST['channel_id']]);
+            $chName = (string)$st->fetchColumn();
+        } catch (Exception $e) { }
+        list($until, $reason) = sc_autoban($pdo, $username, $hit, '#' . ($chName !== '' ? $chName : (int)$_POST['channel_id']));
+        echo json_encode([
+            'success' => false, 'banned' => true, 'word' => $hit, 'until' => $until,
+            'message' => 'You are banned until ' . date('Y-m-d H:i', $until) . '. Reason: ' . $reason,
+        ]);
+        exit;
     }
     
     if ($question && count($clean_options) >= 2 && $channel_id > 0) {

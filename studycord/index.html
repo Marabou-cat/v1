@@ -634,8 +634,11 @@ async function submitPoll() {
         document.getElementById('createPollModal').style.display = 'none';
         ['pollQuestion', 'pollOpt1', 'pollOpt2', 'pollOpt3', 'pollOpt4'].forEach(id => document.getElementById(id).value = '');
         fetchMessages();
+    } else if (res.banned) {
+        stopPolling();
+        alert(res.message || 'You are banned.');
     } else {
-        toast(res.message || '发送投票失败');
+        toast(res.message || 'Could not create the poll.');
     }
 }
 
@@ -655,6 +658,16 @@ async function sendMessage() {
     input.value = '';
     const res = await api('send_message', { channel_id: currentChannelId, receiver: currentDmUser, content: text });
     if (!res.success) {
+        if (res.banned) {
+            stopPolling();
+            input.disabled = true;
+            document.getElementById('chatTitle').innerText = 'Banned';
+            document.getElementById('messageContainer').innerHTML =
+                '<div style="color:#ff8a7a;text-align:center;margin-top:40px;line-height:1.6"></div>';
+            document.querySelector('#messageContainer div').textContent = res.message || 'You are banned.';
+            alert(res.message || 'You are banned.');
+            return;
+        }
         input.value = text;   // 发失败把文字还给他，不要静默丢掉
         toast(res.message || "Failed to send message.");
         setStatus(false);

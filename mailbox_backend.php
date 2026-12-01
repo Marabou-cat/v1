@@ -44,7 +44,7 @@ $is_admin = ($my_role !== null);
 $my_ban = mb_ban($pdo, $username);
 if ($my_ban && $action !== 'load') {
     die(json_encode(["success" => false, "banned" => true,
-        "message" => "You are banned until " . date('Y-m-d H:i', (int)$my_ban['until'])]));
+        "message" => "You are banned until " . date('Y-m-d H:i', (int)$my_ban['until']) . ($my_ban['reason'] !== '' ? '. Reason: ' . $my_ban['reason'] : '')]));
 }
 
 // --- LOAD MAILBOX ---
