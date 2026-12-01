@@ -327,6 +327,13 @@ if ($action === 'add_friend') {
         echo json_encode(["success" => false, "message" => "User not found. They need to open Studycord first."]);
         exit;
     }
+    $stmt = $pdo->prepare("SELECT status FROM sc_friends WHERE (user1 = ? AND user2 = ?) OR (user1 = ? AND user2 = ?) LIMIT 1");
+    $stmt->execute([$username, $target, $target, $username]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row && $row['status'] === 'accepted') {
+        echo json_encode(["success" => false, "message" => "Already friends."]);
+        exit;
+    }
     $stmt = $pdo->prepare("INSERT IGNORE INTO sc_friends (user1, user2, status) VALUES (?, ?, 'pending')");
     $stmt->execute([$username, $target]);
     echo json_encode(["success" => true]);
@@ -350,6 +357,18 @@ if ($action === 'accept_friend') {
     $target = strip_tags($_POST['target'] ?? '');
     $stmt = $pdo->prepare("UPDATE sc_friends SET status = 'accepted' WHERE user1 = ? AND user2 = ?");
     $stmt->execute([$target, $username]);
+    $n = $stmt->rowCount();
+    // 交叉请求（我也先发过他一条）：直接合并，否则我这边会永远挂着一条 pending
+    $pdo->prepare("DELETE FROM sc_friends WHERE user1 = ? AND user2 = ? AND status = 'pending'")->execute([$username, $target]);
+    if (!$n) {
+        // 反向也可能已经 accepted
+        $chk = $pdo->prepare("SELECT 1 FROM sc_friends WHERE status = 'accepted' AND ((user1 = ? AND user2 = ?) OR (user1 = ? AND user2 = ?))");
+        $chk->execute([$target, $username, $username, $target]);
+        if (!$chk->fetchColumn()) {
+            echo json_encode(["success" => false, "message" => "Request not found."]);
+            exit;
+        }
+    }
     echo json_encode(["success" => true]);
     exit;
 }

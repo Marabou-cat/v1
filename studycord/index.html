@@ -405,26 +405,10 @@ function showInviteModal() {
 }
 
 /* ---------- direct messages ---------- */
-async function loadDMs() {
-    currentServerId = null;
-    currentChannelId = null;
-    currentDmUser = null;
-    currentFetchId++;
-    lastErrShown = '';
-    stopPolling();
-    markActiveServer();
+let homeTimer = null;
+let homeSig = '';
 
-    document.getElementById('sidebarHeader').innerHTML = `<span>Direct Messages</span>`;
-    document.getElementById('chatTitle').innerText = "Friends";
-    document.getElementById('messageContainer').innerHTML = `<div style="text-align:center; color:gray; margin-top: 50px;">Select a friend to start chatting!</div>`;
-    document.getElementById('chatInput').disabled = true;
-    document.getElementById('chatInput').placeholder = "Message...";
-    closeNav();
-
-    const res = await api('load_friends');
-    if (!res.success) { toast('加载好友失败: ' + (res.message || 'network')); return; }
-    setStatus(true, res._ms);
-
+function renderFriends(res) {
     let html = '';
     if (res.pending.length > 0) {
         html += `<div class="friend-category">Pending Requests</div>`;
@@ -450,6 +434,58 @@ async function loadDMs() {
     document.getElementById('channelList').innerHTML = html;
 }
 
+function stopHomeRefresh() {
+    clearTimeout(homeTimer);
+    homeTimer = null;
+    homeSig = '';
+}
+
+function homeTick() {
+    homeTimer = setTimeout(async () => {
+        if (currentServerId !== null || currentChannelId !== null) { stopHomeRefresh(); return; }
+        const res = await api('load_friends');
+        if (res.success) {
+            setStatus(true, res._ms);
+            const sig = JSON.stringify([res.pending, res.friends]);
+            if (sig !== homeSig) {
+                const before = homeSig ? JSON.parse(homeSig) : [[], []];
+                if (res.pending.some(p => !before[0].includes(p))) toast('新的好友请求');
+                homeSig = sig;
+                renderFriends(res);
+            }
+        } else {
+            setStatus(false);
+        }
+        if (currentServerId === null && currentChannelId === null) homeTick();
+    }, 6000);
+}
+
+async function loadDMs() {
+    currentServerId = null;
+    currentChannelId = null;
+    currentDmUser = null;
+    currentFetchId++;
+    lastErrShown = '';
+    stopPolling();
+    stopHomeRefresh();
+    markActiveServer();
+
+    document.getElementById('sidebarHeader').innerHTML = `<span>Direct Messages</span>`;
+    document.getElementById('chatTitle').innerText = "Friends";
+    document.getElementById('messageContainer').innerHTML = `<div style="text-align:center; color:gray; margin-top: 50px;">Select a friend to start chatting!</div>`;
+    document.getElementById('chatInput').disabled = true;
+    document.getElementById('chatInput').placeholder = "Message...";
+    closeNav();
+
+    const res = await api('load_friends');
+    if (!res.success) { toast('加载好友失败: ' + (res.message || 'network')); return; }
+    setStatus(true, res._ms);
+    homeSig = JSON.stringify([res.pending, res.friends]);
+    renderFriends(res);
+    stopHomeRefresh();
+    homeTick();
+}
+
 async function acceptFriend(user) {
     const res = await api('accept_friend', { target: user });
     if (res.success) loadDMs();
@@ -471,6 +507,7 @@ function openDM(friendName) {
     input.placeholder = `Message @${friendName}`;
 
     closeNav();
+    stopHomeRefresh();
     startPolling();
 }
 
@@ -481,6 +518,7 @@ async function loadServer(id, name) {
     currentFetchId++;
     lastErrShown = '';
     stopPolling();
+    stopHomeRefresh();
     markActiveServer();
     closeNav();
 
