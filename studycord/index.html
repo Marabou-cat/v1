@@ -68,6 +68,18 @@
         
         .btn-plus { background: #383a40; color: #fff; border: none; width: 44px; height: 44px; border-radius: 50%; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; flex-shrink: 0;}
         .btn-plus:hover { background: var(--brand); }
+        .plus-wrap { position: relative; flex-shrink: 0; }
+        .attach-menu { position: absolute; left: 0; bottom: 54px; min-width: 176px; padding: 6px;
+            border-radius: 14px; background: #1e1f25; border: 1px solid #33353d; box-shadow: 0 18px 40px -18px rgba(0,0,0,.9);
+            display: none; flex-direction: column; gap: 2px; z-index: 60; }
+        .attach-menu.open { display: flex; }
+        .attach-menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px 12px;
+            background: transparent; border: 0; border-radius: 10px; color: #e6e7ea; font: inherit; font-size: 13.5px;
+            font-weight: 600; text-align: left; cursor: pointer; }
+        .attach-menu button:hover { background: #2a2c34; }
+        .attach-menu button span { font-size: 15px; }
+        .msg-img { display: block; margin-top: 6px; max-width: min(320px, 100%); border-radius: 12px; cursor: zoom-in; }
+        .msg-img.up { opacity: .5; }
 
         /* --- POLL UI --- */
         .poll-container { background: #2b2d31; border: 1px solid #1e1f22; border-radius: 8px; padding: 12px; margin-top: 8px; min-width: 250px; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.2);}
@@ -163,7 +175,14 @@
         </div>
 
         <div class="chat-input-wrapper">
-            <button class="btn-plus" onclick="openPollModal()" title="Create a Poll">+</button>
+            <div class="plus-wrap">
+                <button class="btn-plus" onclick="toggleAttachMenu(event)" title="Send image or poll">+</button>
+                <div class="attach-menu" id="attachMenu">
+                    <button type="button" onclick="pickImage()"><span>🖼️</span> Send image</button>
+                    <button type="button" onclick="openPollModal(); closeAttachMenu()"><span>📊</span> Create poll</button>
+                </div>
+                <input type="file" id="imageInput" accept="image/*" style="display:none" onchange="uploadImage(this)">
+            </div>
             <input type="text" class="chat-input" id="chatInput" placeholder="Message..." onkeypress="if(event.key === 'Enter') sendMessage()" disabled>
         </div>
     </div>
@@ -729,6 +748,11 @@ async function fetchMessages() {
                 } catch (e) { contentHTML = "[Broken Poll]"; }
             }
 
+            const imgHit = String(m.content || '').match(/^\[img\](uploads\/[a-f0-9]{16}\.(?:jpg|png|gif|webp))\[\/img\]$/);
+            if (imgHit) {
+                contentHTML = `<a href="${imgHit[1]}" target="_blank" rel="noopener"><img class="msg-img" loading="lazy" src="${imgHit[1]}" alt="image"></a>`;
+            }
+
             html += `
                 <div class="message">
                     <div class="avatar-small" style="background: #3498db; cursor:pointer;" data-u="${esc(m.sender)}">${esc(m.sender.charAt(0).toUpperCase())}</div>
@@ -839,6 +863,101 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- boot ---------- */
 if (myUsername) loadServers();
+
+
+/* ---------- attach menu: image / poll ---------- */
+function closeAttachMenu() {
+    const m = document.getElementById('attachMenu');
+    if (m) m.classList.remove('open');
+}
+function toggleAttachMenu(e) {
+    if (e) e.stopPropagation();
+    const m = document.getElementById('attachMenu');
+    if (!m) return;
+    const input = document.getElementById('chatInput');
+    if (input && input.disabled) { toast('You cannot post here.'); return; }
+    m.classList.toggle('open');
+}
+document.addEventListener('click', e => {
+    const m = document.getElementById('attachMenu');
+    if (m && m.classList.contains('open') && !e.target.closest('.plus-wrap')) closeAttachMenu();
+});
+
+function pickImage() {
+    closeAttachMenu();
+    const input = document.getElementById('chatInput');
+    if (input && input.disabled) { toast('You cannot post here.'); return; }
+    if (!currentChannelId && !currentDmUser) { toast('Open a channel first.'); return; }
+    const f = document.getElementById('imageInput');
+    f.value = '';
+    f.click();
+}
+
+// 手机照片动辄 4–8MB，先缩到 1600px / JPEG 0.85 再传，避开服务端上传上限
+function downscaleImage(file) {
+    return new Promise((resolve) => {
+        if (!/^image\//.test(file.type) || file.type === 'image/gif') return resolve(file);
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            const max = 1600;
+            let { width: w, height: h } = img;
+            const scale = Math.min(1, max / Math.max(w, h));
+            w = Math.round(w * scale); h = Math.round(h * scale);
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            URL.revokeObjectURL(url);
+            if (scale === 1 && file.size < 900 * 1024) return resolve(file);
+            canvas.toBlob(b => resolve(b && b.size < file.size ? new File([b], 'image.jpg', { type: 'image/jpeg' }) : file), 'image/jpeg', 0.85);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+    });
+}
+
+async function uploadImage(input) {
+    const raw = input.files && input.files[0];
+    if (!raw) return;
+    closeAttachMenu();
+    setStatus(true);
+    try {
+        const file = await downscaleImage(raw);
+        const fd = new FormData();
+        fd.append('action', 'upload_image');
+        fd.append('username', myUsername);
+        fd.append('channel_id', currentChannelId || 0);
+        fd.append('receiver', currentDmUser || '');
+        fd.append('image', file, file.name || 'image.jpg');
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 30000);
+        const t0 = performance.now();
+        const r = await fetch('../studycord_backend.php', { method: 'POST', body: fd, signal: ctl.signal });
+        clearTimeout(timer);
+        const j = await r.json();
+        setStatus(true, performance.now() - t0);
+        if (!j.success) {
+            if (j.banned) { alert(j.message); stopPolling(); document.getElementById('chatInput').disabled = true; }
+            else toast(j.message || 'Upload failed.');
+            return;
+        }
+        const send = await api('send_message', {
+            channel_id: currentChannelId || 0,
+            receiver: currentDmUser || '',
+            content: '[img]' + j.url + '[/img]'
+        });
+        if (!send.success) {
+            if (send.banned) { alert(send.message); stopPolling(); }
+            else toast(send.message || 'Could not send the image.');
+            return;
+        }
+        await fetchMessages();
+    } catch (e) {
+        toast(e.name === 'AbortError' ? 'Upload timed out.' : 'Upload failed.');
+    } finally {
+        input.value = '';
+    }
+}
     </script>
 </body>
 </html>

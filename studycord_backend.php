@@ -65,6 +65,10 @@ function sc_prune($pdo) {
         if ($min === false || $min === null || (int)$min >= $cut) return;   // 没有过期数据
         $pdo->prepare("DELETE FROM sc_messages WHERE created_at < ?")->execute([$cut]);
         $pdo->exec("DELETE v FROM sc_poll_votes v LEFT JOIN sc_messages m ON m.id = v.message_id WHERE m.id IS NULL");
+        // 上传的图片同样只留 7 天
+        foreach ((array)glob(__DIR__ . '/studycord/uploads/*') as $file) {
+            if (is_file($file) && @filemtime($file) < $cut) @unlink($file);
+        }
     } catch (Exception $e) { }
 }
 
@@ -524,6 +528,53 @@ if ($action === 'accept_friend') {
         }
     }
     echo json_encode(["success" => true]);
+    exit;
+}
+
+if ($action === 'upload_image') {
+    $sc_ban = sc_ban($pdo, $username);
+    if ($sc_ban) {
+        echo json_encode(["success" => false, "banned" => true,
+            "message" => "You are banned until " . date('Y-m-d H:i', (int)$sc_ban['until']) . ($sc_ban['reason'] !== '' ? '. Reason: ' . $sc_ban['reason'] : '')]);
+        exit;
+    }
+    $channel_id = (int)($_POST['channel_id'] ?? 0);
+    $receiver   = strip_tags($_POST['receiver'] ?? '');
+    if ($channel_id > 0) {
+        $st = $pdo->prepare("SELECT c.is_readonly, c.server_id, s.owner FROM sc_channels c JOIN sc_servers s ON c.server_id = s.id WHERE c.id = ?");
+        $st->execute([$channel_id]);
+        $ci = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$ci) { echo json_encode(["success" => false, "message" => "Channel not found."]); exit; }
+        $sp = sc_may_speak($pdo, $ci, $username);
+        if ($sp !== true) { echo json_encode(["success" => false, "message" => $sp]); exit; }
+    } else if ($receiver === '') {
+        echo json_encode(["success" => false, "message" => "Open a channel or a DM first."]); exit;
+    }
+
+    if (empty($_FILES['image']) || !is_array($_FILES['image'])) {
+        echo json_encode(["success" => false, "message" => "No image received."]); exit;
+    }
+    $f = $_FILES['image'];
+    if ((int)$f['error'] !== 0) {
+        $why = (int)$f['error'] === 1 || (int)$f['error'] === 2 ? "Image is too large for the server limit." : "Upload failed.";
+        echo json_encode(["success" => false, "message" => $why]); exit;
+    }
+    if ((int)$f['size'] > 8 * 1024 * 1024) {
+        echo json_encode(["success" => false, "message" => "Image is too large (max 8 MB)."]); exit;
+    }
+    $info = @getimagesize($f['tmp_name']);
+    $allowed = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp'];
+    if (!$info || !isset($allowed[$info[2]])) {
+        echo json_encode(["success" => false, "message" => "Only JPG, PNG, GIF or WebP images."]); exit;
+    }
+    $dir = __DIR__ . '/studycord/uploads';
+    if (!is_dir($dir)) @mkdir($dir, 0777, true);
+    $name = bin2hex(random_bytes(8)) . '.' . $allowed[$info[2]];
+    if (!@move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) {
+        echo json_encode(["success" => false, "message" => "Could not store the image (folder not writable)."]); exit;
+    }
+    echo json_encode(["success" => true, "url" => "uploads/" . $name,
+                      "w" => $info[0], "h" => $info[1], "bytes" => (int)$f['size']]);
     exit;
 }
 
