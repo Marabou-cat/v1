@@ -229,5 +229,83 @@ if ($action === 'get_leaderboard') {
     exit;
 }
 
+// --- 11. LIVE PRESENCE (who is playing right now) ---
+// 用文件而不是 MariaDB：这台 NAS 上一次事务写要 60-270ms，心跳如果走库会和全站抢写盘。
+// 每条心跳 = flock + 1 次小文件重写（~1ms），读的时候只 file_get_contents。
+function sx_presence_path() { return sys_get_temp_dir() . '/sx_presence_v1.json'; }
+
+if ($action === 'presence_ping') {
+    $game = substr(trim($_POST['game'] ?? ''), 0, 160);
+    $sid  = substr(preg_replace('/[^A-Za-z0-9_-]/', '', $_POST['sid'] ?? ''), 0, 40);
+    if ($game === '' || $sid === '') { echo json_encode(['success' => false, 'message' => 'bad ping']); exit; }
+
+    $f = sx_presence_path();
+    $fp = @fopen($f, 'c+');
+    if (!$fp) { echo json_encode(['success' => false, 'message' => 'no storage']); exit; }
+    flock($fp, LOCK_EX);
+    $raw = stream_get_contents($fp);
+    $map = $raw ? (json_decode($raw, true) ?: []) : [];
+    $now = time();
+    if (!isset($map[$game]) || !is_array($map[$game])) $map[$game] = [];
+    $map[$game][$sid] = $now;
+    // 顺手清掉 5 分钟没心跳的会话
+    foreach ($map as $g => $sids) {
+        if (!is_array($sids)) { unset($map[$g]); continue; }
+        foreach ($sids as $s => $t) {
+            if (!is_numeric($t) || ($now - (int)$t) > 300) unset($map[$g][$s]);
+        }
+        if (!$map[$g]) unset($map[$g]);
+    }
+    ftruncate($fp, 0);
+    rewind($fp);
+    fwrite($fp, json_encode($map));
+    fflush($fp);
+    flock($fp, LOCK_UN);
+    fclose($fp);
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+if ($action === 'presence_top') {
+    $now = time();
+    $live = [];   // game => count of sessions with a heartbeat in the last 90s
+    $map = [];
+    $f = sx_presence_path();
+    if (is_file($f)) { $map = json_decode(@file_get_contents($f) ?: '{}', true) ?: []; }
+    $total = 0;
+    foreach ($map as $game => $sids) {
+        if (!is_array($sids)) continue;
+        $c = 0;
+        foreach ($sids as $sid => $t) { if (is_numeric($t) && ($now - (int)$t) <= 90) $c++; }
+        if ($c > 0) { $live[$game] = $c; $total += $c; }
+    }
+    arsort($live);
+
+    $top = [];
+    foreach (array_slice($live, 0, 5, true) as $game => $c) {
+        $top[] = ['f' => $game, 'online' => $c, 'clicks' => 0];
+    }
+    if (count($top) < 30) {
+        // 在线人数不足时按累计点击补位（前端过滤掉已下架路径后取前 5，显示 "—" 而不是假人数）
+        $rows = $pdo->query("SELECT game_file, total_clicks FROM global_game_stats WHERE game_file LIKE '/%' ORDER BY total_clicks DESC LIMIT 60")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $r) {
+            if (count($top) >= 30) break;
+            if (isset($live[$r['game_file']])) continue;
+            $top[] = ['f' => $r['game_file'], 'online' => 0, 'clicks' => (int)$r['total_clicks']];
+        }
+    }
+    if (count($top)) {
+        $in = implode(',', array_fill(0, count($top), '?'));
+        $st = $pdo->prepare("SELECT game_file, total_clicks FROM global_game_stats WHERE game_file IN ($in)");
+        $st->execute(array_column($top, 'f'));
+        $clicks = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $clicks[$r['game_file']] = (int)$r['total_clicks'];
+        foreach ($top as &$t) { $t['clicks'] = $clicks[$t['f']] ?? $t['clicks']; }
+        unset($t);
+    }
+    echo json_encode(['success' => true, 'total' => $total, 'top' => $top]);
+    exit;
+}
+
 echo json_encode(["success" => false, "message" => "Invalid action."]);
 ?>

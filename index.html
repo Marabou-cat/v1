@@ -295,6 +295,153 @@ main{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:clamp(28
   border-color:var(--lime);color:var(--ink);box-shadow:0 0 0 3px rgba(200,242,80,.12)
 }
 
+
+
+/* ---------- LIVE NOW board (top 5 games by real online players) ---------- */
+#recProgress{display:none}
+.spot-card .liveFoot{margin:12px 0 2px;font-size:10px;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--ink-3);text-align:center;line-height:1.5}
+.liveRow{padding:9px 8px}
+.spot-card .rec-header .live b{font-weight:850;font-size:12px}
+.liveList{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.liveRow{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border-radius:12px;
+  border:1px solid transparent;background:transparent;color:inherit;font:inherit;cursor:pointer;
+  text-align:left;transition:background .25s,border-color .25s,transform .25s}
+.liveRow:hover{background:var(--glass);border-color:var(--line-2);transform:translateX(2px)}
+.liveRow:active{transform:translateX(1px) scale(.995)}
+.lrRank{width:18px;flex:0 0 18px;font-size:12px;font-weight:850;color:var(--ink-3);text-align:center}
+.lrRank.r1{color:#ffd700}
+.lrRank.r2{color:#cfd6e6}
+.lrRank.r3{color:#e0a06a}
+.lrIcon{position:relative;width:34px;height:34px;flex:0 0 34px;border-radius:9px;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06)}
+.lrIcon img{position:relative;width:100%;height:100%;object-fit:cover}
+.lrIcon .em{position:absolute;font-size:17px;opacity:.85}
+.lrName{flex:1;font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrVal{font-size:12px;font-weight:800;color:var(--ink-3);display:flex;align-items:center;gap:5px;white-space:nowrap}
+.lrVal.on{color:var(--mint)}
+.lrVal i{width:6px;height:6px;border-radius:50%;background:var(--mint);animation:livePulse 2.2s infinite}
+@keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(111,231,192,.55)}70%{box-shadow:0 0 0 7px rgba(111,231,192,0)}100%{box-shadow:0 0 0 0 rgba(111,231,192,0)}}
+@media(max-width:430px){.lrIcon{width:30px;height:30px;flex:0 0 30px}.lrName{font-size:12px}}
+
+/* ---------- catalog tabs: Recommended / All ---------- */
+.catTabs{display:inline-flex;gap:4px;padding:5px;margin-top:18px;border-radius:100px;
+  background:var(--glass);border:1px solid var(--line)}
+.catTab{border:0;background:transparent;color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:800;
+  padding:11px 20px;border-radius:100px;cursor:pointer;transition:all .35s var(--ease);white-space:nowrap;
+  display:inline-flex;align-items:center;gap:8px}
+.catTab:hover{color:var(--ink)}
+.catTab.active{color:#0d0f08;background:linear-gradient(100deg,var(--lime) 0%,#e6ff9e 100%);
+  box-shadow:0 12px 28px -14px rgba(200,242,80,.95)}
+.catTab .n{font-size:11.5px;font-weight:800;opacity:.6}
+html[data-theme="light"] .catTab.active{color:#0b0b0b}
+
+/* ---------- recommended showcase ---------- */
+.recShowcase{margin-top:26px;display:flex;flex-direction:column;gap:38px}
+.recBlock{display:flex;flex-direction:column;gap:14px}
+.recBlockHead{display:flex;align-items:baseline;justify-content:space-between;gap:14px}
+.recBlockHead h3{margin:0;font-size:clamp(17px,2vw,21px);font-weight:850;letter-spacing:-.01em}
+.recBlockHead span{font-size:11px;font-weight:750;color:var(--ink-3);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+
+/* hero mosaic — biggest tiles top-left */
+.recHero{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:clamp(112px,11.5vw,140px);gap:14px}
+.heroCard{position:relative;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;
+  isolation:isolate;cursor:pointer;text-align:left;border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:18px;color:var(--ink);font:inherit;
+  background:radial-gradient(130% 110% at 84% 10%,rgba(255,107,74,.20),transparent 62%),linear-gradient(165deg,#191926,#0d0d14);
+  transition:transform .55s var(--spring),border-color .4s,box-shadow .5s;
+  animation:cardIn .7s var(--spring) both}
+.heroCard:nth-child(2){animation-delay:.08s}
+.heroCard:nth-child(3){animation-delay:.16s}
+.heroCard:nth-child(4){animation-delay:.22s}
+.heroCard:nth-child(5){animation-delay:.28s}
+.heroCard:nth-child(6){animation-delay:.34s}
+.heroCard.big{grid-column:span 2;grid-row:span 2;padding:22px}
+.heroCard.big:nth-child(2){background:radial-gradient(130% 110% at 84% 10%,rgba(169,139,255,.22),transparent 62%),linear-gradient(165deg,#161a26,#0c0c14)}
+.heroCard:hover{transform:translateY(-7px);border-color:var(--line-2);box-shadow:var(--shadow)}
+.heroCard:active{transform:translateY(-3px) scale(.996)}
+.heroCard .hcArt{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;
+  padding-right:16px;z-index:0;transition:transform .8s var(--ease)}
+.heroCard .hcArt .em{position:absolute;right:16px;font-size:clamp(40px,5vw,60px);opacity:.85}
+.heroCard .hcArt img{position:relative;width:46%;height:70%;object-fit:contain;
+  filter:drop-shadow(0 26px 46px rgba(0,0,0,.7))}
+.heroCard.big .hcArt{padding-right:24px}
+.heroCard.big .hcArt img{width:42%;height:78%}
+.heroCard.big .hcArt .em{font-size:clamp(56px,7vw,84px);right:24px}
+.heroCard:hover .hcArt{transform:translateX(-6px) scale(1.04)}
+.heroCard .hcScrim{position:absolute;inset:0;z-index:1;
+  background:linear-gradient(96deg,rgba(6,6,10,.93) 0%,rgba(6,6,10,.82) 38%,rgba(6,6,10,.34) 68%,rgba(6,6,10,.06) 100%),
+             linear-gradient(0deg,rgba(6,6,10,.72) 0%,rgba(6,6,10,0) 46%)}
+.heroCard .hcTag{position:absolute;top:14px;left:14px;z-index:2;font-size:10px;font-weight:850;
+  letter-spacing:.14em;text-transform:uppercase;padding:6px 11px;border-radius:100px;
+  background:rgba(10,10,14,.5);border:1px solid var(--line-2);backdrop-filter:blur(8px)}
+.heroCard .hcMeta{position:relative;z-index:2;display:flex;flex-direction:column;gap:3px;max-width:64%}
+.heroCard.big .hcMeta{max-width:58%}
+.heroCard .hcName{font-weight:850;letter-spacing:-.025em;line-height:1.04;font-size:clamp(17px,1.7vw,22px);
+  text-shadow:0 4px 20px rgba(0,0,0,.65)}
+.heroCard.big .hcName{font-size:clamp(25px,3vw,40px)}
+.heroCard .hcSub{font-size:11.5px;font-weight:700;color:var(--ink-2);text-shadow:0 2px 12px rgba(0,0,0,.8)}
+.heroCard.big .hcSub{font-size:13px}
+.heroCard .hcPlay{margin-top:10px;align-self:flex-start;font-size:12.5px;font-weight:850;padding:9px 16px;
+  border-radius:100px;background:linear-gradient(100deg,var(--lime),#e8ff9a);color:#0d0f08;
+  box-shadow:0 14px 30px -16px rgba(200,242,80,.95)}
+.heroCard.med{padding:14px}
+.heroCard.med .hcName{font-size:clamp(14px,1.15vw,16.5px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.heroCard.med .hcSub{display:none}
+.heroCard.med .hcMeta{max-width:58%;gap:1px}
+.heroCard.med .hcPlay{padding:5px 11px;font-size:10.5px;margin-top:7px}
+.heroCard.med .hcArt img{width:38%;height:60%}
+.heroCard.med .hcArt .em{font-size:34px}
+
+/* conveyor rows */
+.recStrip{position:relative;overflow:hidden;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 4%,#000 96%,transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 4%,#000 96%,transparent 100%)}
+.recStrip .track{display:flex;width:max-content;will-change:transform;
+  animation-name:recScroll;animation-timing-function:linear;animation-iteration-count:infinite}
+@keyframes recScroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(-1 * var(--shift,50%)),0,0)}}
+.recStrip.rev .track{animation-direction:reverse}
+.recStrip:hover .track,.recStrip:active .track,.recStrip.paused .track{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.recStrip .track{animation:none}.recStrip{overflow-x:auto}}
+
+/* tiles */
+.rt{position:relative;display:flex;flex-direction:column;gap:9px;padding:9px 9px 0;border-radius:18px;
+  border:1px solid var(--line);background:linear-gradient(175deg,var(--card),var(--bg-2));cursor:pointer;
+  overflow:hidden;text-align:left;color:inherit;font:inherit;
+  transition:transform .45s var(--spring),border-color .4s,box-shadow .45s;
+  animation:cardIn .6s var(--spring) both}
+.rt:hover{transform:translateY(-6px);border-color:var(--line-2);box-shadow:var(--shadow)}
+.rt:active{transform:translateY(-2px) scale(.994)}
+.rt .rtIcon{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;
+  border-radius:13px;overflow:hidden;background:radial-gradient(120% 100% at 50% 0%,rgba(255,255,255,.07),transparent 64%)}
+.rt .rtIcon .em{position:absolute;font-size:28px;opacity:.85}
+.rt .rtIcon img{position:relative;width:100%;height:100%;object-fit:cover}
+.rt .rtName{font-size:12.5px;font-weight:750;letter-spacing:-.01em;padding:0 3px 10px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt .rtStar{position:absolute;top:8px;right:8px;width:26px;height:26px;display:flex;align-items:center;
+  justify-content:center;border-radius:50%;background:rgba(10,10,14,.55);color:var(--ink-2);font-size:13px;
+  opacity:0;transition:opacity .25s,transform .25s;backdrop-filter:blur(6px)}
+.rt:hover .rtStar,.rt .rtStar.on{opacity:1}
+.rt .rtStar.on{color:#ffd700;filter:drop-shadow(0 0 8px rgba(255,215,0,.75))}
+.rt .rtStar:hover{transform:scale(1.16)}
+.rtStrip{width:168px;flex:0 0 auto;margin-right:14px}
+.recGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:14px}
+@media(max-width:720px){
+  .rtStrip{width:132px;margin-right:11px}
+  .rt .rtName{font-size:11.5px}
+  .recHero{grid-template-columns:repeat(2,1fr);grid-auto-rows:104px;gap:11px}
+  .heroCard.big{grid-column:span 2;grid-row:span 2;padding:16px}
+  .heroCard.big .hcArt img{width:40%;height:64%;transform:none}
+  .heroCard .hcArt img{width:40%;height:58%}
+  .heroCard.med .hcArt img{width:36%;height:54%}
+  .heroCard .hcMeta,.heroCard.big .hcMeta{max-width:64%}
+  .heroCard.med .hcMeta{max-width:60%}
+  .heroCard.big .hcName{font-size:clamp(22px,6.4vw,30px)}
+  .heroCard .hcPlay{font-size:11px;padding:7px 12px}
+  .recShowcase{gap:30px}
+  .recGrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:11px}
+}
+
 /* ---------- game grid ---------- */
 .gamesGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(252px,1fr));gap:18px;margin-top:26px}
 .gamesGrid.dense{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
@@ -1004,10 +1151,11 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
     </div>
 
     <div class="hero-stage">
-      <div class="spot-card" id="spotCard" onclick="var b=document.querySelector('#recGameContainer .rec-btn'); if(b) b.click();">
-        <div class="rec-header"><span>Featured module</span><span class="live"><i></i>Live</span></div>
+      <div class="spot-card" id="spotCard">
+        <div class="rec-header"><span>Live now</span><span class="live"><i></i><b id="liveTotal">0</b>&nbsp;online</span></div>
         <div id="recGameContainer"></div>
-        <div class="rec-progress progress-animate" id="recProgress"></div>
+        <div class="liveFoot">Top 5 by players online · updates every 15s · tap to play</div>
+        <div class="rec-progress" id="recProgress"></div>
       </div>
     </div>
   </section>
@@ -1026,8 +1174,12 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
       <div>
         <p class="eyebrow">Library</p>
         <h2>Pick your next run</h2>
+        <div class="catTabs" id="catTabs" role="tablist" aria-label="Game catalog view">
+          <button class="catTab active" data-mode="rec" role="tab" aria-selected="true" onclick="setCatalogMode('rec')">✨ Recommended</button>
+          <button class="catTab" data-mode="all" role="tab" aria-selected="false" onclick="setCatalogMode('all')">All games<span class="n" id="tabAllCount"></span></button>
+        </div>
       </div>
-      <div class="tools">
+      <div class="tools" id="libTools">
         <label class="search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
           <input type="text" id="searchInput" placeholder="Search modules…" autocomplete="off">
@@ -1042,6 +1194,7 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
         <button id="favTabBtn" class="chip-btn" onclick="toggleFavoriteView()">★ Favorites</button>
       </div>
     </div>
+    <div id="recShowcase" class="recShowcase"></div>
     <div class="gamesGrid" id="gamesGrid"></div>
   </section>
 </main>
@@ -1922,38 +2075,92 @@ function redeemCode() {
 }
 
 // --- RECOMMENDED ROTATION LOGIC ---
-const REC_GAMES = [
-    { f: "/smash/", name: "Super Brawl", icon: "/logos/smash-logo.png?v=1" }
-    , { f: "/exams_games/TheAviator/", name: "The Aviator", icon: "/ug_icons/theaviator.webp?v=1" }
-    , { f: "/ug/2048/", name: "2048", icon: "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2796%27%20height%3D%2796%27%3E%3Crect%20width%3D%2796%27%20height%3D%2796%27%20fill%3D%27hsl%28140%2C62%25%2C38%25%29%27%2F%3E%3Ctext%20x%3D%2748%27%20y%3D%2764%27%20font-size%3D%2740%27%20font-weight%3D%27800%27%20fill%3D%27white%27%20text-anchor%3D%27middle%27%20font-family%3D%27sans-serif%27%3E20%3C%2Ftext%3E%3C%2Fsvg%3E" }
-    , { f: "/ug/subwaysurfers/", name: "Subway Surfers", icon: "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2796%27%20height%3D%2796%27%3E%3Crect%20width%3D%2796%27%20height%3D%2796%27%20fill%3D%27hsl%28100%2C62%25%2C38%25%29%27%2F%3E%3Ctext%20x%3D%2748%27%20y%3D%2764%27%20font-size%3D%2740%27%20font-weight%3D%27800%27%20fill%3D%27white%27%20text-anchor%3D%27middle%27%20font-family%3D%27sans-serif%27%3ES%3C%2Ftext%3E%3C%2Fsvg%3E" }
-    , { f: "/ug/slope/", name: "Slope", icon: "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2796%27%20height%3D%2796%27%3E%3Crect%20width%3D%2796%27%20height%3D%2796%27%20fill%3D%27hsl%28140%2C62%25%2C38%25%29%27%2F%3E%3Ctext%20x%3D%2748%27%20y%3D%2764%27%20font-size%3D%2740%27%20font-weight%3D%27800%27%20fill%3D%27white%27%20text-anchor%3D%27middle%27%20font-family%3D%27sans-serif%27%3ES%3C%2Ftext%3E%3C%2Fsvg%3E" }
-];
-
-let currentRecIdx = 0;
-function updateRecommended() {
-    const container = document.getElementById('recGameContainer'); 
-    const progressBar = document.getElementById('recProgress');
-    const game = REC_GAMES[currentRecIdx];
-    
-    progressBar.classList.remove('progress-animate'); 
-    void progressBar.offsetWidth; 
-    progressBar.classList.add('progress-animate');
-    
-    let safeGameName = game.name.replace(/'/g, "\\'");
-
-    container.innerHTML = `
-        <div class="rec-game">
-            <div class="rec-icon">
-                <img src="${game.icon}" alt="${game.name}" onerror="this.parentElement.innerHTML = '<span style=\\'font-size: 50px;\\'>' + getIconForGame('${safeGameName}') + '</span>';" style="width: 100%; height: 100%; object-fit: cover;">
-            </div>
-            <div class="rec-title">${game.name}</div>
-            <button class="rec-btn" onclick="openGame('${game.f}', '${game.name}'); event.stopPropagation();">Launch Module ▶</button>
-        </div>
-    `;
-    currentRecIdx = (currentRecIdx + 1) % REC_GAMES.length;
+/* ===== LIVE NOW — top 5 games by real online players ===== */
+// 心跳：游戏开着的时候每 25s 报一次到（presence_ping），关掉就停。
+const SX_SID = (function () {
+    try {
+        let s = sessionStorage.getItem('sx_sid');
+        if (!s) { s = 's' + Math.random().toString(36).slice(2, 12); sessionStorage.setItem('sx_sid', s); }
+        return s;
+    } catch (e) { return 's' + Math.random().toString(36).slice(2, 12); }
+})();
+let _sxHb = null, _sxLbBusy = false;
+const _sxEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function _sxGame(f) {
+    if (typeof GAMES !== 'undefined') {
+        const g = GAMES.find(x => x.f === f);
+        if (g) return g;
+    }
+    const leaf = String(f).split('/').filter(Boolean).pop() || f;
+    return { f: f, name: leaf.replace(/[-_]/g, ' '), icon: '' };
 }
-updateRecommended(); setInterval(updateRecommended, 5000);
+function sxPing(game) {
+    const fd = new FormData();
+    fd.append('action', 'presence_ping');
+    fd.append('game', game);
+    fd.append('sid', SX_SID);
+    fetch('backend.php', { method: 'POST', body: fd }).catch(() => { });
+}
+function sxHeartbeatStart(game) {
+    sxHeartbeatStop();
+    sxPing(game);
+    _sxHb = setInterval(() => sxPing(game), 25000);
+}
+function sxHeartbeatStop() { if (_sxHb) clearInterval(_sxHb); _sxHb = null; }
+window.SC_onGameOpen = g => sxHeartbeatStart(g);
+window.SC_onGameClose = () => { sxHeartbeatStop(); setTimeout(loadLiveBoard, 400); };
+
+function _sxRow(r, i) {
+    const g = _sxGame(r.f);
+    const on = r.online > 0;
+    return `<button class="liveRow" data-f="${_sxEsc(g.f)}" data-n="${_sxEsc(g.name)}" title="${_sxEsc(g.name)}">` +
+        `<span class="lrRank r${i + 1}">${i + 1}</span>` +
+        `<span class="lrIcon"><span class="em">${getIconForGame(g.name)}</span>` +
+        (g.icon ? `<img src="${_sxEsc(g.icon)}" alt="" loading="lazy">` : '') + `</span>` +
+        `<span class="lrName">${_sxEsc(g.name)}</span>` +
+        `<span class="lrVal${on ? ' on' : ''}">${on ? '<i></i>' + r.online : '—'}</span></button>`;
+}
+function renderLiveBoard(data) {
+    const box = document.getElementById('recGameContainer');
+    if (!box) return;
+    const tot = document.getElementById('liveTotal');
+    if (tot) tot.textContent = (data && data.total) || 0;
+    // 下架的老路径（清单里已不存在的 cl*.html）只在真有人在线时才显示，补位行跳过
+    const seen = new Set();
+    const top = ((data && data.top) || []).filter(r => {
+        if (seen.has(r.f)) return false;
+        const g = (typeof GAMES !== 'undefined') ? GAMES.find(x => x.f === r.f) : null;
+        const known = !!g && String(g.name || '').trim().length >= 2;   // 跳过 /ug/1/ 这种没名字的条目
+        if (!known && !(r.online > 0)) return false;
+        seen.add(r.f);
+        return true;
+    }).slice(0, 5);
+    if (!top.length) {
+        box.innerHTML = `<div style="color:var(--ink-3);font-size:13px;padding:18px 4px;text-align:center">Nobody is playing right now — be the first.</div>`;
+        return;
+    }
+    box.innerHTML = `<div class="liveList">${top.map(_sxRow).join('')}</div>`;
+}
+async function loadLiveBoard() {
+    if (_sxLbBusy) return;
+    _sxLbBusy = true;
+    try {
+        const fd = new FormData();
+        fd.append('action', 'presence_top');
+        const res = await fetch('backend.php', { method: 'POST', body: fd });
+        const j = await res.json();
+        if (j && j.success) renderLiveBoard(j);
+    } catch (e) { }
+    _sxLbBusy = false;
+}
+document.getElementById('recGameContainer').addEventListener('click', e => {
+    const row = e.target.closest('[data-f]');
+    if (!row) return;
+    openGame(row.dataset.f, row.dataset.n || '');
+});
+loadLiveBoard();
+setInterval(loadLiveBoard, 15000);
 
 // PET DATA
 const PET_SHOP = [
@@ -3144,6 +3351,7 @@ function syncGridMore() {
 
 // 滚到底自动续载
 window.addEventListener('scroll', () => {
+    if (window.CATALOG_MODE && window.CATALOG_MODE !== 'all') return;   // Recommended 视图下别渲染隐藏网格
     if (_gridShown >= _gridQueue.length) return;
     const bar = document.getElementById('gridMore');
     if (!bar) return;
@@ -3209,6 +3417,7 @@ function openGame(file, title) {
     let count = parseInt(localStorage.getItem('schoolExamsGamesOpened') || '0'); localStorage.setItem('schoolExamsGamesOpened', count + 1);
     updateStatsUI();
     frame.src = (file.startsWith('http') || file.startsWith('/')) ? file : BASE_URL + file; overlay.classList.add('open'); document.body.style.overflow = "hidden";
+    if (window.SC_onGameOpen) { try { SC_onGameOpen(file); } catch (e) { } }
     maybeAutoFullscreen();
 }
 
@@ -3239,9 +3448,165 @@ function closeGame() {
     }
     if (fsIsOn()) { fsAutoExit = true; const ex = document.exitFullscreen || document.webkitExitFullscreen; if (ex) { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } }
     frame.src = "about:blank"; overlay.classList.remove('open'); document.body.style.overflow = "auto"; updateStatsUI();
+    if (window.SC_onGameClose) { try { SC_onGameClose(); } catch (e) { } }
 }
-document.getElementById('searchInput').oninput = (e) => renderGrid(e.target.value);
-renderGrid();
+/* ============================================================
+   Catalog views: Recommended (curated, default) | All (grid)
+   ============================================================ */
+const REC_HERO = {"big":[{"f":"/smash/","n":"Super Brawl","t":"2 v 2 platform fighter · online"},{"f":"/ug/snowrider3d/","n":"Snow Rider 3D","t":"Endless sled run · dodge the yeti"}],"med":[{"f":"/ug/1v1lol/","n":"1v1.lol","t":"Build. Shoot. Repeat."},{"f":"/ug/subwaysurfers/","n":"Subway Surfers","t":"The original endless runner"},{"f":"/ug/slope/","n":"Slope","t":"Neon tunnel · one life"},{"f":"/exams_games/TheAviator/","n":"The Aviator","t":"Fly. Survive. Cash out."}]};
+const REC_ROWS = [{"t":"Trending now","m":"strip","d":"left","g":[{"f":"/ug/subwayrunner/","n":"Subway Runner"},{"f":"/ug/temple-run-2/","n":"Temple Run 2"},{"f":"/ug/crossy/","n":"Crossy Road"},{"f":"/ug/retro-bowl/","n":"Retro Bowl"},{"f":"/ug/smashkarts/","n":"Smash Karts"},{"f":"/ug/krunker/","n":"Krunker"},{"f":"/ug/drifthunters/","n":"Drift Hunters"},{"f":"/ug/motox3m/","n":"MotoX3M"},{"f":"/ug/geodash/","n":"Geometry Dash"},{"f":"/ug/clusterrush/","n":"Cluster Rush"},{"f":"/ug/tunnel-rush/","n":"Tunnel Rush"},{"f":"/ug/slope2/","n":"Slope 2"},{"f":"/ug/driftboss/","n":"Drift Boss"},{"f":"/ug/jetpackjoyride/","n":"Jetpack Joyride"}]},{"t":"1v1 & multiplayer","m":"strip","d":"right","g":[{"f":"/ug/basketbrosio/","n":"Basketbros.io"},{"f":"/ug/basketball-stars/","n":"Basketball Stars"},{"f":"/ug/rooftop/","n":"Rooftop Snipers"},{"f":"/ug/rooftop2/","n":"Rooftop Snipers 2"},{"f":"/ug/tank-trouble-2/","n":"Tank Trouble 2"},{"f":"/ug/gunmayhem2/","n":"Gun Mayhem 2"},{"f":"/ug/soccerrandom/","n":"Soccer Random"},{"f":"/ug/volleyrandom/","n":"Volley Random"},{"f":"/ug/raftwars/","n":"Raft Wars"},{"f":"/ug/paperio2/","n":"Paper.io 2"},{"f":"/ug/holeio/","n":"Hole.io"},{"f":"/ug/stateio/","n":"State.io"},{"f":"/ug/territorialio/","n":"Territorial.io"},{"f":"/ug/snowbattle/","n":"SnowBattle.io"}]},{"t":"Runners & racers","m":"strip","d":"left","g":[{"f":"/ug/death-run-3d/","n":"Death Run 3D"},{"f":"/ug/helixjump/","n":"Helix Jump"},{"f":"/ug/stack-bump-3d/","n":"Stack Bump 3D"},{"f":"/ug/stairrace3d/","n":"Stair Race 3D"},{"f":"/ug/bikechamp2/","n":"Bike Champ 2"},{"f":"/ug/supertreadmill/","n":"Super Treadmill"},{"f":"/ug/crazytunnel3d/","n":"Crazy Tunnel 3D"},{"f":"/ug/rolly-vortex/","n":"Rolly Vortex"},{"f":"/ug/motox3m-winter/","n":"MotoX3M Winter"},{"f":"/ug/motox3m-pool/","n":"Moto X3M Pool Party"},{"f":"/ug/pakohighway/","n":"Pako Highway"},{"f":"/ug/tanuki-sunset/","n":"Tanuki Sunset"},{"f":"/ug/neonrider/","n":"Neon Rider"},{"f":"/ug/HexGL/","n":"HexGL"}]},{"t":"Puzzle & brain","m":"grid","d":null,"g":[{"f":"/ug/2048/","n":"2048"},{"f":"/ug/tetris/","n":"Tetris"},{"f":"/ug/sandtrix/","n":"Sandtrix"},{"f":"/ug/watermelongame/","n":"Watermelon Game"},{"f":"/ug/wordle/","n":"Wordle"},{"f":"/ug/minesweeper/","n":"Minesweeper"},{"f":"/ug/chess/","n":"Chess"},{"f":"/ug/connect4/","n":"Connect 4"},{"f":"/ug/ctr/","n":"Cut the Rope"},{"f":"/ug/btts/","n":"Big Tower Tiny Square"}]},{"t":"Retro classics","m":"strip","d":"right","g":[{"f":"/ug/supermarioworld/","n":"Super Mario World"},{"f":"/ug/supermariobros3/","n":"Super Mario Bros 3"},{"f":"/ug/sm64/","n":"Super Mario 64"},{"f":"/ug/mariokart64/","n":"Mario Kart 64"},{"f":"/ug/linktothepast/","n":"The Legend of Zelda: A Link To The Past"},{"f":"/ug/ocarinaoftime/","n":"The Legend of Zelda: Ocarina of Time"},{"f":"/ug/pokemonemerald/","n":"Pokemon Emerald"},{"f":"/ug/pokemonfirered/","n":"Pokemon Fire Red"},{"f":"/ug/sonicthehedgehog2/","n":"Sonic the Hedgehog 2"},{"f":"/ug/donkeykongcountry/","n":"Donkey Kong Country"},{"f":"/ug/supermetroid/","n":"Super Metroid"},{"f":"/ug/chronotrigger/","n":"Chrono Trigger"}]},{"t":"Chaos & physics","m":"grid","d":null,"g":[{"f":"/ug/happywheels/","n":"Happy Wheels"},{"f":"/ug/tabs/","n":"Totally Accurate Battle Simulator"},{"f":"/ug/supermeatboy/","n":"Super Meat Boy"},{"f":"/ug/burritobison/","n":"Burrito Bison"},{"f":"/ug/tosstheturtle/","n":"Toss The Turtle"},{"f":"/ug/kittencannon/","n":"Kitten Cannon"},{"f":"/ug/interactivebuddy/","n":"Interactive Buddy"},{"f":"/ug/learntofly3/","n":"Learn to Fly 3"},{"f":"/ug/cactusmccoy/","n":"Cactus McCoy 2"},{"f":"/ug/raftwars2/","n":"Raft Wars 2"}]},{"t":"Chill & grind","m":"strip","d":"left","g":[{"f":"/ug/cookie-clicker/","n":"Cookie Clicker"},{"f":"/ug/bitlife/","n":"BitLife"},{"f":"/ug/monkeymart/","n":"Monkey Mart"},{"f":"/ug/papasfreezeria/","n":"Papa's Freezeria"},{"f":"/ug/tinyfishing/","n":"Tiny Fishing"},{"f":"/ug/infinitecraft/","n":"Infinite Craft"},{"f":"/ug/ducklife4/","n":"Duck Life 4"},{"f":"/ug/adventurecapitalist/","n":"Adventure Capitalist"}]},{"t":"After dark","m":"strip","d":"right","g":[{"f":"/ug/fnaf/","n":"FNAF"},{"f":"/ug/fnaf-2/","n":"FNAF 2"},{"f":"/ug/10minutestilldawn/","n":"10 Minutes Till Dawn"},{"f":"/ug/backrooms/","n":"Backrooms"},{"f":"/ug/backrooms2d/","n":"Backrooms 2D"},{"f":"/ug/baldisbasics/","n":"Baldi's Basics"},{"f":"/ug/among-us/","n":"Among Us"},{"f":"/ug/zombotron/","n":"Zombotron"},{"f":"/ug/zombotron2/","n":"Zombotron 2"},{"f":"/ug/thebindingofisaac/","n":"The Binding of Isaac"},{"f":"/ug/evil-glitch/","n":"Evil Glitch"},{"f":"/ug/frostbite/","n":"Frost Bite"}]}];
+
+const GAME_BY_FILE = new Map(GAMES.map(g => [g.f, g]));
+const escAttr = s => String(s == null ? '' : s).replace(/[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function recGame(file, name) {
+    const g = GAME_BY_FILE.get(file);
+    return { f: file, name: (g && g.name) || name || file, icon: (g && g.icon) || '' };
+}
+function recIconHTML(g) {
+    return `<span class="em">${getIconForGame(g.name)}</span>` +
+        (g.icon ? `<img src="${escAttr(g.icon)}" alt="" loading="lazy">` : '');
+}
+function recTileHTML(g, cls) {
+    const fav = getFavorites().includes(g.f);
+    return `<button class="${cls}" data-f="${escAttr(g.f)}" data-n="${escAttr(g.name)}" title="${escAttr(g.name)}">` +
+        `<span class="rtIcon">${recIconHTML(g)}</span>` +
+        `<span class="rtName">${escAttr(g.name)}</span>` +
+        `<span class="rtStar${fav ? ' on' : ''}" data-f="${escAttr(g.f)}">${fav ? '★' : '☆'}</span>` +
+        `</button>`;
+}
+function heroHTML(h, big) {
+    const g = recGame(h.f, h.n);
+    return `<button class="heroCard ${big ? 'big' : 'med'}" data-f="${escAttr(g.f)}" data-n="${escAttr(g.name)}" title="${escAttr(g.name)}">` +
+        `<span class="hcArt">${recIconHTML(g)}</span><span class="hcScrim"></span>` +
+        `<span class="hcTag">${big ? 'Featured' : 'Quick play'}</span>` +
+        `<span class="hcMeta"><span class="hcName">${escAttr(g.name)}</span>` +
+        (h.t ? `<span class="hcSub">${escAttr(h.t)}</span>` : '') +
+        `<span class="hcPlay">▶ Play</span></span></button>`;
+}
+
+let REC_STRIPS = [];
+function balanceStrip(strip, track, setHTML, perSet) {
+    perSet = perSet || track.children.length;
+    if (!perSet) return;
+    const vw = (strip.clientWidth || window.innerWidth) + 40;
+    let copies = Math.max(1, Math.round(track.children.length / perSet));
+    let guard = 0;
+    while ((track.scrollWidth < vw * 2 || copies % 2 !== 0) && guard++ < 40) {
+        track.insertAdjacentHTML('beforeend', setHTML);
+        copies++;
+    }
+    const total = track.scrollWidth;
+    if (!total) return;
+    track.style.setProperty('--shift', (total / 2) + 'px');
+    track.style.animationDuration = Math.max(16, Math.round(total / 2 / 48)) + 's';  // ~48px/s
+}
+
+function buildRecommended() {
+    const root = document.getElementById('recShowcase');
+    let html = '<div class="recHero">' +
+        REC_HERO.big.map(h => heroHTML(h, true)).join('') +
+        REC_HERO.med.map(h => heroHTML(h, false)).join('') + '</div>';
+    const strips = [];
+    REC_ROWS.forEach((row, i) => {
+        const games = row.g.map(g => recGame(g.f, g.n));
+        if (row.m === 'grid') {
+            html += `<div class="recBlock"><div class="recBlockHead"><h3>${escAttr(row.t)}</h3>` +
+                `<span>${games.length} picks</span></div><div class="recGrid">` +
+                games.map(g => recTileHTML(g, 'rt')).join('') + `</div></div>`;
+        } else {
+            html += `<div class="recBlock"><div class="recBlockHead"><h3>${escAttr(row.t)}</h3>` +
+                `<span>auto-scroll · hover to pause</span></div>` +
+                `<div class="recStrip${row.d === 'right' ? ' rev' : ''}"><div class="track" data-row="${i}"></div></div></div>`;
+            strips.push({ i, games, dir: row.d });
+        }
+    });
+    root.innerHTML = html;
+    REC_STRIPS = [];
+    strips.forEach(s => {
+        const track = root.querySelector(`.track[data-row="${s.i}"]`);
+        if (!track) return;
+        const setHTML = s.games.map(g => recTileHTML(g, 'rt rtStrip')).join('');
+        track.innerHTML = setHTML;
+        const strip = track.parentElement;
+        const perSet = s.games.length;
+        balanceStrip(strip, track, setHTML, perSet);
+        REC_STRIPS.push({ strip, track, setHTML, perSet });
+    });
+}
+
+let _recResizeT = null;
+window.addEventListener('resize', () => {
+    clearTimeout(_recResizeT);
+    _recResizeT = setTimeout(() => {
+        if (CATALOG_MODE !== 'rec' || !REC_STRIPS.length) return;
+        REC_STRIPS.forEach(s => balanceStrip(s.strip, s.track, s.setHTML, s.perSet));
+    }, 260);
+});
+
+document.getElementById('recShowcase').addEventListener('click', e => {
+    const star = e.target.closest('.rtStar');
+    if (star) {
+        e.stopPropagation();
+        const f = star.dataset.f;
+        let favs = getFavorites();
+        favs = favs.includes(f) ? favs.filter(x => x !== f) : favs.concat([f]);
+        saveFavorites(favs);
+        document.querySelectorAll('.rtStar').forEach(el => {
+            if (el.dataset.f !== f) return;
+            const on = favs.includes(f);
+            el.classList.toggle('on', on);
+            el.textContent = on ? '★' : '☆';
+        });
+        return;
+    }
+    const tile = e.target.closest('[data-f]');
+    if (!tile) return;
+    openGame(tile.dataset.f, tile.dataset.n || tile.title || '');
+});
+
+let CATALOG_MODE = 'rec';
+window.CATALOG_MODE = 'rec';
+function setCatalogMode(mode) {
+    CATALOG_MODE = (mode === 'all') ? 'all' : 'rec';
+    window.CATALOG_MODE = CATALOG_MODE;
+    document.querySelectorAll('.catTab').forEach(t => {
+        const on = t.dataset.mode === CATALOG_MODE;
+        t.classList.toggle('active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    const show = document.getElementById('recShowcase');
+    const grid = document.getElementById('gamesGrid');
+    const more = document.getElementById('gridMore');
+    const sortWrap = document.querySelector('.select-wrap');
+    const favBtn = document.getElementById('favTabBtn');
+
+    if (CATALOG_MODE === 'rec') {
+        if (!show.dataset.built) { buildRecommended(); show.dataset.built = '1'; }
+        show.style.display = '';
+        grid.style.display = 'none';
+        if (more) more.style.display = 'none';
+        if (sortWrap) sortWrap.style.display = 'none';
+        if (favBtn) favBtn.style.display = 'none';
+    } else {
+        show.style.display = 'none';
+        grid.style.display = '';
+        if (more) more.style.removeProperty('display');
+        if (sortWrap) sortWrap.style.display = '';
+        if (favBtn) favBtn.style.display = '';
+        renderGrid(document.getElementById('searchInput').value);
+    }
+}
+
+document.getElementById('searchInput').oninput = (e) => {
+    const v = e.target.value;
+    if (CATALOG_MODE === 'rec' && v) { setCatalogMode('all'); return; }
+    if (CATALOG_MODE === 'all') renderGrid(v);
+};
+document.getElementById('tabAllCount').textContent = GAMES.length;
+// 默认进推荐视图：先不渲染 648 格网格（省掉上百张首屏图片请求），切到 All 时再画
+document.getElementById('searchInput').placeholder = `Search ${GAMES.length} games...`;
+setCatalogMode('rec');
 </script>
 <script>
     // --- IP TRACKING SYSTEM ---
