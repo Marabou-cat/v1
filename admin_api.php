@@ -1,0 +1,213 @@
+<?php
+/**
+ * SchoolExams admin API — roles (owner/admin), bans (max 7 days), and global mail.
+ *
+ * Roles live in admin_roles(username, role) where role is 'owner' or 'admin'.
+ * The account "Admin" is seeded as owner (displayed as 主人); other admins are added
+ * from the portal panel. Only the owner may remove admin rights.
+ *
+ * Auth model matches the rest of the site: the caller states its username
+ * (localStorage on the portal), and the *role* is always verified here against the DB.
+ */
+header('Content-Type: application/json');
+header('Cache-Control: no-store');
+
+$config_file = __DIR__ . '/config.ini';
+if (!file_exists($config_file)) { echo json_encode(['success' => false, 'message' => 'Config missing.']); exit; }
+$lines = file($config_file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+try {
+    $pdo = new PDO('mysql:host=localhost;dbname=schoolexams;charset=utf8mb4', trim($lines[0]), trim($lines[1] ?? ''));
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+} catch (PDOException $e) {
+    echo json_encode(['success' => false, 'message' => 'Database connection failed.']); exit;
+}
+
+const OWNER = 'Admin';
+const MAX_BAN_DAYS = 7;
+
+$action = $_POST['action'] ?? '';
+$me     = trim($_POST['username'] ?? '');
+
+function role_of($pdo, $username) {
+    if ($username === '') return null;
+    if ($username === OWNER) return 'owner';
+    try {
+        $st = $pdo->prepare("SELECT role FROM admin_roles WHERE username = ? LIMIT 1");
+        $st->execute([$username]);
+        $r = $st->fetchColumn();
+        return $r === 'owner' ? 'owner' : ($r === 'admin' ? 'admin' : null);
+    } catch (Exception $e) { return null; }
+}
+function role_label($role) { return $role === 'owner' ? '主人' : ($role === 'admin' ? '管理员' : ''); }
+function user_exists($pdo, $username) {
+    $st = $pdo->prepare("SELECT 1 FROM users WHERE username = ? LIMIT 1");
+    $st->execute([$username]);
+    return (bool)$st->fetchColumn();
+}
+function active_ban($pdo, $username) {
+    $st = $pdo->prepare("SELECT username, reason, banned_by, banned_at, until FROM player_bans WHERE username = ? AND until > ? LIMIT 1");
+    $st->execute([$username, time()]);
+    return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+function touch_roles($pdo) {
+    // 一次性建表（每次调用只做 IF NOT EXISTS，成本 ~0.1ms，且不会失败报错）
+    $pdo->exec("CREATE TABLE IF NOT EXISTS admin_roles (username VARCHAR(50) NOT NULL PRIMARY KEY,
+        role VARCHAR(12) NOT NULL DEFAULT 'admin', added_by VARCHAR(50) DEFAULT '', added_at BIGINT DEFAULT 0)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS player_bans (username VARCHAR(50) NOT NULL PRIMARY KEY,
+        reason VARCHAR(200) DEFAULT '', banned_by VARCHAR(50) DEFAULT '', banned_at BIGINT DEFAULT 0,
+        until BIGINT NOT NULL)");
+}
+
+$my_role = role_of($pdo, $me);
+$need = function ($owner_only = false) use ($my_role) {
+    if ($owner_only ? ($my_role !== 'owner') : (!$my_role)) {
+        echo json_encode(['success' => false, 'message' => $owner_only ? '仅主人可以执行此操作。' : '需要管理员权限。']);
+        exit;
+    }
+};
+
+/* ---------------- who am I ---------------- */
+if ($action === 'whoami') {
+    touch_roles($pdo);
+    $ban = active_ban($pdo, $me);
+    echo json_encode([
+        'success' => true,
+        'username' => $me,
+        'role' => $my_role,
+        'role_label' => role_label($my_role),
+        'is_owner' => $my_role === 'owner',
+        'ban' => $ban ? [
+            'until' => (int)$ban['until'],
+            'reason' => $ban['reason'],
+            'by' => $ban['banned_by'],
+            'seconds_left' => max(0, (int)$ban['until'] - time()),
+        ] : null,
+        'server_ts' => time(),
+    ]);
+    exit;
+}
+
+/* ---------------- admins ---------------- */
+if ($action === 'admins') {
+    $need();
+    touch_roles($pdo);
+    $rows = $pdo->query("SELECT username, role, added_by, added_at FROM admin_roles ORDER BY role DESC, username ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $out = [['username' => OWNER, 'role' => 'owner', 'label' => '主人', 'added_by' => '—', 'added_at' => 0]];
+    foreach ($rows as $r) {
+        if ($r['username'] === OWNER) continue;
+        $out[] = ['username' => $r['username'], 'role' => 'admin', 'label' => '管理员',
+                  'added_by' => $r['added_by'], 'added_at' => (int)$r['added_at']];
+    }
+    echo json_encode(['success' => true, 'admins' => $out, 'can_remove' => $my_role === 'owner']);
+    exit;
+}
+
+if ($action === 'add_admin') {
+    $need();
+    touch_roles($pdo);
+    $target = trim($_POST['target'] ?? '');
+    if ($target === '') { echo json_encode(['success' => false, 'message' => '请输入用户名。']); exit; }
+    if (!user_exists($pdo, $target)) { echo json_encode(['success' => false, 'message' => '没有这个玩家。']); exit; }
+    if (role_of($pdo, $target) === 'owner') { echo json_encode(['success' => false, 'message' => '主人已经是最高权限。']); exit; }
+    $st = $pdo->prepare("INSERT INTO admin_roles (username, role, added_by, added_at) VALUES (?, 'admin', ?, ?)
+                         ON DUPLICATE KEY UPDATE role = 'admin', added_by = VALUES(added_by), added_at = VALUES(added_at)");
+    $st->execute([$target, $me, time()]);
+    echo json_encode(['success' => true, 'message' => $target . ' 已成为管理员。']);
+    exit;
+}
+
+if ($action === 'remove_admin') {
+    $need(true); // 只有主人能撤
+    touch_roles($pdo);
+    $target = trim($_POST['target'] ?? '');
+    if ($target === '') { echo json_encode(['success' => false, 'message' => '请输入用户名。']); exit; }
+    if ($target === OWNER) { echo json_encode(['success' => false, 'message' => '不能撤销主人的权限。']); exit; }
+    $st = $pdo->prepare("DELETE FROM admin_roles WHERE username = ?");
+    $st->execute([$target]);
+    echo json_encode(['success' => true, 'removed' => $st->rowCount(), 'message' => $target . ' 的管理员权限已撤销。']);
+    exit;
+}
+
+/* ---------------- bans ---------------- */
+if ($action === 'bans') {
+    $need();
+    touch_roles($pdo);
+    $now = time();
+    $st = $pdo->prepare("SELECT username, reason, banned_by, banned_at, until FROM player_bans WHERE until > ? ORDER BY until DESC LIMIT 200");
+    $st->execute([$now]);
+    $rows = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $rows[] = [
+            'username' => $r['username'],
+            'reason' => $r['reason'],
+            'by' => $r['banned_by'],
+            'until' => (int)$r['until'],
+            'seconds_left' => max(0, (int)$r['until'] - $now),
+        ];
+    }
+    echo json_encode(['success' => true, 'bans' => $rows, 'max_days' => MAX_BAN_DAYS, 'server_ts' => $now]);
+    exit;
+}
+
+if ($action === 'ban') {
+    $need();
+    touch_roles($pdo);
+    $target = trim($_POST['target'] ?? '');
+    $days = (float)($_POST['days'] ?? 0);
+    $reason = substr(trim($_POST['reason'] ?? ''), 0, 180);
+    if ($target === '') { echo json_encode(['success' => false, 'message' => '请输入用户名。']); exit; }
+    if ($target === OWNER || role_of($pdo, $target)) { echo json_encode(['success' => false, 'message' => '不能封禁管理员或主人。']); exit; }
+    if (!user_exists($pdo, $target)) { echo json_encode(['success' => false, 'message' => '没有这个玩家。']); exit; }
+    if ($days <= 0) { echo json_encode(['success' => false, 'message' => '时长必须大于 0。']); exit; }
+    if ($days > MAX_BAN_DAYS) { $days = MAX_BAN_DAYS; }
+    // 最少 10 分钟，避免手滑就封 0 秒
+    $seconds = max(600, (int)round($days * 86400));
+    $until = time() + $seconds;
+    $st = $pdo->prepare("INSERT INTO player_bans (username, reason, banned_by, banned_at, until) VALUES (?, ?, ?, ?, ?)
+                         ON DUPLICATE KEY UPDATE reason = VALUES(reason), banned_by = VALUES(banned_by),
+                         banned_at = VALUES(banned_at), until = VALUES(until)");
+    $st->execute([$target, $reason, $me, time(), $until]);
+    echo json_encode(['success' => true, 'until' => $until, 'seconds' => $seconds,
+                      'message' => $target . ' 已被封禁 ' . round($seconds / 86400, 2) . ' 天。']);
+    exit;
+}
+
+if ($action === 'unban') {
+    $need();
+    touch_roles($pdo);
+    $target = trim($_POST['target'] ?? '');
+    if ($target === '') { echo json_encode(['success' => false, 'message' => '请输入用户名。']); exit; }
+    $st = $pdo->prepare("DELETE FROM player_bans WHERE username = ?");
+    $st->execute([$target]);
+    echo json_encode(['success' => true, 'removed' => $st->rowCount(), 'message' => $target . ' 已解封。']);
+    exit;
+}
+
+/* ---------------- players (picker) ---------------- */
+if ($action === 'find_player') {
+    $need();
+    $q = trim($_POST['q'] ?? '');
+    if ($q === '') { echo json_encode(['success' => true, 'players' => []]); exit; }
+    $st = $pdo->prepare("SELECT username FROM users WHERE username LIKE ? ORDER BY username ASC LIMIT 8");
+    $st->execute([$q . '%']);
+    echo json_encode(['success' => true, 'players' => $st->fetchAll(PDO::FETCH_COLUMN)]);
+    exit;
+}
+
+/* ---------------- global mail (same table as mailbox) ---------------- */
+if ($action === 'mail_send') {
+    $need();
+    $title = substr(trim($_POST['title'] ?? 'Message'), 0, 120);
+    $message = trim($_POST['message'] ?? '');
+    $rtype = $_POST['reward_type'] ?? 'none';
+    $ramount = trim($_POST['reward_amount'] ?? '');
+    $rname = trim($_POST['reward_name'] ?? '');
+    if ($message === '') { echo json_encode(['success' => false, 'message' => '内容不能为空。']); exit; }
+    if (!in_array($rtype, ['none', 'coins', 'gems', 'pet'], true)) $rtype = 'none';
+    $st = $pdo->prepare("INSERT INTO global_mail (sender, title, message, reward_type, reward_amount, reward_name) VALUES (?, ?, ?, ?, ?, ?)");
+    $st->execute([$me, $title, $message, $rtype, $ramount, $rname]);
+    echo json_encode(['success' => true, 'id' => $pdo->lastInsertId(), 'message' => '已发送给全体玩家。']);
+    exit;
+}
+
+echo json_encode(['success' => false, 'message' => 'Unknown action.']);

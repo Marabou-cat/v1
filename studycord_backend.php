@@ -55,6 +55,25 @@ function sc_is_member($pdo, $server_id, $username) {
     return (bool)$st->fetchColumn();
 }
 
+// --- 管理员 / 封禁 ---
+function sc_role($pdo, $u) {
+    if ($u === '') return null;
+    if ($u === 'Admin') return 'owner';
+    try {
+        $st = $pdo->prepare("SELECT role FROM admin_roles WHERE username = ? LIMIT 1");
+        $st->execute([$u]);
+        $r = $st->fetchColumn();
+        return ($r === 'admin' || $r === 'owner') ? 'admin' : null;
+    } catch (Exception $e) { return null; }
+}
+function sc_ban($pdo, $u) {
+    try {
+        $st = $pdo->prepare("SELECT until, reason FROM player_bans WHERE username = ? AND until > ? LIMIT 1");
+        $st->execute([$u, time()]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    } catch (Exception $e) { return null; }
+}
+
 // 频道 -> 所属服务器
 function sc_channel_server($pdo, $channel_id) {
     $st = $pdo->prepare("SELECT server_id, is_readonly FROM sc_channels WHERE id = ?");
@@ -142,6 +161,18 @@ if ($action === 'create_channel') {
 }
 
 if ($action === 'load_servers') {
+    $sc_ban = sc_ban($pdo, $username);
+    if ($sc_ban) {
+        echo json_encode(["success" => false, "banned" => true,
+            "message" => "你已被封禁至 " . date('Y-m-d H:i', (int)$sc_ban['until'])]);
+        exit;
+    }
+    // 管理员自动加入 191（Admins Chat）
+    if (sc_role($pdo, $username)) {
+        try {
+            $pdo->prepare("INSERT IGNORE INTO sc_server_members (server_id, username) VALUES (191, ?)")->execute([$username]);
+        } catch (Exception $e) { }
+    }
     $stmt = $pdo->query("SELECT id FROM sc_servers WHERE id = 16");
     if ($stmt->fetch()) {
         $stmt = $pdo->prepare("INSERT IGNORE INTO sc_server_members (server_id, username) VALUES (16, ?)");
@@ -171,6 +202,12 @@ if ($action === 'load_channels') {
 }
 
 if ($action === 'send_message') {
+    $sc_ban = sc_ban($pdo, $username);
+    if ($sc_ban) {
+        echo json_encode(["success" => false, "banned" => true,
+            "message" => "你已被封禁至 " . date('Y-m-d H:i', (int)$sc_ban['until'])]);
+        exit;
+    }
     $channel_id = (int)$_POST['channel_id'];
     $receiver = strip_tags($_POST['receiver'] ?? '');
     $content = strip_tags($_POST['content'] ?? '');

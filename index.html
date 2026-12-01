@@ -328,6 +328,66 @@ main{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:clamp(28
   text-transform:uppercase;color:var(--ink-3);text-align:center;line-height:1.5}
 @media(max-width:430px){.lrIcon{width:30px;height:30px;flex:0 0 30px}.lrName{font-size:12px}}
 
+
+/* ---------- ADMIN (bottom-right panel) ---------- */
+#adminFab{position:fixed;right:22px;bottom:22px;z-index:9100;display:none;align-items:center;gap:9px;
+  padding:12px 18px 12px 15px;border-radius:100px;border:1px solid rgba(255,107,74,.5);
+  background:linear-gradient(100deg,rgba(255,107,74,.95),rgba(255,154,99,.92));color:#180a06;
+  font:inherit;font-weight:850;letter-spacing:.01em;cursor:pointer;box-shadow:0 18px 40px -18px rgba(255,107,74,.9);
+  transition:transform .3s var(--spring),box-shadow .3s}
+#adminFab:hover{transform:translateY(-3px);box-shadow:0 22px 48px -18px rgba(255,107,74,1)}
+#adminFab .fab-role{font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+#adminPanel{position:fixed;right:22px;bottom:88px;z-index:9101;width:min(380px,calc(100vw - 32px));max-height:74vh;
+  display:none;flex-direction:column;border-radius:22px;border:1px solid var(--line-2);background:#14141d;
+  box-shadow:0 40px 90px -30px rgba(0,0,0,.95);overflow:hidden;font-size:13px}
+#adminPanel.open{display:flex}
+.apHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;
+  background:linear-gradient(100deg,rgba(255,107,74,.16),rgba(200,242,80,.08));border-bottom:1px solid var(--line)}
+.apHead b{font-size:14px;font-weight:850}
+.apHead .apRole{font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--coral-2)}
+.apHead button{background:transparent;border:0;color:var(--ink-2);font-size:20px;line-height:1;cursor:pointer;padding:0 4px}
+.apTabs{display:flex;gap:4px;padding:10px 12px 0}
+.apTab{flex:1;border:1px solid transparent;background:var(--glass);color:var(--ink-2);font:inherit;font-size:12px;
+  font-weight:800;padding:9px 6px;border-radius:10px;cursor:pointer}
+.apTab.active{color:#0d0f08;background:linear-gradient(100deg,var(--lime),#e6ff9e);border-color:transparent}
+.apBody{padding:12px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.apBody.hide{display:none}
+.apRow{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:12px;background:var(--glass);border:1px solid var(--line)}
+.apRow .nm{flex:1;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apRow .tag{font-size:9.5px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border-radius:100px;
+  border:1px solid var(--line-2);color:var(--ink-2)}
+.apRow .tag.owner{color:#ffd700;border-color:rgba(255,215,0,.5)}
+.apRow .tag.admin{color:var(--mint);border-color:rgba(111,231,192,.45)}
+.apRow .tag.ban{color:#ff8a7a;border-color:rgba(255,138,122,.5)}
+.apRow .meta{font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+.apBtn{border:1px solid var(--line-2);background:transparent;color:var(--ink-2);font:inherit;font-size:11px;
+  font-weight:800;padding:6px 10px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.apBtn:hover{color:var(--ink);border-color:var(--ink-3)}
+.apBtn.danger{color:#ff8a7a;border-color:rgba(255,138,122,.45)}
+.apBtn.danger:hover{background:rgba(255,90,70,.14);color:#ffb4a8}
+.apBtn.go{color:#0d0f08;background:linear-gradient(100deg,var(--lime),#e6ff9e);border-color:transparent}
+.apInput,.apSelect,.apArea{width:100%;background:#0e0e15;border:1px solid var(--line-2);color:var(--ink);
+  font:inherit;font-size:12.5px;padding:10px 11px;border-radius:10px;outline:none;box-sizing:border-box}
+.apInput:focus,.apArea:focus{border-color:var(--coral)}
+.apArea{resize:vertical;min-height:64px}
+.apLine{display:flex;gap:8px}
+.apLine > *{flex:1}
+.apHint{font-size:10.5px;line-height:1.5;color:var(--ink-3)}
+.apEmpty{font-size:11.5px;color:var(--ink-3);text-align:center;padding:12px 0}
+.apMsg{font-size:11.5px;font-weight:700;padding:8px 10px;border-radius:10px;display:none}
+.apMsg.ok{display:block;color:var(--mint);background:rgba(111,231,192,.1)}
+.apMsg.bad{display:block;color:#ff8a7a;background:rgba(255,90,70,.12)}
+
+#banScreen{position:fixed;inset:0;z-index:99999;display:none;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;text-align:center;padding:28px;background:radial-gradient(120% 90% at 50% 0%,#2a0d0b,#08080c 70%)}
+#banScreen.show{display:flex}
+#banScreen .bnIcon{font-size:54px}
+#banScreen h1{margin:0;font-size:clamp(22px,4vw,30px);font-weight:900;letter-spacing:-.02em}
+#banScreen p{margin:0;max-width:520px;color:var(--ink-2);font-size:14px;line-height:1.6}
+#banScreen .bnTime{font-size:13px;font-weight:800;color:#ff8a7a;letter-spacing:.04em}
+#banScreen .bnReason{font-size:12px;color:var(--ink-3);border:1px solid var(--line);border-radius:12px;padding:10px 14px;max-width:520px}
+@media(max-width:520px){#adminFab{right:12px;bottom:12px;padding:11px 15px}#adminPanel{right:8px;bottom:74px;max-height:70vh}}
+
 /* ---------- catalog tabs: Recommended / All ---------- */
 .catTabs{display:inline-flex;gap:4px;padding:5px;margin-top:18px;border-radius:100px;
   background:var(--glass);border:1px solid var(--line)}
@@ -4133,6 +4193,249 @@ setCatalogMode('rec');
   vh();
   window.addEventListener('resize', vh);
   window.addEventListener('orientationchange', vh);
+})();
+
+</script>
+
+<!-- ============ ADMIN ============ -->
+<button id="adminFab" type="button" title="Admin panel">
+  <span style="font-size:15px">🛡️</span><span>管理面板</span><span class="fab-role" id="adminFabRole"></span>
+</button>
+
+<div id="adminPanel" role="dialog" aria-label="Admin panel">
+  <div class="apHead">
+    <div><b>管理面板</b> <span class="apRole" id="apRoleLabel"></span></div>
+    <button type="button" onclick="apClose()" aria-label="Close">×</button>
+  </div>
+  <div class="apTabs">
+    <button class="apTab active" data-tab="admins" onclick="apTab('admins')">管理员</button>
+    <button class="apTab" data-tab="bans" onclick="apTab('bans')">封禁</button>
+    <button class="apTab" data-tab="mail" onclick="apTab('mail')">邮件</button>
+  </div>
+
+  <div class="apBody" data-panel="admins">
+    <div class="apLine">
+      <input class="apInput" id="apAddName" placeholder="用户名（先登录过门户）">
+      <button class="apBtn go" onclick="apAddAdmin()">加为管理员</button>
+    </div>
+    <div class="apHint" id="apRemoveHint"></div>
+    <div id="apAdminList"></div>
+    <div class="apMsg" id="apMsgAdmins"></div>
+  </div>
+
+  <div class="apBody hide" data-panel="bans">
+    <div class="apLine">
+      <input class="apInput" id="apBanName" placeholder="要封禁的用户名">
+      <select class="apSelect" id="apBanDays" style="flex:0 0 116px">
+        <option value="0.0417">1 小时</option>
+        <option value="1">1 天</option>
+        <option value="3" selected>3 天</option>
+        <option value="7">7 天（上限）</option>
+      </select>
+    </div>
+    <input class="apInput" id="apBanReason" placeholder="原因（可选，会显示给被封的人）">
+    <button class="apBtn danger" onclick="apBan()">封禁（最长 7 天）</button>
+    <div id="apBanList"></div>
+    <div class="apMsg" id="apMsgBans"></div>
+  </div>
+
+  <div class="apBody hide" data-panel="mail">
+    <input class="apInput" id="apMailTitle" placeholder="标题（例如：维护补偿）">
+    <textarea class="apArea" id="apMailBody" placeholder="发给全体玩家的正文…"></textarea>
+    <div class="apLine">
+      <select class="apSelect" id="apRewardType" onchange="apToggleReward()">
+        <option value="none">无奖励</option>
+        <option value="coins">ExamCoins</option>
+        <option value="gems">Gems</option>
+        <option value="pet">宠物</option>
+      </select>
+      <input class="apInput" id="apRewardAmount" placeholder="数量" style="display:none">
+    </div>
+    <div class="apLine">
+      <input class="apInput" id="apPetId" placeholder="宠物 ID（如 dragon）" style="display:none">
+      <input class="apInput" id="apPetName" placeholder="宠物名字" style="display:none">
+    </div>
+    <button class="apBtn go" onclick="apSendMail()">发送给全体玩家</button>
+    <div class="apHint">邮件会出现在 Mailbox 页面；奖励由玩家自己点击领取。</div>
+    <div class="apMsg" id="apMsgMail"></div>
+  </div>
+</div>
+
+<div id="banScreen">
+  <div class="bnIcon">🚫</div>
+  <h1>你已被封禁</h1>
+  <p>这个账号暂时无法使用门户与游戏。封禁到期会自动解除，或者由管理员提前解封。</p>
+  <div class="bnReason" id="banReason" style="display:none"></div>
+  <div class="bnTime" id="banTime"></div>
+</div>
+
+<script>
+
+/* ===== ADMIN PANEL ===== */
+(function () {
+    const ME = (localStorage.getItem('schoolExamsSavedUser') || '').trim();
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
+        c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let AD = { role: null, is_owner: false };
+
+    async function api(action, data) {
+        const fd = new FormData();
+        fd.append('action', action);
+        fd.append('username', ME);
+        for (const k in (data || {})) fd.append(k, data[k]);
+        try {
+            const r = await fetch('admin_api.php', { method: 'POST', body: fd });
+            return await r.json();
+        } catch (e) { return { success: false, message: '网络错误' }; }
+    }
+    window.apApi = api;
+
+    function msg(id, text, ok) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = 'apMsg ' + (ok ? 'ok' : 'bad');
+        el.textContent = text || '';
+        clearTimeout(el._t);
+        el._t = setTimeout(() => { el.className = 'apMsg'; }, 4000);
+    }
+    window.apMsg = msg;
+
+    /* ---- ban screen ---- */
+    function showBan(ban) {
+        const s = document.getElementById('banScreen');
+        if (!s) return;
+        const until = new Date(ban.until * 1000);
+        document.getElementById('banTime').textContent = '解封时间：' + until.toLocaleString();
+        if (ban.reason) {
+            const r = document.getElementById('banReason');
+            r.style.display = '';
+            r.textContent = '原因：' + ban.reason;
+        }
+        s.classList.add('show');
+        document.body.style.overflow = 'hidden';
+        if (window.openGame) window.openGame = function () { };
+    }
+
+    /* ---- panel ---- */
+    function panel() { return document.getElementById('adminPanel'); }
+    window.apClose = () => panel().classList.remove('open');
+    window.apTab = (tab) => {
+        document.querySelectorAll('.apTab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+        document.querySelectorAll('.apBody').forEach(b => b.classList.toggle('hide', b.dataset.panel !== tab));
+        if (tab === 'admins') apLoadAdmins();
+        if (tab === 'bans') apLoadBans();
+    };
+    window.apToggleReward = () => {
+        const t = document.getElementById('apRewardType').value;
+        const amt = document.getElementById('apRewardAmount');
+        const petId = document.getElementById('apPetId'), petName = document.getElementById('apPetName');
+        amt.style.display = (t === 'coins' || t === 'gems') ? '' : 'none';
+        petId.style.display = petName.style.display = (t === 'pet') ? '' : 'none';
+    };
+
+    window.apLoadAdmins = async function () {
+        const r = await api('admins');
+        const box = document.getElementById('apAdminList');
+        if (!r.success) { box.innerHTML = '<div class="apEmpty">' + esc(r.message || '加载失败') + '</div>'; return; }
+        AD.can_remove = !!r.can_remove || AD.is_owner;
+        document.getElementById('apRemoveHint').textContent = AD.is_owner
+            ? '只有主人（Admin）可以撤销管理员权限。' : '只有主人可以撤销管理员权限，你只能添加。';
+        box.innerHTML = r.admins.map(a => {
+            const isOwner = a.role === 'owner';
+            return '<div class="apRow"><span class="nm">' + esc(a.username) + '</span>' +
+                '<span class="tag ' + (isOwner ? 'owner' : 'admin') + '">' + esc(a.label) + '</span>' +
+                (!isOwner && AD.is_owner
+                    ? '<button class="apBtn danger" onclick="apRemoveAdmin(this)" data-n="' + esc(a.username) + '">撤销</button>'
+                    : '') + '</div>';
+        }).join('') || '<div class="apEmpty">还没有管理员</div>';
+    };
+    window.apAddAdmin = async function () {
+        const input = document.getElementById('apAddName');
+        const name = input.value.trim();
+        if (!name) return msg('apMsgAdmins', '请输入用户名', false);
+        const r = await api('add_admin', { target: name });
+        msg('apMsgAdmins', r.message || (r.success ? '已添加' : '失败'), r.success);
+        if (r.success) { input.value = ''; apLoadAdmins(); }
+    };
+    window.apRemoveAdmin = async function (btn) {
+        const name = btn.getAttribute('data-n');
+        if (!confirm('撤销 ' + name + ' 的管理员权限？')) return;
+        const r = await api('remove_admin', { target: name });
+        msg('apMsgAdmins', r.message || (r.success ? '已撤销' : '失败'), r.success);
+        if (r.success) apLoadAdmins();
+    };
+
+    function fmtLeft(sec) {
+        const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+        if (d) return d + ' 天 ' + h + ' 小时';
+        if (h) return h + ' 小时 ' + m + ' 分';
+        return Math.max(1, m) + ' 分';
+    }
+    window.apLoadBans = async function () {
+        const r = await api('bans');
+        const box = document.getElementById('apBanList');
+        if (!r.success) { box.innerHTML = '<div class="apEmpty">' + esc(r.message || '加载失败') + '</div>'; return; }
+        const now = Math.floor(Date.now() / 1000);
+        box.innerHTML = r.bans.length ? r.bans.map(b => {
+            const left = Math.max(0, b.until - now);
+            return '<div class="apRow"><span class="nm">' + esc(b.username) + '</span>' +
+                '<span class="tag ban">剩余 ' + fmtLeft(left) + '</span>' +
+                '<button class="apBtn" onclick="apUnban(this)" data-n="' + esc(b.username) + '">解封</button></div>' +
+                (b.reason ? '<div class="apHint" style="padding:0 4px 6px">原因：' + esc(b.reason) + '</div>' : '');
+        }).join('') : '<div class="apEmpty">当前没有被封禁的玩家</div>';
+    };
+    window.apBan = async function () {
+        const name = document.getElementById('apBanName').value.trim();
+        const days = document.getElementById('apBanDays').value;
+        const reason = document.getElementById('apBanReason').value.trim();
+        if (!name) return msg('apMsgBans', '请输入用户名', false);
+        if (!confirm('封禁 ' + name + ' ' + fmtLeft(Math.round(parseFloat(days) * 86400)) + '？')) return;
+        const r = await api('ban', { target: name, days: days, reason: reason });
+        msg('apMsgBans', r.message || (r.success ? '已封禁' : '失败'), r.success);
+        if (r.success) { document.getElementById('apBanName').value = ''; document.getElementById('apBanReason').value = ''; apLoadBans(); }
+    };
+    window.apUnban = async function (btn) {
+        const name = btn.getAttribute('data-n');
+        const r = await api('unban', { target: name });
+        msg('apMsgBans', r.message || (r.success ? '已解封' : '失败'), r.success);
+        if (r.success) apLoadBans();
+    };
+
+    window.apSendMail = async function () {
+        const title = document.getElementById('apMailTitle').value.trim() || 'Message';
+        const body = document.getElementById('apMailBody').value.trim();
+        const type = document.getElementById('apRewardType').value;
+        const amount = document.getElementById('apRewardAmount').value.trim();
+        const petId = document.getElementById('apPetId').value.trim();
+        const petName = document.getElementById('apPetName').value.trim();
+        if (!body) return msg('apMsgMail', '正文不能为空', false);
+        const r = await api('mail_send', {
+            title: title, message: body, reward_type: type,
+            reward_amount: (type === 'pet' ? petId : amount), reward_name: petName
+        });
+        msg('apMsgMail', r.message || (r.success ? '已发送' : '失败'), r.success);
+        if (r.success) { document.getElementById('apMailBody').value = ''; }
+    };
+
+    document.getElementById('adminFab').addEventListener('click', () => {
+        const p = panel();
+        p.classList.toggle('open');
+        if (p.classList.contains('open')) apTab('admins');
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') apClose(); });
+
+    /* ---- boot ---- */
+    (async function boot() {
+        if (!ME) return;
+        const w = await api('whoami');
+        if (!w || !w.success) return;
+        if (w.ban) { showBan(w.ban); return; }          // 被封禁：先挡在门外，面板也不给
+        if (!w.role) return;
+        AD.role = w.role; AD.is_owner = !!w.is_owner;
+        document.getElementById('adminFabRole').textContent = w.role_label || '';
+        document.getElementById('apRoleLabel').textContent = w.role_label || '';
+        document.getElementById('adminFab').style.display = 'inline-flex';
+    })();
 })();
 
 </script>

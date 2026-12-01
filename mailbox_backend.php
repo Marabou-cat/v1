@@ -20,7 +20,32 @@ if (!isset($_SESSION['user_id'])) die(json_encode(["success" => false, "message"
 $action = $_POST['action'] ?? '';
 $user_id = $_SESSION['user_id'];
 $username = $_SESSION['username'];
-$is_admin = ($username === 'Furry_Myrg'); // <-- Admin Check!
+
+// --- 角色 & 封禁（主人 Admin + admin_roles 里的管理员）---
+function mb_role($pdo, $u) {
+    if ($u === '') return null;
+    if ($u === 'Admin') return 'owner';
+    try {
+        $st = $pdo->prepare("SELECT role FROM admin_roles WHERE username = ? LIMIT 1");
+        $st->execute([$u]);
+        $r = $st->fetchColumn();
+        return ($r === 'admin' || $r === 'owner') ? 'admin' : null;
+    } catch (Exception $e) { return null; }
+}
+function mb_ban($pdo, $u) {
+    try {
+        $st = $pdo->prepare("SELECT until, reason FROM player_bans WHERE username = ? AND until > ? LIMIT 1");
+        $st->execute([$u, time()]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    } catch (Exception $e) { return null; }
+}
+$my_role = mb_role($pdo, $username);
+$is_admin = ($my_role !== null);
+$my_ban = mb_ban($pdo, $username);
+if ($my_ban && $action !== 'load') {
+    die(json_encode(["success" => false, "banned" => true,
+        "message" => "你已被封禁至 " . date('Y-m-d H:i', (int)$my_ban['until'])]));
+}
 
 // --- LOAD MAILBOX ---
 if ($action === 'load') {
@@ -37,6 +62,9 @@ if ($action === 'load') {
     echo json_encode([
         "success" => true,
         "is_admin" => $is_admin,
+        "role" => $my_role,
+        "role_label" => ($my_role === 'owner' ? '主人' : ($is_admin ? '管理员' : '')),
+        "banned" => $my_ban ? ['until' => (int)$my_ban['until'], "reason" => $my_ban['reason']] : null,
         "coins" => (int)$user['coins'],
         "gems" => (int)$user['gems'],
         "claimed" => $claimed,
@@ -59,7 +87,7 @@ if ($action === 'send_mail') {
 
     // Updated INSERT statement to include reward_name
     $stmt = $pdo->prepare("INSERT INTO global_mail (sender, title, message, reward_type, reward_amount, reward_name) VALUES (?, ?, ?, ?, ?, ?)");
-    $stmt->execute(['Furry_Myrg', $title, $message, $reward_type, $reward_amount, $reward_name]);
+    $stmt->execute([$username, $title, $message, $reward_type, $reward_amount, $reward_name]);
 
     echo json_encode(["success" => true, "message" => "Global mail sent successfully!"]);
     exit;

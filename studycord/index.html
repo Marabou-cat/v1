@@ -329,7 +329,11 @@ async function pollTick() {
 /* ---------- servers ---------- */
 async function loadServers() {
     const res = await api('load_servers');
-    if (!res.success) { toast('加载服务器列表失败: ' + (res.message || 'network')); return; }
+    if (!res.success) {
+        if (res.banned) { alert(res.message); stopPolling(); document.getElementById('chatTitle').innerText = 'Banned'; }
+        else toast('加载服务器列表失败: ' + (res.message || 'network'));
+        return;
+    }
 
     const serverBar = document.getElementById('serverListBar');
     const homeBtn = serverBar.children[0].outerHTML;
