@@ -3160,8 +3160,9 @@ function xmasReveal(item, got) {
     card.classList.toggle('rare', isRare);
     document.getElementById('xmRvRar').innerText = isRare ? '★ RARE DROP' : 'COMMON DROP';
     const img = document.getElementById('xmRvImg');
-    img.src = item.img || (item.t === 'coins' ? 'png/xmas/gift_box.webp?v=1' : '');
-    img.style.display = (item.t === 'coins') ? 'none' : 'block';
+    const hasArt = !!item.img;
+    img.style.display = hasArt ? 'block' : 'none';
+    if (hasArt) img.src = item.img; else img.removeAttribute('src');
     document.getElementById('xmRvName').innerText = (item.t === 'coins' || item.t === 'gems')
         ? (item.t === 'coins' ? 'ExamCoins' : 'Gems') : item.label;
     document.getElementById('xmRvAmt').innerText = got.label || '';
