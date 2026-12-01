@@ -230,6 +230,9 @@
 
     <script>
 const myUsername = localStorage.getItem('schoolExamsSavedUser') || '';
+// 特殊服务器：创作者能发言的地方，管理员也能发言
+let MY_ROLE = null;
+const SPECIAL_SERVERS = [16, 191];
 if (!myUsername) {
     alert("Please log in from the main portal first!");
     location.replace("../index.html");
@@ -531,6 +534,7 @@ async function loadServer(id, name) {
 
     const res = await api('load_channels', { server_id: id });
     if (!res.success) { toast('加载频道失败: ' + (res.message || 'network')); setStatus(false); return; }
+    if (res.role !== undefined) MY_ROLE = res.role;
     setStatus(true, res._ms);
 
     const addChannelBtn = (res.owner === myUsername)
@@ -598,9 +602,14 @@ function joinChannel(id, name, isReadonly, serverOwner) {
     document.getElementById('messageContainer').innerHTML = "";
 
     const input = document.getElementById('chatInput');
-    if (isReadonly == 1 && serverOwner !== myUsername) {
+    const isSpecial = SPECIAL_SERVERS.indexOf(Number(currentServerId)) >= 0;
+    const canPost = (serverOwner === myUsername) || (isSpecial && MY_ROLE);
+    if (isReadonly == 1 && !canPost) {
         input.disabled = true;
         input.placeholder = "Read-Only Channel. You can still click to vote on polls!";
+    } else if (isReadonly == 1) {
+        input.disabled = false;
+        input.placeholder = `Read-only for members — admins can post in #${name}`;
     } else {
         input.disabled = false;
         input.placeholder = `Message #${name}`;

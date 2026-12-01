@@ -126,6 +126,26 @@ function sc_role($pdo, $u) {
         return ($r === 'admin' || $r === 'owner') ? 'admin' : null;
     } catch (Exception $e) { return null; }
 }
+// 特殊服务器：SCHOOLEXAMS OFFICIAL(16) / Admins Chat(191)
+// 创作者能发言的地方，所有管理员都能发言
+function sc_special_server($server_id) {
+    return in_array((int)$server_id, [16, 191], true);
+}
+function sc_may_speak($pdo, $chanInfo, $username) {
+    $sid   = (int)($chanInfo['server_id'] ?? 0);
+    $owner = $chanInfo['owner'] ?? '';
+    if (sc_special_server($sid) && sc_role($pdo, $username) !== null) {
+        try {   // 管理员拿成员身份（列表里能看到、也不被“不是成员”挡住）
+            $pdo->prepare("INSERT IGNORE INTO sc_server_members (server_id, username) VALUES (?, ?)")
+                ->execute([$sid, $username]);
+        } catch (Exception $e) { }
+        return true;
+    }
+    if (!sc_is_member($pdo, $sid, $username)) return 'You are not a member of this server.';
+    if ((int)($chanInfo['is_readonly'] ?? 0) === 1 && $owner !== $username) return 'This channel is read-only.';
+    return true;
+}
+
 function sc_ban($pdo, $u) {
     try {
         $st = $pdo->prepare("SELECT until, reason FROM player_bans WHERE username = ? AND until > ? LIMIT 1");
@@ -231,6 +251,7 @@ if ($action === 'load_servers') {
     if (sc_role($pdo, $username)) {
         try {
             $pdo->prepare("INSERT IGNORE INTO sc_server_members (server_id, username) VALUES (191, ?)")->execute([$username]);
+            $pdo->prepare("INSERT IGNORE INTO sc_server_members (server_id, username) VALUES (16, ?)")->execute([$username]);
         } catch (Exception $e) { }
     }
     $stmt = $pdo->query("SELECT id FROM sc_servers WHERE id = 16");
@@ -257,7 +278,7 @@ if ($action === 'load_channels') {
 
     $stmt = $pdo->prepare("SELECT id, name, is_readonly FROM sc_channels WHERE server_id = ?");
     $stmt->execute([$server_id]);
-    echo json_encode(["success" => true, "channels" => $stmt->fetchAll(PDO::FETCH_ASSOC), "owner" => $owner]);
+    echo json_encode(["success" => true, "channels" => $stmt->fetchAll(PDO::FETCH_ASSOC), "owner" => $owner, "role" => sc_role($pdo, $username)]);
     exit;
 }
 
@@ -308,12 +329,9 @@ if ($action === 'send_message') {
             $chanInfo = $stmt->fetch();
 
             if ($chanInfo) {
-                if (!sc_is_member($pdo, $chanInfo['server_id'], $username)) {
-                    echo json_encode(["success" => false, "message" => "You are not a member of this server."]);
-                    exit;
-                }
-                if ($chanInfo['is_readonly'] == 1 && $chanInfo['owner'] !== $username) {
-                    echo json_encode(["success" => false, "message" => "This channel is read-only."]);
+                $_speak = sc_may_speak($pdo, $chanInfo, $username);
+                if ($_speak !== true) {
+                    echo json_encode(["success" => false, "message" => $_speak]);
                     exit;
                 }
                 $stmt = $pdo->prepare("INSERT INTO sc_messages (channel_id, sender, content, created_at, is_poll) VALUES (?, ?, ?, ?, 0)");
@@ -362,12 +380,9 @@ if ($action === 'send_poll') {
         $chanInfo = $stmt->fetch();
 
         if ($chanInfo) {
-            if (!sc_is_member($pdo, $chanInfo['server_id'], $username)) {
-                echo json_encode(["success" => false, "message" => "You are not a member of this server."]);
-                exit;
-            }
-            if ($chanInfo['is_readonly'] == 1 && $chanInfo['owner'] !== $username) {
-                echo json_encode(["success" => false, "message" => "This channel is read-only."]);
+            $_speak = sc_may_speak($pdo, $chanInfo, $username);
+            if ($_speak !== true) {
+                echo json_encode(["success" => false, "message" => $_speak]);
                 exit;
             }
             $content = json_encode(["q" => $question, "options" => $clean_options]);
