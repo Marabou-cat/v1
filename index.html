@@ -299,16 +299,14 @@ main{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:clamp(28
 
 /* ---------- LIVE NOW board (top 5 games by real online players) ---------- */
 #recProgress{display:none}
-.spot-card .liveFoot{margin:12px 0 2px;font-size:10px;font-weight:700;letter-spacing:.06em;
-  text-transform:uppercase;color:var(--ink-3);text-align:center;line-height:1.5}
-.liveRow{padding:9px 8px}
 .spot-card .rec-header .live b{font-weight:850;font-size:12px}
 .liveList{display:flex;flex-direction:column;gap:6px;margin-top:6px}
-.liveRow{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border-radius:12px;
+.liveRow{display:flex;align-items:center;gap:10px;width:100%;padding:9px 8px;border-radius:12px;
   border:1px solid transparent;background:transparent;color:inherit;font:inherit;cursor:pointer;
   text-align:left;transition:background .25s,border-color .25s,transform .25s}
 .liveRow:hover{background:var(--glass);border-color:var(--line-2);transform:translateX(2px)}
 .liveRow:active{transform:translateX(1px) scale(.995)}
+.liveRow.mine{border-color:rgba(111,231,192,.35);background:rgba(111,231,192,.07)}
 .lrRank{width:18px;flex:0 0 18px;font-size:12px;font-weight:850;color:var(--ink-3);text-align:center}
 .lrRank.r1{color:#ffd700}
 .lrRank.r2{color:#cfd6e6}
@@ -318,10 +316,16 @@ main{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:clamp(28
 .lrIcon img{position:relative;width:100%;height:100%;object-fit:cover}
 .lrIcon .em{position:absolute;font-size:17px;opacity:.85}
 .lrName{flex:1;font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrMe{font-style:normal;font-size:9.5px;font-weight:850;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--mint);border:1px solid rgba(111,231,192,.5);border-radius:100px;padding:1px 6px;margin-left:6px}
 .lrVal{font-size:12px;font-weight:800;color:var(--ink-3);display:flex;align-items:center;gap:5px;white-space:nowrap}
 .lrVal.on{color:var(--mint)}
 .lrVal i{width:6px;height:6px;border-radius:50%;background:var(--mint);animation:livePulse 2.2s infinite}
 @keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(111,231,192,.55)}70%{box-shadow:0 0 0 7px rgba(111,231,192,0)}100%{box-shadow:0 0 0 0 rgba(111,231,192,0)}}
+.liveNote{display:none;font-size:11px;font-weight:700;color:var(--coral-2);text-align:center;margin-top:8px}
+.liveNote.show{display:block}
+.spot-card .liveFoot{margin:12px 0 2px;font-size:10px;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--ink-3);text-align:center;line-height:1.5}
 @media(max-width:430px){.lrIcon{width:30px;height:30px;flex:0 0 30px}.lrName{font-size:12px}}
 
 /* ---------- catalog tabs: Recommended / All ---------- */
@@ -1154,6 +1158,7 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
       <div class="spot-card" id="spotCard">
         <div class="rec-header"><span>Live now</span><span class="live"><i></i><b id="liveTotal">0</b>&nbsp;online</span></div>
         <div id="recGameContainer"></div>
+        <div id="liveNote" class="liveNote"></div>
         <div class="liveFoot">Top 5 by players online · updates every 15s · tap to play</div>
         <div class="rec-progress" id="recProgress"></div>
       </div>
@@ -2076,7 +2081,6 @@ function redeemCode() {
 
 // --- RECOMMENDED ROTATION LOGIC ---
 /* ===== LIVE NOW — top 5 games by real online players ===== */
-// 心跳：游戏开着的时候每 25s 报一次到（presence_ping），关掉就停。
 const SX_SID = (function () {
     try {
         let s = sessionStorage.getItem('sx_sid');
@@ -2084,7 +2088,8 @@ const SX_SID = (function () {
         return s;
     } catch (e) { return 's' + Math.random().toString(36).slice(2, 12); }
 })();
-let _sxHb = null, _sxLbBusy = false;
+let _sxHb = null, _sxLbTimer = null, _sxLastGood = null, _sxLastRePing = 0, _sxMiss = 0;
+window.SX_MY_GAME = null;
 const _sxEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function _sxGame(f) {
@@ -2095,72 +2100,130 @@ function _sxGame(f) {
     const leaf = String(f).split('/').filter(Boolean).pop() || f;
     return { f: f, name: leaf.replace(/[-_]/g, ' '), icon: '' };
 }
+function _sxNote(msg) {
+    const n = document.getElementById('liveNote');
+    if (!n) return;
+    n.textContent = msg || '';
+    n.classList.toggle('show', !!msg);
+}
 function sxPing(game) {
     const fd = new FormData();
     fd.append('action', 'presence_ping');
     fd.append('game', game);
     fd.append('sid', SX_SID);
-    fetch('backend.php', { method: 'POST', body: fd }).catch(() => { });
+    fetch('backend.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(j => { if (!(j && j.success)) _sxNote('心跳没送到，正在重试…'); })
+        .catch(() => _sxNote('心跳没送到，正在重试…'));
 }
 function sxHeartbeatStart(game) {
     sxHeartbeatStop();
+    window.SX_MY_GAME = game;
     sxPing(game);
-    _sxHb = setInterval(() => sxPing(game), 25000);
+    _sxHb = setInterval(() => sxPing(game), 20000);   // 20s 一次，统计窗口 150s → 容 7 次丢包/后台限流
+    loadLiveBoard();
 }
-function sxHeartbeatStop() { if (_sxHb) clearInterval(_sxHb); _sxHb = null; }
+function sxHeartbeatStop() {
+    if (_sxHb) clearInterval(_sxHb);
+    _sxHb = null;
+    window.SX_MY_GAME = null;
+}
 window.SC_onGameOpen = g => sxHeartbeatStart(g);
-window.SC_onGameClose = () => { sxHeartbeatStop(); setTimeout(loadLiveBoard, 400); };
+function sxLeave() {
+    const fd = new FormData();
+    fd.append('action', 'presence_leave');
+    fd.append('sid', SX_SID);
+    fetch('backend.php', { method: 'POST', body: fd }).catch(() => { });
+}
+window.SC_onGameClose = () => { sxHeartbeatStop(); sxLeave(); setTimeout(loadLiveBoard, 600); };
 
-function _sxRow(r, i) {
+function _sxRow(r, i, mine) {
     const g = _sxGame(r.f);
     const on = r.online > 0;
-    return `<button class="liveRow" data-f="${_sxEsc(g.f)}" data-n="${_sxEsc(g.name)}" title="${_sxEsc(g.name)}">` +
+    return `<button class="liveRow${mine ? ' mine' : ''}" data-f="${_sxEsc(g.f)}" data-n="${_sxEsc(g.name)}" title="${_sxEsc(g.name)}">` +
         `<span class="lrRank r${i + 1}">${i + 1}</span>` +
         `<span class="lrIcon"><span class="em">${getIconForGame(g.name)}</span>` +
         (g.icon ? `<img src="${_sxEsc(g.icon)}" alt="" loading="lazy">` : '') + `</span>` +
-        `<span class="lrName">${_sxEsc(g.name)}</span>` +
+        `<span class="lrName">${_sxEsc(g.name)}${mine ? '<em class="lrMe">you</em>' : ''}</span>` +
         `<span class="lrVal${on ? ' on' : ''}">${on ? '<i></i>' + r.online : '—'}</span></button>`;
 }
 function renderLiveBoard(data) {
     const box = document.getElementById('recGameContainer');
     if (!box) return;
-    const tot = document.getElementById('liveTotal');
-    if (tot) tot.textContent = (data && data.total) || 0;
-    // 下架的老路径（清单里已不存在的 cl*.html）只在真有人在线时才显示，补位行跳过
+    const mine = window.SX_MY_GAME;
+    // 只显示清单里还存在的游戏；真有人玩的老路径也保留
     const seen = new Set();
-    const top = ((data && data.top) || []).filter(r => {
+    let rows = ((data && data.top) || []).filter(r => {
         if (seen.has(r.f)) return false;
         const g = (typeof GAMES !== 'undefined') ? GAMES.find(x => x.f === r.f) : null;
-        const known = !!g && String(g.name || '').trim().length >= 2;   // 跳过 /ug/1/ 这种没名字的条目
+        const known = !!g && String(g.name || '').trim().length >= 2;
         if (!known && !(r.online > 0)) return false;
         seen.add(r.f);
         return true;
-    }).slice(0, 5);
-    if (!top.length) {
+    });
+
+    // 本 tab 正在玩的游戏：一定上榜（服务端还没算上也先按 1 显示）
+    if (mine) {
+        const hit = rows.find(r => r.f === mine);
+        if (hit) { if (!(hit.online > 0)) hit.online = 1; }
+        else rows.unshift({ f: mine, online: Math.max(1, (data && data.me && data.me.online) || 0), clicks: 0 });
+        rows = [rows[0]].concat(rows.slice(1)).slice(0, 5);
+    } else {
+        rows = rows.slice(0, 5);
+    }
+
+    const serverTotal = (data && data.total) || 0;
+    const tot = document.getElementById('liveTotal');
+    if (tot) tot.textContent = Math.max(serverTotal, mine ? 1 : 0);
+
+    if (!rows.length) {
         box.innerHTML = `<div style="color:var(--ink-3);font-size:13px;padding:18px 4px;text-align:center">Nobody is playing right now — be the first.</div>`;
         return;
     }
-    box.innerHTML = `<div class="liveList">${top.map(_sxRow).join('')}</div>`;
+    box.innerHTML = `<div class="liveList">${rows.map((r, i) => _sxRow(r, i, r.f === mine)).join('')}</div>`;
+
+    if (mine && data && data.me && data.me.counted === false) {
+        _sxMiss++;
+        const now = Date.now();
+        if (now - _sxLastRePing > 8000) { _sxLastRePing = now; sxPing(mine); }
+        // 刚打开游戏那一次读发在写落库之前是正常的，连续两次才算真的没被统计
+        if (_sxMiss >= 2) _sxNote('你已在游戏里，但服务端还没登记 — 正在重新上报…');
+    } else if (mine) {
+        _sxMiss = 0;
+        _sxNote('');
+    }
 }
+
+/* 自调度刷新：一次卡住的请求不会把循环冻死；失败时保留上一份数据，绝不刷成 0 */
 async function loadLiveBoard() {
-    if (_sxLbBusy) return;
-    _sxLbBusy = true;
+    clearTimeout(_sxLbTimer);
+    let ok = false;
     try {
+        const ctl = new AbortController();
+        const to = setTimeout(() => ctl.abort(), 8000);
         const fd = new FormData();
         fd.append('action', 'presence_top');
-        const res = await fetch('backend.php', { method: 'POST', body: fd });
+        fd.append('sid', SX_SID);
+        fd.append('game', window.SX_MY_GAME || '');
+        const res = await fetch('backend.php', { method: 'POST', body: fd, signal: ctl.signal });
+        clearTimeout(to);
         const j = await res.json();
-        if (j && j.success) renderLiveBoard(j);
-    } catch (e) { }
-    _sxLbBusy = false;
+        if (j && j.success) { _sxLastGood = j; renderLiveBoard(j); ok = true; }
+    } catch (e) {
+        if (_sxLastGood) renderLiveBoard(_sxLastGood);
+        if (!window.SX_MY_GAME) _sxNote('看板重连中…');
+    } finally {
+        _sxLbTimer = setTimeout(loadLiveBoard, ok ? 15000 : 5000);
+    }
 }
+
 document.getElementById('recGameContainer').addEventListener('click', e => {
     const row = e.target.closest('[data-f]');
     if (!row) return;
     openGame(row.dataset.f, row.dataset.n || '');
 });
 loadLiveBoard();
-setInterval(loadLiveBoard, 15000);
+setInterval(() => { if (!_sxLbTimer) loadLiveBoard(); }, 30000);
 
 // PET DATA
 const PET_SHOP = [

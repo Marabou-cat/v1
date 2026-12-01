@@ -1,5 +1,6 @@
 <?php
-session_start();
+$__sx_action = $_POST['action'] ?? '';
+if (!in_array($__sx_action, ['presence_ping', 'presence_leave', 'presence_top'], true)) { session_start(); }
 header('Content-Type: application/json');
 
 // --- 1. CONFIG & CONNECTION ---
@@ -240,10 +241,11 @@ if ($action === 'presence_ping') {
     if ($game === '' || $sid === '') { echo json_encode(['success' => false, 'message' => 'bad ping']); exit; }
 
     $f = sx_presence_path();
-    $fp = @fopen($f, 'c+');
-    if (!$fp) { echo json_encode(['success' => false, 'message' => 'no storage']); exit; }
-    flock($fp, LOCK_EX);
-    $raw = stream_get_contents($fp);
+    // 独立的 lock 文件 + tmp/rename 原子发布：读的人永远看不到写了一半或刚被截断的空文件
+    $lockfp = @fopen(sys_get_temp_dir() . '/sx_presence_v1.lock', 'c');
+    if (!$lockfp) { echo json_encode(['success' => false, 'message' => 'no storage']); exit; }
+    flock($lockfp, LOCK_EX);
+    $raw = @file_get_contents($f);
     $map = $raw ? (json_decode($raw, true) ?: []) : [];
     $now = time();
     if (!isset($map[$game]) || !is_array($map[$game])) $map[$game] = [];
@@ -252,22 +254,49 @@ if ($action === 'presence_ping') {
     foreach ($map as $g => $sids) {
         if (!is_array($sids)) { unset($map[$g]); continue; }
         foreach ($sids as $s => $t) {
-            if (!is_numeric($t) || ($now - (int)$t) > 300) unset($map[$g][$s]);
+            if (!is_numeric($t) || ($now - (int)$t) > 600) unset($map[$g][$s]);
         }
         if (!$map[$g]) unset($map[$g]);
     }
-    ftruncate($fp, 0);
-    rewind($fp);
-    fwrite($fp, json_encode($map));
-    fflush($fp);
-    flock($fp, LOCK_UN);
-    fclose($fp);
+    $tmp = $f . '.' . getmypid() . '.tmp';
+    if (@file_put_contents($tmp, json_encode($map)) !== false) { @rename($tmp, $f); }
+    else { @unlink($tmp); }
+    flock($lockfp, LOCK_UN);
+    fclose($lockfp);
+    echo json_encode(['success' => true, 'game' => $game, 'sid' => $sid]);
+    exit;
+}
+
+if ($action === 'presence_leave') {
+    $sid = substr(preg_replace('/[^A-Za-z0-9_-]/', '', $_POST['sid'] ?? ''), 0, 40);
+    if ($sid !== '') {
+        $f = sx_presence_path();
+        $lockfp = @fopen(sys_get_temp_dir() . '/sx_presence_v1.lock', 'c');
+        if ($lockfp) {
+            flock($lockfp, LOCK_EX);
+            $raw = @file_get_contents($f);
+            $map = $raw ? (json_decode($raw, true) ?: []) : [];
+            foreach ($map as $g => $sids) {
+                if (is_array($sids) && isset($sids[$sid])) unset($map[$g][$sid]);
+                if (is_array($map[$g] ?? null) && !$map[$g]) unset($map[$g]);
+            }
+            $tmp = $f . '.' . getmypid() . '.tmp';
+            if (@file_put_contents($tmp, json_encode($map)) !== false) { @rename($tmp, $f); }
+            else { @unlink($tmp); }
+            flock($lockfp, LOCK_UN);
+            fclose($lockfp);
+        }
+    }
     echo json_encode(['success' => true]);
     exit;
 }
 
 if ($action === 'presence_top') {
     $now = time();
+    $sx_sid = substr(preg_replace('/[^A-Za-z0-9_-]/', '', $_POST['sid'] ?? ''), 0, 40);
+    $sx_game = substr(trim($_POST['game'] ?? ''), 0, 160);
+    $me_counted = false;
+    $me_online = 0;
     $live = [];   // game => count of sessions with a heartbeat in the last 90s
     $map = [];
     $f = sx_presence_path();
@@ -276,7 +305,11 @@ if ($action === 'presence_top') {
     foreach ($map as $game => $sids) {
         if (!is_array($sids)) continue;
         $c = 0;
-        foreach ($sids as $sid => $t) { if (is_numeric($t) && ($now - (int)$t) <= 90) $c++; }
+        foreach ($sids as $sid => $t) {
+            if (!is_numeric($t) || ($now - (int)$t) > 150) continue;   // 150s 窗口（心跳 20s → 容 7 次丢包/后台限流）
+            $c++;
+            if ($sx_sid !== '' && $sid === $sx_sid && $game === $sx_game) { $me_counted = true; }
+        }
         if ($c > 0) { $live[$game] = $c; $total += $c; }
     }
     arsort($live);
@@ -303,7 +336,8 @@ if ($action === 'presence_top') {
         foreach ($top as &$t) { $t['clicks'] = $clicks[$t['f']] ?? $t['clicks']; }
         unset($t);
     }
-    echo json_encode(['success' => true, 'total' => $total, 'top' => $top]);
+    echo json_encode(['success' => true, 'total' => $total, 'top' => $top,
+        'me' => ['game' => $sx_game, 'counted' => $me_counted, 'online' => ($live[$sx_game] ?? 0)]]);
     exit;
 }
 
