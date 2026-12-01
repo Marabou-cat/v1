@@ -329,6 +329,91 @@ main{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:clamp(28
 @media(max-width:430px){.lrIcon{width:30px;height:30px;flex:0 0 30px}.lrName{font-size:12px}}
 
 
+
+/* ---------- CHRISTMAS EVENT ---------- */
+.xmasBanner{display:flex;align-items:center;gap:12px;width:100%;max-width:520px;margin-top:18px;padding:12px 16px;
+  border-radius:16px;cursor:pointer;text-align:left;font:inherit;color:inherit;
+  background:linear-gradient(100deg,rgba(198,40,40,.22),rgba(255,209,102,.12));
+  border:1px solid rgba(255,209,102,.34);transition:transform .2s ease,border-color .2s}
+.xmasBanner:hover{transform:translateY(-2px);border-color:rgba(255,209,102,.6)}
+.xmasBanner .xbIcon{font-size:22px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))}
+.xmasBanner .xbText{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.xmasBanner .xbText b{font-size:13.5px;font-weight:900;letter-spacing:-.01em}
+.xmasBanner .xbText em{font-style:normal;font-size:11.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xmasBanner .xbGo{font-size:12px;font-weight:900;color:#ffd166;white-space:nowrap}
+.xmasBanner.ready{border-color:rgba(255,209,102,.75);box-shadow:0 0 0 1px rgba(255,209,102,.25) inset,0 18px 40px -24px rgba(255,209,102,.8)}
+
+.xmasNav{position:relative}
+.xmasNav .xbadge{position:absolute;top:-6px;right:-10px;min-width:17px;height:17px;padding:0 4px;border-radius:100px;
+  background:linear-gradient(120deg,#ff3b3b,#ff7a45);color:#fff;font-size:10px;font-weight:900;line-height:17px;
+  text-align:center;box-shadow:0 0 0 2px rgba(10,10,14,.9)}
+.xmasNav.ready .xbadge{animation:xbPulse 1.6s ease-in-out infinite}
+@keyframes xbPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+
+#xmasOverlay .modal-card{max-width:760px;background:#0d1220;border:1px solid rgba(255,255,255,.08);
+  background-image:radial-gradient(120% 80% at 50% -10%,rgba(255,60,60,.18),transparent 60%)}
+.xmWrap{padding:18px 18px 22px;display:flex;flex-direction:column;gap:16px}
+.xmTop{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.xmBoxStage{position:relative;width:210px;height:210px;flex:0 0 auto;display:grid;place-items:center}
+.xmBoxStage img{width:168px;height:168px;object-fit:contain;filter:drop-shadow(0 18px 26px rgba(0,0,0,.55));
+  transition:transform .18s ease}
+.xmBoxStage.shake img{animation:xmShake .62s cubic-bezier(.36,.07,.19,.97)}
+@keyframes xmShake{10%,90%{transform:rotate(-3deg) scale(1.02)}20%,80%{transform:rotate(4deg) scale(1.04)}
+  30%,50%,70%{transform:rotate(-7deg) scale(1.07)}40%,60%{transform:rotate(7deg) scale(1.07)}}
+.xmBoxStage.burst img{animation:xmBurst .5s ease-out forwards}
+@keyframes xmBurst{0%{transform:scale(1)}45%{transform:scale(1.16)}100%{transform:scale(.2);opacity:0}}
+.xmRays{position:absolute;inset:0;border-radius:50%;opacity:0;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,235,150,.95),rgba(255,160,60,.35) 42%,transparent 68%)}
+.xmBoxStage.burst .xmRays{animation:xmRays .62s ease-out}
+@keyframes xmRays{0%{opacity:0;transform:scale(.4)}35%{opacity:1;transform:scale(1.05)}100%{opacity:0;transform:scale(1.5)}}
+.xmInfo{flex:1;min-width:220px;display:flex;flex-direction:column;gap:10px}
+.xmTitle{font-size:20px;font-weight:900;letter-spacing:-.01em}
+.xmSub{font-size:12.5px;color:#9aa3b2;line-height:1.55}
+.xmCount{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800;color:#ffd7a1}
+.xmBtn{border:0;border-radius:14px;padding:13px 20px;font:inherit;font-weight:900;font-size:14px;cursor:pointer;
+  color:#26130a;background:linear-gradient(120deg,#ffd166,#ff8f4a);box-shadow:0 16px 34px -16px rgba(255,143,74,.9);
+  transition:transform .15s ease, filter .2s}
+.xmBtn:hover{transform:translateY(-2px);filter:brightness(1.06)}
+.xmBtn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.xmBar{height:8px;border-radius:100px;background:rgba(255,255,255,.09);overflow:hidden}
+.xmBarFill{height:100%;width:0;border-radius:100px;background:linear-gradient(90deg,#6ee7b7,#ffd166);transition:width .4s}
+.xmBarLabel{font-size:11px;color:#8b93a3;display:flex;justify-content:space-between}
+.xmGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.xmCard{position:relative;border-radius:16px;padding:10px 8px 8px;text-align:center;background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.08);transition:transform .18s ease}
+.xmCard:hover{transform:translateY(-3px)}
+.xmCard.rare{border-color:rgba(255,209,102,.55);background:linear-gradient(180deg,rgba(255,209,102,.13),rgba(255,255,255,.03));
+  box-shadow:0 0 0 1px rgba(255,209,102,.18) inset,0 12px 26px -18px rgba(255,209,102,.8)}
+.xmCard img{width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))}
+.xmCard.locked img{filter:grayscale(1) brightness(.55) drop-shadow(0 8px 12px rgba(0,0,0,.45))}
+.xmCard .nm{font-size:11px;font-weight:800;margin-top:4px;line-height:1.25}
+.xmCard .tg{font-size:9px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;color:#8b93a3}
+.xmCard.rare .tg{color:#ffd166}
+.xmCard .own{position:absolute;top:6px;right:6px;font-size:9px;font-weight:900;color:#0f1720;background:#6ee7b7;
+  border-radius:100px;padding:1px 5px}
+.xmSection{font-size:11px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#7e8798}
+#xmReveal{position:absolute;inset:0;display:none;place-items:center;background:rgba(6,8,14,.82);border-radius:18px;z-index:5}
+#xmReveal.show{display:grid}
+.xmRvCard{width:min(300px,86%);border-radius:20px;padding:18px;text-align:center;
+  background:linear-gradient(180deg,#1b2334,#121826);border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 30px 70px -30px rgba(0,0,0,.95);animation:xmPop .42s cubic-bezier(.2,1.5,.3,1)}
+@keyframes xmPop{0%{transform:scale(.6) translateY(14px);opacity:0}100%{transform:scale(1) translateY(0);opacity:1}}
+.xmRvCard.rare{border-color:rgba(255,209,102,.6);box-shadow:0 0 40px -8px rgba(255,209,102,.55),0 30px 70px -30px #000}
+.xmRvCard img{width:110px;height:110px;object-fit:contain;filter:drop-shadow(0 12px 20px rgba(0,0,0,.5))}
+.xmRvRar{font-size:10px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:#9aa3b2}
+.xmRvCard.rare .xmRvRar{color:#ffd166}
+.xmRvName{font-size:19px;font-weight:900;margin:4px 0 2px}
+.xmRvAmt{font-size:13px;color:#ffd7a1;font-weight:800}
+.xmConf{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:18px}
+.xmConf i{position:absolute;width:8px;height:12px;border-radius:2px;opacity:0;animation:xmFall 1.15s ease-in forwards}
+@keyframes xmFall{0%{opacity:1;transform:translateY(-30px) rotate(0)}100%{opacity:0;transform:translateY(320px) rotate(520deg)}}
+@media(max-width:600px){
+  .xmBoxStage{width:150px;height:150px}
+  .xmBoxStage img{width:126px;height:126px}
+  .xmGrid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+  .xmCard img{width:52px;height:52px}
+}
+
 /* ---------- ADMIN (bottom-right panel) ---------- */
 /* 进游戏时把按钮/面板藏起来，别盖住游戏画面 */
 body.game-open #adminFab,body.game-open #adminPanel{display:none!important}
@@ -1162,6 +1247,7 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
     <a class="nav-link" href="#loadout">Loadout</a>
     <button class="nav-link" onclick="if(isLoggedIn){openPetShop();}else{showLoginOverlay('Login required to adopt pets.');}">Pets</button>
     <button class="nav-link" onclick="if(isLoggedIn){openShop();}else{showLoginOverlay('Login required to buy cursors.');}">Cursors</button>
+
   </nav>
 
   <div class="nav-tools">
@@ -1173,6 +1259,11 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12l3 5-9 11L3 9l3-5Z"/><path d="M3 9h18M9 4l-1.4 5L12 20l4.4-11L15 4"/></svg>
       <span id="gemDisplay">0</span>
     </div>
+
+    <button class="icon-btn xmasNav" id="xmasNavBtn" onclick="openXmas()" title="Christmas event — gifts" aria-label="Christmas event">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><rect x="3.8" y="9.2" width="16.4" height="4" rx="1.2"/><path d="M5.2 13.2v6.2a1.6 1.6 0 0 0 1.6 1.6h10.4a1.6 1.6 0 0 0 1.6-1.6v-6.2"/><path d="M12 9.2v11.8"/><path d="M12 9.2S10.6 4 8.2 4a2.1 2.1 0 0 0 0 5.2Z"/><path d="M12 9.2S13.4 4 15.8 4a2.1 2.1 0 0 1 0 5.2Z"/></svg>
+      <span class="xbadge" id="xmasBadge" style="display:none">0</span>
+    </button>
 
     <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Switch theme" aria-label="Switch theme">
       <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
@@ -1214,6 +1305,12 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
         <div class="stat"><b id="stat-time">0</b><span>Minutes played</span></div>
         <div class="stat"><b>3</b><span>Live modules</span></div>
       </div>
+
+      <button class="xmasBanner" id="xmasBanner" onclick="openXmas()">
+        <span class="xbIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><rect x="3.8" y="9.2" width="16.4" height="4" rx="1.2"/><path d="M5.2 13.2v6.2a1.6 1.6 0 0 0 1.6 1.6h10.4a1.6 1.6 0 0 0 1.6-1.6v-6.2"/><path d="M12 9.2v11.8"/><path d="M12 9.2S10.6 4 8.2 4a2.1 2.1 0 0 0 0 5.2Z"/><path d="M12 9.2S13.4 4 15.8 4a2.1 2.1 0 0 1 0 5.2Z"/></svg></span>
+        <span class="xbText"><b>Christmas Event</b><em id="xmasBannerText">play 10 minutes to earn a gift</em></span>
+        <span class="xbGo">Open gifts →</span>
+      </button>
     </div>
 
     <div class="hero-stage">
@@ -1656,6 +1753,9 @@ function loadGuestState() {
                 coins: parsed.coins || 0,
                 gems: parsed.gems || 0,
                 playtime: parsed.playtime || 0,
+                xmas_gifts: parsed.xmas_gifts || 0,
+                xmas_sec: parsed.xmas_sec || 0,
+                xmas_opened: parsed.xmas_opened || 0,
                 owned_cursors: parsed.owned_cursors || ["def"],
                 equipped_cursor: parsed.equipped_cursor || "def"
             };
@@ -1664,7 +1764,7 @@ function loadGuestState() {
         } catch(e){}
     } else {
         gameState = {
-            coins: 0, gems: 0, playtime: 0, sakura_coins: 0, event_tasks: [],
+            coins: 0, gems: 0, playtime: 0, sakura_coins: 0, event_tasks: [], xmas_gifts: 0, xmas_sec: 0, xmas_opened: 0,
             owned_cursors: ["def"], equipped_cursor: "def",
             owned_pets: [], active_pet: "", pet_ages: {},
             owned_items: [], prestige_level: 0, profile_pic: "",
@@ -1804,6 +1904,9 @@ async function loadGameFromServer() {
                 coins: parseInt(result.data.coins) || 0,
                 gems: parseInt(result.data.gems) || 0,
                 playtime: parseInt(result.data.playtime) || 0,
+                xmas_gifts: parseInt(result.data.xmas_gifts) || 0,
+                xmas_sec: parseInt(result.data.xmas_sec) || 0,
+                xmas_opened: parseInt(result.data.xmas_opened) || 0,
                 sakura_coins: parseInt(result.data.sakura_coins) || 0,
                 event_tasks: JSON.parse(result.data.event_tasks || '[]'),
                 owned_cursors: JSON.parse(result.data.owned_cursors || '["def"]'),
@@ -1850,6 +1953,9 @@ async function saveGameToServer() {
     formData.append('coins', gameState.coins);
     formData.append('gems', gameState.gems);
     formData.append('playtime', gameState.playtime);
+    formData.append('xmas_gifts', gameState.xmas_gifts || 0);
+    formData.append('xmas_sec', gameState.xmas_sec || 0);
+    formData.append('xmas_opened', gameState.xmas_opened || 0);
     formData.append('sakura_coins', gameState.sakura_coins);
     formData.append('event_tasks', JSON.stringify(gameState.event_tasks));
     formData.append('owned_cursors', JSON.stringify(gameState.owned_cursors));
@@ -2328,7 +2434,10 @@ const PET_SHOP = [
     { id: "cat_of_fame", name: "Cat Of Fame", icon: "<img src='png/cat_of_fame.png' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Starter Pet Evolve From Evolution Event 2026", baseCoin: 600, isEvent: true, color: "#dc143c" },
     { id: "overheated_pupa", name: "Overheated Pupa", icon: "<img src='png/overheated_pupa.png' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Starter Pet Evolve From Evolution Event 2026", baseCoin: 250, isEvent: true, color: "#dc143c" },
     { id: "electro_hydra", name: "Electro Hydra", icon: "<img src='png/hydra.png' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Pets Arena 2500 RP Reward", baseCoin: 800, isEvent: true, color: "#8f00ff" },
-    { id: "tornado_storm", name: "Tornado Storm", icon: "<img src='png/tornado.png' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Pets Arena 3500 RP Reward", baseCoin: 899, isEvent: true, color: "#8f00ff" }
+    { id: "tornado_storm", name: "Tornado Storm", icon: "<img src='png/tornado.png' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Pets Arena 3500 RP Reward", baseCoin: 899, isEvent: true, color: "#8f00ff" },
+    { id: "xmas_penguin", name: "Snow Penguin", icon: "<img src='png/xmas/pet_penguin.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Christmas Event Drop", baseCoin: 190, isEvent: true, color: "#8ecae6" },
+    { id: "xmas_reindeer", name: "Tundra Reindeer", icon: "<img src='png/xmas/pet_reindeer.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Christmas Event Drop", baseCoin: 230, isEvent: true, color: "#b08968" },
+    { id: "xmas_festive_reindeer", name: "Festive Reindeer", icon: "<img src='png/xmas/pet_reindeer_rare.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Christmas Event RARE Drop", baseCoin: 640, isEvent: true, color: "#ffd166" }
 ];
 
     // --- GAMER CARDS CONFIGURATION ---
@@ -2517,6 +2626,8 @@ setInterval(() => {
     }
 
     if (document.getElementById('gameOverlay').classList.contains('open')) {
+        // --- CHRISTMAS: 每玩满 10 分钟得一个礼物 ---
+        if (typeof xmasTick === 'function') xmasTick();
         let activeGame = document.getElementById('activeTitle').textContent;
         let tasksChanged = false;
         
@@ -2859,6 +2970,213 @@ function unequipGamerCard() {
     saveGameToServer();
 }
 function openPetShop() { document.getElementById('petShopOverlay').classList.add('open'); renderPetShop(); }
+
+/* ======================= CHRISTMAS EVENT ======================= */
+const XMAS_LOOT = [
+    { t: 'coins',  w: 44, min: 250, max: 1500 },
+    { t: 'gems',   w: 20, min: 1,   max: 5 },
+    { t: 'pet',    w: 14, id: 'xmas_penguin',          label: 'Snow Penguin',     img: 'png/xmas/pet_penguin.webp?v=1',          rarity: 'common', dup: 20 },
+    { t: 'pet',    w: 10, id: 'xmas_reindeer',         label: 'Tundra Reindeer',  img: 'png/xmas/pet_reindeer.webp?v=1',         rarity: 'common', dup: 20 },
+    { t: 'cursor', w: 6,  id: 'xmas_gift',             label: 'Gift Pointer',     img: 'png/xmas/cursor_gift.webp?v=1',          rarity: 'common', dup: 15 },
+    { t: 'pet',    w: 4,  id: 'xmas_festive_reindeer', label: 'Festive Reindeer', img: 'png/xmas/pet_reindeer_rare.webp?v=1',    rarity: 'rare',   dup: 60 },
+    { t: 'cursor', w: 2,  id: 'xmas_reindeer_cursor',  label: 'Reindeer Pointer', img: 'png/xmas/cursor_reindeer.webp?v=1',      rarity: 'rare',   dup: 40 }
+];
+const XMAS_COLLECTION = XMAS_LOOT.filter(x => x.t !== 'coins' && x.t !== 'gems');
+const XMAS_SEC_PER_GIFT = 600;
+
+function xmasTick() {
+    if (!gameState) return;
+    gameState.xmas_sec = (gameState.xmas_sec || 0) + 1;
+    if (gameState.xmas_sec >= XMAS_SEC_PER_GIFT) {
+        gameState.xmas_sec -= XMAS_SEC_PER_GIFT;
+        gameState.xmas_gifts = (gameState.xmas_gifts || 0) + 1;
+        if (typeof showToast === 'function') showToast('🎁 Christmas gift earned! Open it in Gifts.');
+        xmasUpdateUI();
+        saveGameToServer();
+    } else if (gameState.xmas_sec % 5 === 0) {
+        xmasUpdateUI();
+    }
+}
+
+function xmasUpdateUI() {
+    if (!gameState) return;
+    const gifts = gameState.xmas_gifts || 0;
+    const badge = document.getElementById('xmasBadge');
+    const nav = document.getElementById('xmasNavBtn');
+    if (badge) {
+        badge.style.display = gifts > 0 ? 'block' : 'none';
+        badge.innerText = gifts;
+    }
+    if (nav) nav.classList.toggle('ready', gifts > 0);
+    const banner = document.getElementById('xmasBanner');
+    if (banner) {
+        banner.classList.toggle('ready', gifts > 0);
+        const bt = document.getElementById('xmasBannerText');
+        if (bt) bt.innerText = gifts > 0
+            ? (gifts + ' gift' + (gifts > 1 ? 's' : '') + ' ready to open')
+            : 'play 10 minutes to earn a gift';
+    }
+    const el = id => document.getElementById(id);
+    if (el('xmGiftCount')) el('xmGiftCount').innerText = gifts;
+    if (el('xmTotalLine')) el('xmTotalLine').innerText = 'Gifts opened: ' + (gameState.xmas_opened || 0);
+    if (el('xmOpenBtn')) {
+        el('xmOpenBtn').disabled = gifts <= 0;
+        el('xmOpenBtn').innerText = gifts > 0 ? 'Open a gift' : 'No gifts yet';
+    }
+    const sec = gameState.xmas_sec || 0;
+    const left = XMAS_SEC_PER_GIFT - sec;
+    if (el('xmBarFill')) el('xmBarFill').style.width = (sec / XMAS_SEC_PER_GIFT * 100).toFixed(1) + '%';
+    if (el('xmBarLeft')) el('xmBarLeft').innerText = 'Next gift in ' + String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+    if (el('xmBarRight')) el('xmBarRight').innerText = Math.floor(sec / 60) + ' / 10 min';
+}
+
+function xmasOwns(item) {
+    if (!gameState) return false;
+    if (item.t === 'pet') return (gameState.owned_pets || []).some(u => String(u).split('::')[0] === item.id);
+    if (item.t === 'cursor') return (gameState.owned_cursors || []).includes(item.id);
+    return false;
+}
+
+function xmasRenderGrid() {
+    const grid = document.getElementById('xmGrid');
+    if (!grid) return;
+    grid.innerHTML = XMAS_COLLECTION.map(it => {
+        const owned = xmasOwns(it);
+        return '<div class="xmCard ' + (it.rarity === 'rare' ? 'rare' : '') + (owned ? '' : ' locked') + '">'
+            + (owned ? '<span class="own">OWNED</span>' : '')
+            + '<img src="' + it.img + '" alt="">'
+            + '<div class="nm">' + it.label + '</div>'
+            + '<div class="tg">' + (it.rarity === 'rare' ? '★ RARE' : 'COMMON') + ' · ' + (it.t === 'pet' ? 'PET' : 'CURSOR') + '</div>'
+            + '</div>';
+    }).join('');
+}
+
+function openXmas() {
+    if (!isLoggedIn) return showLoginOverlay('Login to collect Christmas gifts.');
+    document.getElementById('xmasOverlay').classList.add('open');
+    xmasUpdateUI();
+    xmasRenderGrid();
+}
+function closeXmas() { document.getElementById('xmasOverlay').classList.remove('open'); }
+
+function rollXmasLoot() {
+    const total = XMAS_LOOT.reduce((a, x) => a + x.w, 0);
+    let r = Math.random() * total;
+    for (const it of XMAS_LOOT) { r -= it.w; if (r <= 0) return it; }
+    return XMAS_LOOT[0];
+}
+
+function xmasGrant(it) {
+    if (!gameState) return { label: '', amount: 0 };
+    if (it.t === 'coins') {
+        const amt = it.min + Math.floor(Math.random() * (it.max - it.min + 1));
+        gameState.coins += amt;
+        if (typeof updateStatsUI === 'function') updateStatsUI();
+        return { label: amt.toLocaleString() + ' ExamCoins', amount: amt, rarity: 'common' };
+    }
+    if (it.t === 'gems') {
+        const amt = it.min + Math.floor(Math.random() * (it.max - it.min + 1));
+        gameState.gems += amt;
+        if (typeof updateStatsUI === 'function') updateStatsUI();
+        return { label: '+' + amt + ' Gems', amount: amt, rarity: 'common' };
+    }
+    if (xmasOwns(it)) {
+        gameState.gems += it.dup;
+        if (typeof updateStatsUI === 'function') updateStatsUI();
+        return { label: 'Duplicate → +' + it.dup + ' Gems', amount: it.dup, rarity: it.rarity };
+    }
+    if (it.t === 'pet') {
+        if ((gameState.owned_pets || []).length >= MAX_PETS) {
+            gameState.gems += it.dup;
+            return { label: 'Pet slots full → +' + it.dup + ' Gems', amount: it.dup, rarity: it.rarity };
+        }
+        const uid = it.id + '::' + Date.now();
+        gameState.owned_pets.push(uid);
+        gameState.pet_ages[uid] = 0;
+        if (typeof renderInventory === 'function') renderInventory();
+        return { label: 'New pet adopted!', rarity: it.rarity };
+    }
+    if (it.t === 'cursor') {
+        if ((gameState.owned_cursors || []).length >= MAX_CURSORS) {
+            gameState.gems += it.dup;
+            return { label: 'Cursor slots full → +' + it.dup + ' Gems', amount: it.dup, rarity: it.rarity };
+        }
+        gameState.owned_cursors.push(it.id);
+        return { label: 'Cursor unlocked', rarity: it.rarity };
+    }
+    return { label: '', rarity: 'common' };
+}
+
+function xmasConfetti() {
+    const box = document.getElementById('xmConf');
+    if (!box) return;
+    const colors = ['#ff3b3b', '#ffd166', '#6ee7b7', '#8ecae6', '#ffffff'];
+    box.innerHTML = '';
+    for (let i = 0; i < 22; i++) {
+        const el = document.createElement('i');
+        el.style.left = (Math.random() * 100) + '%';
+        el.style.background = colors[i % colors.length];
+        el.style.animationDelay = (Math.random() * 0.35) + 's';
+        el.style.transform = 'rotate(' + (Math.random() * 180) + 'deg)';
+        box.appendChild(el);
+    }
+    setTimeout(() => { box.innerHTML = ''; }, 1700);
+}
+
+let xmasBusy = false;
+function xmasOpenOne() {
+    if (!gameState || xmasBusy) return;
+    if ((gameState.xmas_gifts || 0) <= 0) {
+        if (typeof showToast === 'function') showToast('No gifts yet — play 10 more minutes.');
+        return;
+    }
+    xmasBusy = true;
+    gameState.xmas_gifts--;
+    gameState.xmas_opened = (gameState.xmas_opened || 0) + 1;
+    const item = rollXmasLoot();
+    const got = xmasGrant(item);
+    xmasUpdateUI();
+    xmasRenderGrid();
+    saveGameToServer();
+
+    const stage = document.getElementById('xmBoxStage');
+    stage.classList.remove('burst');
+    stage.classList.add('shake');
+    setTimeout(() => {
+        stage.classList.remove('shake');
+        stage.classList.add('burst');
+        xmasConfetti();
+        if (typeof playSound === 'function') { try { playSound('win'); } catch (e) {} }
+        setTimeout(() => {
+            xmasReveal(item, got);
+            stage.classList.remove('burst');
+        }, 420);
+    }, 620);
+}
+
+function xmasReveal(item, got) {
+    const isRare = (got.rarity === 'rare');
+    const card = document.getElementById('xmRvCard');
+    card.classList.toggle('rare', isRare);
+    document.getElementById('xmRvRar').innerText = isRare ? '★ RARE DROP' : 'COMMON DROP';
+    const img = document.getElementById('xmRvImg');
+    img.src = item.img || (item.t === 'coins' ? 'png/xmas/gift_box.webp?v=1' : '');
+    img.style.display = (item.t === 'coins') ? 'none' : 'block';
+    document.getElementById('xmRvName').innerText = (item.t === 'coins' || item.t === 'gems')
+        ? (item.t === 'coins' ? 'ExamCoins' : 'Gems') : item.label;
+    document.getElementById('xmRvAmt').innerText = got.label || '';
+    document.getElementById('xmReveal').classList.add('show');
+}
+function xmasRevealClose() {
+    document.getElementById('xmReveal').classList.remove('show');
+    xmasBusy = false;
+    xmasUpdateUI();
+}
+
+// 页面载入后刷新按钮角标
+setTimeout(() => { try { xmasUpdateUI(); } catch (e) {} }, 1200);
+setInterval(() => { try { xmasUpdateUI(); } catch (e) {} }, 4000);
+
 function closePetShop() { document.getElementById('petShopOverlay').classList.remove('open'); }
 
 // --- CURSOR SHOP SYSTEM ---
@@ -2882,7 +3200,9 @@ const CURSORS = [
     { id: "sakura_ribbon", name: "Sakura Ribbon", src: "png/ribbon.png", price: "Kawaii Event", isEvent: true, color: "#ffb7b2", baseCoin: 275 },
     { id: "sakura_star", name: "Sakura Star", src: "png/star.png", price: "Sakura Chest Drop", isEvent: true, color: "#ffb7b2", baseCoin: 175 },
     { id: "hacked", name: "Hacked Pointer", src: "png/hacked.png", price: "Arcade Event 1% from claw machine", isEvent: true, color: "#008000", baseCoin: 799 },
-    { id: "usb", name: "USB", src: "png/usb.png", price: "Arcade Chest", isEvent: true, color: "#008000", baseCoin: 299 }
+    { id: "usb", name: "USB", src: "png/usb.png", price: "Arcade Chest", isEvent: true, color: "#008000", baseCoin: 299 },
+    { id: "xmas_gift", name: "Gift Pointer", src: "png/xmas/cursor_gift.webp?v=1", price: "Christmas Event Drop", isEvent: true, color: "#c62828", baseCoin: 140 },
+    { id: "xmas_reindeer_cursor", name: "Reindeer Pointer", src: "png/xmas/cursor_reindeer.webp?v=1", price: "Christmas Event RARE Drop", isEvent: true, color: "#ffd166", baseCoin: 320 }
 ];
 
 // --- CURSOR EFFECTS CONFIGURATION ---
@@ -4198,6 +4518,48 @@ setCatalogMode('rec');
 })();
 
 </script>
+
+
+<!-- ============ CHRISTMAS EVENT ============ -->
+<div class="overlay modal" id="xmasOverlay">
+  <div class="modal-card" style="position:relative">
+    <div class="overlay-bar">
+      <div class="bar-title accent-mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><rect x="3.8" y="9.2" width="16.4" height="4" rx="1.2"/><path d="M5.2 13.2v6.2a1.6 1.6 0 0 0 1.6 1.6h10.4a1.6 1.6 0 0 0 1.6-1.6v-6.2"/><path d="M12 9.2v11.8"/><path d="M12 9.2S10.6 4 8.2 4a2.1 2.1 0 0 0 0 5.2Z"/><path d="M12 9.2S13.4 4 15.8 4a2.1 2.1 0 0 1 0 5.2Z"/></svg> <span style="margin-left:6px">Christmas Event · Gifts</span></div>
+      <button class="btn-close icon-only" onclick="closeXmas()">✕</button>
+    </div>
+
+    <div class="xmWrap">
+      <div class="xmTop">
+        <div class="xmBoxStage" id="xmBoxStage">
+          <div class="xmRays"></div>
+          <img src="png/xmas/gift_box.webp?v=1" alt="gift" id="xmBoxImg">
+          <div class="xmConf" id="xmConf"></div>
+        </div>
+        <div class="xmInfo">
+          <div class="xmTitle">Unopened gifts: <span id="xmGiftCount">0</span></div>
+          <div class="xmSub">Play any game for <b>10 minutes</b> to earn one gift. Gifts contain ExamCoins, Gems, pets and cursors — the festive reindeer and the Reindeer Pointer are <b>rare</b>.</div>
+          <div class="xmCount" id="xmTotalLine">Gifts opened: 0</div>
+          <button class="xmBtn" id="xmOpenBtn" onclick="xmasOpenOne()">Open a gift</button>
+          <div class="xmBar"><div class="xmBarFill" id="xmBarFill"></div></div>
+          <div class="xmBarLabel"><span id="xmBarLeft">Next gift in 10:00</span><span id="xmBarRight">0 / 10 min</span></div>
+        </div>
+      </div>
+
+      <div class="xmSection">Event collection · 5 items</div>
+      <div class="xmGrid" id="xmGrid"></div>
+    </div>
+
+    <div id="xmReveal">
+      <div class="xmRvCard" id="xmRvCard">
+        <div class="xmRvRar" id="xmRvRar">COMMON</div>
+        <img id="xmRvImg" src="" alt="">
+        <div class="xmRvName" id="xmRvName">—</div>
+        <div class="xmRvAmt" id="xmRvAmt"></div>
+        <button class="xmBtn" style="margin-top:12px;width:100%" onclick="xmasRevealClose()">Nice!</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- ============ ADMIN ============ -->
 <button id="adminFab" type="button" title="Admin panel">
