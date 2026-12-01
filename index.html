@@ -330,6 +330,8 @@ main{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:clamp(28
 
 
 /* ---------- ADMIN (bottom-right panel) ---------- */
+/* 进游戏时把按钮/面板藏起来，别盖住游戏画面 */
+body.game-open #adminFab,body.game-open #adminPanel{display:none!important}
 #adminFab{position:fixed;right:22px;bottom:22px;z-index:9100;display:none;align-items:center;gap:9px;
   padding:12px 18px 12px 15px;border-radius:100px;border:1px solid rgba(255,107,74,.5);
   background:linear-gradient(100deg,rgba(255,107,74,.95),rgba(255,154,99,.92));color:#180a06;
@@ -4423,6 +4425,23 @@ setCatalogMode('rec');
         if (p.classList.contains('open')) apTab('admins');
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') apClose(); });
+
+    /* ---- 游戏浮层开着时隐藏按钮（含全屏）；关掉后恢复 ---- */
+    (function watchGameOverlay() {
+        const ov = document.getElementById('gameOverlay');
+        if (!ov) return;
+        const sync = () => {
+            const open = ov.classList.contains('open');
+            document.body.classList.toggle('game-open', open);
+            if (open) apClose();
+        };
+        new MutationObserver(sync).observe(ov, { attributes: true, attributeFilter: ['class'] });
+        document.addEventListener('fullscreenchange', () => {
+            if (document.fullscreenElement) document.body.classList.add('game-open');
+            else if (!ov.classList.contains('open')) document.body.classList.remove('game-open');
+        });
+        sync();
+    })();
 
     /* ---- boot ---- */
     (async function boot() {
