@@ -44,6 +44,19 @@ $action = $_POST['action'] ?? ($_GET['action'] ?? '');
 $me = $_SESSION['username'] ?? '';
 
 function cg_out($a) { echo json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+function cg_is_admin($pdo, $u) {
+    if ($u === '') return false;
+    if ($u === 'Admin') return true;
+    try {
+        $st = $pdo->prepare("SELECT role FROM admin_roles WHERE username = ? LIMIT 1");
+        $st->execute([$u]);
+        return (bool)$st->fetchColumn();
+    } catch (Exception $e) { return false; }
+}
+function cg_require_admin($pdo, $me) {
+    if (!cg_is_admin($pdo, $me)) cg_out(['success' => false, 'message' => 'Admin permission required.']);
+}
+
 function cg_slug($name) {
     $s = strtolower(trim($name));
     $s = preg_replace('/[^a-z0-9]+/', '-', $s);
@@ -57,6 +70,7 @@ function cg_row_out($r) {
         'id' => (int)$r['id'], 'slug' => $r['slug'], 'name' => $r['name'], 'img' => $r['img'],
         'creator' => $r['creator'], 'plays' => (int)$r['plays'],
         'buyable' => (int)$r['buyable'], 'currencies' => $cur,
+        'status' => $r['status'] ?? 'live',
         'url' => '/creator/' . $r['slug'] . '/',
     ];
 }
@@ -158,7 +172,7 @@ if ($action === 'publish') {
     $buyable = (int)!empty($_POST['buyable']);
     if ($name === '' || mb_strlen($name) > 60) cg_out(['success' => false, 'message' => 'Give the game a name (max 60 chars).']);
     if ($token === '' || !is_file(__DIR__ . '/creator/_tmp/' . $token . '.html')) cg_out(['success' => false, 'message' => 'Upload the HTML file again.']);
-    if (!is_array($curIn) || !count($curIn)) cg_out(['success' => false, 'message' => 'Pick at least one currency.']);
+    if (!is_array($curIn)) $curIn = [];
 
     $cur = [];
     foreach (array_slice($curIn, 0, 6) as $c) {
@@ -168,7 +182,7 @@ if ($action === 'publish') {
         $units = max(1, min(1000000, (int)($c['units'] ?? 100)));
         $cur[] = ['key' => $key, 'label' => mb_substr(trim($c['label'] ?? $key), 0, 24), 'price' => $price, 'units' => $units];
     }
-    if (!count($cur)) cg_out(['success' => false, 'message' => 'Pick at least one currency.']);
+    if (!count($cur)) $buyable = 0;   // 没有货币就不能卖
 
     $slug = cg_slug($name);
     $dirRel = 'creator/' . $slug;
@@ -181,9 +195,32 @@ if ($action === 'publish') {
     if ($img === '' || !preg_match('#^/creator/_assets/[A-Za-z0-9._-]+$#', $img)) $img = '';
 
     $st = $pdo->prepare("INSERT INTO creator_games (slug, name, img, dir, creator, currencies, buyable, plays, status, created_at)
-                         VALUES (?,?,?,?,?,?,?,0,'live',?)");
+                         VALUES (?,?,?,?,?,?,?,0,'pending',?)");
     $st->execute([$slug, $name, $img, $dirRel, $me, json_encode($cur, JSON_UNESCAPED_UNICODE), $buyable, time()]);
-    cg_out(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'slug' => $slug, 'url' => '/creator/' . $slug . '/']);
+    cg_out(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'slug' => $slug, 'status' => 'pending',
+            'url' => '/creator/' . $slug . '/',
+            'message' => 'Submitted for review — an admin will approve it shortly.']);
+}
+
+/* ---------------- admin review queue ---------------- */
+if ($action === 'pending') {
+    cg_require_admin($pdo, $me);
+    $rows = $pdo->query("SELECT * FROM creator_games WHERE status='pending' ORDER BY created_at ASC LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
+    cg_out(['success' => true, 'games' => array_map('cg_row_out', $rows), 'count' => count($rows)]);
+}
+
+if ($action === 'review') {
+    cg_require_admin($pdo, $me);
+    $id = (int)($_POST['id'] ?? 0);
+    $approve = (int)!empty($_POST['approve']);
+    $st = $pdo->prepare("SELECT * FROM creator_games WHERE id = ?");
+    $st->execute([$id]);
+    $g = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$g) cg_out(['success' => false, 'message' => 'Game not found.']);
+    $status = $approve ? 'live' : 'rejected';
+    $pdo->prepare("UPDATE creator_games SET status = ? WHERE id = ?")->execute([$status, $id]);
+    cg_out(['success' => true, 'status' => $status,
+            'message' => ($approve ? 'Approved and published: ' : 'Rejected: ') . $g['name']]);
 }
 
 /* ---------------- play counter ---------------- */

@@ -371,6 +371,24 @@ main{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:clamp(28
 .cgTile .cgName{padding:8px 9px 9px;font-size:11.5px;font-weight:800;display:block;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* wizard */
+.cgDrop{display:block;position:relative;min-height:168px;border:2px dashed rgba(255,255,255,.18);border-radius:16px;
+  background:rgba(255,255,255,.02);cursor:pointer;overflow:hidden;transition:border-color .2s,background .2s}
+.cgDrop:hover{border-color:rgba(200,242,80,.6);background:rgba(200,242,80,.05)}
+.cgDrop.small{min-height:104px}
+.cgDrop.filled{border-style:solid;border-color:rgba(110,231,183,.55)}
+.cgDrop .cgPrev{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.cgDrop.filled .cgPrev{display:block}
+.cgDrop.filled .cgDropInner{display:none}
+.cgDropInner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;text-align:center;padding:14px}
+.cgDropPlus{font-size:26px;line-height:1;color:rgba(255,255,255,.55);font-weight:300}
+.cgDropInner b{font-size:13px;font-weight:800}
+.cgDropInner em{font-style:normal;font-size:11px;color:#8b93a3}
+.cgDropInner em.cgDropOpt{color:#6ee7b7;opacity:.85}
+.cgFile{font-size:11.5px;color:#b9c0cc;margin-top:6px}
+.cgBadge{display:inline-block;font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;
+  padding:2px 7px;border-radius:100px;border:1px solid rgba(255,209,102,.5);color:#ffd166}
+
 .cgSteps{display:flex;gap:6px;padding:0 18px 10px}
 .cgStepDot{flex:1;height:4px;border-radius:100px;background:rgba(255,255,255,.1)}
 .cgStepDot.on{background:linear-gradient(90deg,#6ee7b7,#ffd166)}
@@ -4207,13 +4225,13 @@ function cgRender() {
     if (tc) tc.textContent = n;
 
     let html = '<div class="cgHead"><div><h3>Creator games</h3>' +
-        '<p>Made by players · ' + n + ' live' + (n ? '' : ' · be the first') + '</p></div>' +
+        '<p>Player-made games · ' + n + ' live · new uploads are reviewed by an admin</p></div>' +
         '<div class="cgSpacer"></div>' +
         '<button class="cgUp" onclick="cgOpenWizard()">＋ Upload game</button></div>';
 
     if (!n) {
         html += '<div class="cgEmpty"><b>No creator games yet</b>' +
-            '<span>Upload a single HTML file, pick which variables are currencies, and you are live. If you allow gem purchases you keep 70%.</span>' +
+            '<span>Upload one HTML file, optionally mark which variables are currencies, and submit it. An admin reviews it, then it appears here. If you allow gem purchases you keep 70%.</span>' +
             '<button class="cgUp" onclick="cgOpenWizard()">Upload the first game</button></div>';
         root.innerHTML = html;
         return;
@@ -4262,14 +4280,28 @@ function cgOpenWizard() {
     if (!isLoggedIn) return showLoginOverlay('Log in to upload a game.');
     CG_STATE = { step: 0, name: '', img: '', token: '', vars: [], picked: {} };
     document.getElementById('cgName').value = '';
-    document.getElementById('cgPrev').style.display = 'none';
+    document.getElementById('cgDrop').classList.remove('filled');
     document.getElementById('cgPrev').removeAttribute('src');
+    document.getElementById('cgFile').innerText = '';
+    document.getElementById('cgImgState').innerText = 'No image chosen yet.';
+    document.getElementById('cgHtmlDrop').classList.remove('filled');
     document.getElementById('cgHtmlNote').innerText = 'Single-file HTML game. We scan it for numeric variables you may want to sell.';
     document.getElementById('cgVars').innerHTML = '';
     document.getElementById('cgBuyable').checked = true;
     document.getElementById('cgSummary').innerText = '';
     cgPaintStep();
     document.getElementById('cgWizard').classList.add('open');
+}
+function cgClearImage(e) {
+    if (e) e.preventDefault();
+    CG_STATE.img = '';
+    const drop = document.getElementById('cgDrop');
+    drop.classList.remove('filled');
+    document.getElementById('cgPrev').removeAttribute('src');
+    document.getElementById('cgFile').innerText = '';
+    document.getElementById('cgImgState').innerText = 'No image chosen yet.';
+    document.getElementById('cgImg').value = '';
+    return false;
 }
 function cgCloseWizard() { document.getElementById('cgWizard').classList.remove('open'); }
 
@@ -4282,13 +4314,15 @@ function cgPaintStep() {
     document.getElementById('cgBack').style.visibility = st === 0 ? 'hidden' : 'visible';
     const next = document.getElementById('cgNext');
     next.innerText = st === 3 ? 'Publish' : 'Next';
-    next.disabled = (st === 1 && !CG_STATE.token) || (st === 2 && Object.keys(CG_STATE.picked).length === 0);
+    next.disabled = (st === 1 && !CG_STATE.token);
     if (st === 3) {
         const keys = Object.keys(CG_STATE.picked);
         const buyable = document.getElementById('cgBuyable').checked;
         document.getElementById('cgSummary').innerText =
-            (CG_STATE.name || '(no name)') + ' · ' + keys.length + ' currency var(s)' +
-            (buyable ? ' · sellable for gems (you keep 70%)' : ' · not for sale');
+            (CG_STATE.name || '(no name)') + ' · ' +
+            (keys.length ? keys.length + ' currency var(s)' : 'no currency (players cannot buy anything)') +
+            (keys.length && buyable ? ' · sellable for gems (you keep 70%)' : '') +
+            ' · needs admin approval';
     }
 }
 
@@ -4314,10 +4348,14 @@ async function cgPickImage(input) {
     try {
         const r = await fetch('creator_api.php', { method: 'POST', body: fd });
         const j = await r.json();
-        if (!j.success) { cgToast(j.message || 'Upload failed'); return; }
+        if (!j.success) { cgToast(j.message || 'Cover upload failed'); return; }
         CG_STATE.img = j.url;
         const prev = document.getElementById('cgPrev');
-        prev.src = j.url; prev.style.display = 'block';
+        prev.src = j.url;
+        document.getElementById('cgDrop').classList.add('filled');
+        const kb = Math.max(1, Math.round(f.size / 1024));
+        document.getElementById('cgFile').innerText = f.name + ' · ' + kb + ' KB';
+        document.getElementById('cgImgState').innerHTML = '✅ Cover ready. <a href="#" onclick="cgClearImage(event)">Remove</a>';
         cgToast('Cover uploaded');
     } catch (e) { cgToast('Upload failed'); }
 }
@@ -4377,7 +4415,6 @@ function cgToggleVar(cb) {
 
 async function cgPublish() {
     const cur = Object.values(CG_STATE.picked).map(c => ({ key: c.key, label: c.key, units: c.units, price: c.price }));
-    if (!cur.length) { cgToast('Pick at least one currency.'); return; }
     document.getElementById('cgNext').disabled = true;
     const r = await cgApi('publish', {
         name: CG_STATE.name,
@@ -4389,7 +4426,7 @@ async function cgPublish() {
     document.getElementById('cgNext').disabled = false;
     if (!r.success) { cgToast(r.message || 'Publish failed'); return; }
     cgCloseWizard();
-    cgToast('🎉 Published! Your game is live.');
+    cgToast('📨 ' + (r.message || 'Submitted for review.'));
     CG_LOADED = false;
     await cgLoad(true);
 }
@@ -4954,32 +4991,50 @@ setCatalogMode('rec');
     <div class="cgSteps"><i class="cgStepDot on" data-d="0"></i><i class="cgStepDot" data-d="1"></i><i class="cgStepDot" data-d="2"></i><i class="cgStepDot" data-d="3"></i></div>
     <div class="cgBody">
       <div data-step="0">
-        <div class="cgLabel">Step 1 · Name &amp; cover</div>
+        <div class="cgLabel">Step 1 of 4 · Name &amp; cover image</div>
         <div style="height:8px"></div>
-        <input class="cgIn" id="cgName" placeholder="Game name (max 60)" maxlength="60">
-        <div style="height:10px"></div>
-        <label class="cgLabel" for="cgImg">Cover image (optional)</label>
+        <input class="cgIn" id="cgName" placeholder="Game name (max 60 characters)" maxlength="60">
+        <div style="height:14px"></div>
+
+        <div class="cgLabel">Cover image</div>
         <div style="height:6px"></div>
-        <input type="file" id="cgImg" accept="image/*" onchange="cgPickImage(this)" style="font-size:12px">
-        <img class="cgPrev" id="cgPrev">
-        <div class="cgHint">PNG / JPG / WebP, up to 4 MB. Shown on the Creator Games shelf.</div>
+        <label class="cgDrop" id="cgDrop" for="cgImg">
+          <img id="cgPrev" class="cgPrev" alt="">
+          <span class="cgDropInner" id="cgDropInner">
+            <span class="cgDropPlus">+</span>
+            <b>Click to choose a cover image</b>
+            <em>PNG, JPG or WebP · up to 4 MB · about 640 × 400 looks best</em>
+            <em class="cgDropOpt">Optional — you can publish without one</em>
+          </span>
+        </label>
+        <input type="file" id="cgImg" accept="image/*" onchange="cgPickImage(this)" style="display:none">
+        <div class="cgFile" id="cgFile"></div>
+        <div class="cgHint" id="cgImgState">No image chosen yet.</div>
       </div>
 
       <div data-step="1" style="display:none">
-        <div class="cgLabel">Step 2 · HTML file</div>
+        <div class="cgLabel">Step 2 of 4 · HTML game file</div>
         <div style="height:8px"></div>
-        <input type="file" id="cgHtml" accept=".html,.htm,text/html" onchange="cgPickHtml(this)" style="font-size:12px">
-        <div class="cgHint" id="cgHtmlNote">Single-file HTML game. We scan it for numeric variables you may want to sell.</div>
+        <label class="cgDrop small" id="cgHtmlDrop" for="cgHtml">
+          <span class="cgDropInner">
+            <span class="cgDropPlus">+</span>
+            <b>Click to choose your .html file</b>
+            <em>One self-contained HTML file · up to 12 MB</em>
+          </span>
+        </label>
+        <input type="file" id="cgHtml" accept=".html,.htm,text/html" onchange="cgPickHtml(this)" style="display:none">
+        <div class="cgHint" id="cgHtmlNote">We scan the file and list numeric variables you may want to sell as currency.</div>
       </div>
 
       <div data-step="2" style="display:none">
-        <div class="cgLabel">Step 3 · Pick the currencies</div>
-        <div class="cgHint">Tick the variables players can buy. Set the pack size and the price in gems.</div>
+        <div class="cgLabel">Step 3 of 4 · Currencies (optional)</div>
+        <div class="cgHint">Tick the variables players may buy, then set the pack size and price in gems.
+        Leave everything unticked if your game has no currency — you can publish anyway.</div>
         <div id="cgVars" style="display:flex;flex-direction:column;gap:8px"></div>
       </div>
 
       <div data-step="3" style="display:none">
-        <div class="cgLabel">Step 4 · Sell for gems?</div>
+        <div class="cgLabel">Step 4 of 4 · Sell for gems?</div>
         <div style="height:6px"></div>
         <label class="cgVar" style="cursor:pointer">
           <input type="checkbox" id="cgBuyable" checked>
@@ -5024,6 +5079,7 @@ setCatalogMode('rec');
     <button class="apTab active" data-tab="admins" onclick="apTab('admins')">Admins</button>
     <button class="apTab" data-tab="bans" onclick="apTab('bans')">Bans</button>
     <button class="apTab" data-tab="mail" onclick="apTab('mail')">Mail</button>
+    <button class="apTab" data-tab="review" onclick="apTab('review')">Review</button>
   </div>
 
   <div class="apBody" data-panel="admins">
@@ -5050,6 +5106,12 @@ setCatalogMode('rec');
     <button class="apBtn danger" onclick="apBan()">Ban (max 7 days)</button>
     <div id="apBanList"></div>
     <div class="apMsg" id="apMsgBans"></div>
+  </div>
+
+  <div class="apBody hide" data-panel="review">
+    <div class="apHint">Creator uploads wait here until you approve them. Preview opens the game in the player.</div>
+    <div id="apReviewList"></div>
+    <div class="apMsg" id="apMsgReview"></div>
   </div>
 
   <div class="apBody hide" data-panel="mail">
@@ -5137,6 +5199,7 @@ setCatalogMode('rec');
         document.querySelectorAll('.apBody').forEach(b => b.classList.toggle('hide', b.dataset.panel !== tab));
         if (tab === 'admins') apLoadAdmins();
         if (tab === 'bans') apLoadBans();
+        if (tab === 'review') apLoadReview();
     };
     window.apToggleReward = () => {
         const t = document.getElementById('apRewardType').value;
@@ -5214,6 +5277,51 @@ setCatalogMode('rec');
         if (r.success) apLoadBans();
     };
 
+    async function cgAdmin(action, data) {
+        const fd = new FormData();
+        fd.append('action', action);
+        for (const k in (data || {})) fd.append(k, data[k]);
+        try { const r = await fetch('creator_api.php', { method: 'POST', body: fd }); return await r.json(); }
+        catch (e) { return { success: false, message: 'Network error' }; }
+    }
+
+    window.apLoadReview = async function () {
+        const box = document.getElementById('apReviewList');
+        const r = await cgAdmin('pending');
+        if (!r.success) { box.innerHTML = '<div class="apEmpty">' + esc(r.message || 'Failed to load') + '</div>'; return; }
+        if (!r.games.length) { box.innerHTML = '<div class="apEmpty">Nothing waiting for review</div>'; return; }
+        box.innerHTML = r.games.map(g =>
+            '<div class="apRow" style="flex-wrap:wrap;gap:8px">' +
+            '<span class="nm">' + esc(g.name) + '</span>' +
+            '<span class="tag">' + esc(g.creator) + '</span>' +
+            '<button class="apBtn" onclick="apPreviewCreator(' + g.id + ')">Preview</button>' +
+            '<button class="apBtn go" onclick="apReviewGame(' + g.id + ',1)">Approve</button>' +
+            '<button class="apBtn danger" onclick="apReviewGame(' + g.id + ',0)">Reject</button>' +
+            '</div>' +
+            (g.currencies && g.currencies.length
+                ? '<div class="apHint" style="padding:0 4px 6px">Sells: ' +
+                  g.currencies.map(c => esc(c.key) + ' · ' + c.units + ' for 💎' + c.price).join(', ') + '</div>'
+                : '<div class="apHint" style="padding:0 4px 6px">No currency for sale</div>')
+        ).join('');
+    };
+
+    window.apPreviewCreator = async function (id) {
+        const r = await cgAdmin('pending');
+        const g = (r.games || []).find(x => x.id === id);
+        if (!g) return;
+        closeAdminPanelForGame();
+        openGame(g.url, 'PREVIEW · ' + g.name);
+    };
+
+    window.apReviewGame = async function (id, approve) {
+        const r = await cgAdmin('review', { id: id, approve: approve });
+        document.getElementById('apMsgReview').className = 'apMsg ' + (r.success ? 'ok' : 'bad');
+        document.getElementById('apMsgReview').textContent = r.message || '';
+        clearTimeout(window._apRvT);
+        window._apRvT = setTimeout(() => { document.getElementById('apMsgReview').className = 'apMsg'; }, 4000);
+        if (r.success) apLoadReview();
+    };
+
     window.apSendMail = async function () {
         const title = document.getElementById('apMailTitle').value.trim() || 'Message';
         const body = document.getElementById('apMailBody').value.trim();
@@ -5253,6 +5361,11 @@ setCatalogMode('rec');
         });
         sync();
     })();
+
+    window.closeAdminPanelForGame = function () {
+        const p = document.getElementById('adminPanel');
+        if (p) p.classList.remove('open');
+    };
 
     /* ---- boot ---- */
     (async function boot() {
