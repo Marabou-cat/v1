@@ -330,6 +330,86 @@ main{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:clamp(28
 
 
 
+
+/* ---------- CREATOR GAMES ---------- */
+#creatorShowcase{display:none}
+.cgHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 16px}
+.cgHead h3{margin:0;font-size:18px;font-weight:900;letter-spacing:-.01em}
+.cgHead p{margin:0;font-size:12px;color:var(--ink-2)}
+.cgHead .cgSpacer{flex:1}
+.cgUp{border:0;border-radius:12px;padding:11px 16px;font:inherit;font-size:13px;font-weight:900;cursor:pointer;
+  color:#0d0f08;background:linear-gradient(100deg,var(--lime),#e6ff9e);box-shadow:0 14px 30px -16px rgba(200,242,80,.8)}
+.cgUp:hover{transform:translateY(-2px)}
+.cgHero{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.cgCard{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line-2);background:#12131a;
+  min-height:168px;display:flex;flex-direction:column}
+.cgCard.big{grid-column:span 2;grid-row:span 2;min-height:348px}
+.cgPlay{flex:1;display:flex;flex-direction:column;justify-content:flex-end;border:0;background:transparent;cursor:pointer;
+  padding:0;text-align:left;color:inherit;font:inherit;position:relative;min-height:0}
+.cgArt{position:absolute;inset:0;background:linear-gradient(140deg,#1d2230,#0d1017)}
+.cgArt img{width:100%;height:100%;object-fit:cover;display:block;opacity:.92;transition:transform .35s ease,opacity .3s}
+.cgPlay:hover .cgArt img{transform:scale(1.05);opacity:1}
+.cgArt .cgPh{position:absolute;inset:0;display:grid;place-items:center;font-size:44px;opacity:.5}
+.cgScrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,10,14,0) 35%,rgba(8,10,14,.92))}
+.cgMeta{position:relative;padding:12px 13px 13px;display:flex;flex-direction:column;gap:3px}
+.cgName{font-size:14px;font-weight:900;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.cgCard.big .cgName{font-size:19px}
+.cgBy{font-size:10.5px;color:#b9c0cc;font-weight:700;letter-spacing:.02em}
+.cgShopBtn{position:absolute;top:9px;right:9px;z-index:3;border:0;border-radius:100px;padding:7px 11px;font:inherit;
+  font-size:11px;font-weight:900;cursor:pointer;color:#0d0f08;background:linear-gradient(120deg,#7fe3ff,#b8a0ff);
+  box-shadow:0 10px 22px -12px rgba(127,227,255,.9)}
+.cgShopBtn:hover{filter:brightness(1.08)}
+.cgEmpty{border:1px dashed var(--line-2);border-radius:18px;padding:34px 18px;text-align:center;display:flex;
+  flex-direction:column;align-items:center;gap:10px;background:rgba(255,255,255,.02)}
+.cgEmpty b{font-size:15px}
+.cgEmpty span{font-size:12.5px;color:var(--ink-2);max-width:420px;line-height:1.6}
+.cgStripWrap{margin-bottom:18px}
+.cgTile{border-radius:14px;overflow:hidden;border:1px solid var(--line-2);background:#12131a;cursor:pointer;
+  padding:0;text-align:left;color:inherit;font:inherit;position:relative;flex:0 0 auto;width:150px}
+.cgTile .cgArt{position:relative;height:96px}
+.cgTile .cgArt .cgPh{font-size:30px}
+.cgTile .cgName{padding:8px 9px 9px;font-size:11.5px;font-weight:800;display:block;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* wizard */
+.cgSteps{display:flex;gap:6px;padding:0 18px 10px}
+.cgStepDot{flex:1;height:4px;border-radius:100px;background:rgba(255,255,255,.1)}
+.cgStepDot.on{background:linear-gradient(90deg,#6ee7b7,#ffd166)}
+.cgBody{padding:4px 18px 18px;display:flex;flex-direction:column;gap:12px;max-height:62vh;overflow:auto}
+.cgLabel{font-size:10.5px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#8b93a3}
+.cgIn,.cgSel{width:100%;background:#0e0e15;border:1px solid var(--line-2);color:var(--ink);font:inherit;font-size:13px;
+  padding:11px 12px;border-radius:11px;outline:none;box-sizing:border-box}
+.cgIn:focus{border-color:var(--lime)}
+.cgRow{display:flex;gap:10px;align-items:center}
+.cgHint{font-size:11px;color:#8b93a3;line-height:1.55}
+.cgVar{border:1px solid var(--line-2);border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.02)}
+.cgVar.picked{border-color:rgba(110,231,183,.6);background:rgba(110,231,183,.08)}
+.cgVar input[type=checkbox]{width:17px;height:17px;accent-color:#6ee7b7;flex:0 0 auto}
+.cgVar .kv{flex:1;min-width:0}
+.cgVar .k{font-family:ui-monospace,monospace;font-size:12.5px;font-weight:800}
+.cgVar .i{font-size:10.5px;color:#8b93a3}
+.cgVar .num{width:74px;background:#0e0e15;border:1px solid var(--line-2);color:var(--ink);border-radius:9px;
+  padding:7px 8px;font:inherit;font-size:12px;text-align:center}
+.cgPrev{width:100%;height:140px;border-radius:14px;border:1px solid var(--line-2);object-fit:cover;display:none}
+.cgFoot{display:flex;gap:10px;padding:0 18px 18px}
+.cgFoot .cgSpacer{flex:1}
+.cgBtn{border:1px solid var(--line-2);background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:800;
+  padding:11px 16px;border-radius:11px;cursor:pointer}
+.cgBtn.go{background:linear-gradient(100deg,var(--lime),#e6ff9e);color:#0d0f08;border-color:transparent}
+.cgBtn:disabled{opacity:.45;cursor:not-allowed}
+.cgShopRow{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid var(--line-2);border-radius:12px}
+.cgShopRow .nm{flex:1;font-weight:800;font-size:13px}
+.cgShopRow .pr{font-size:12px;font-weight:900;color:#7fe3ff;white-space:nowrap}
+.cgToast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);z-index:99999;padding:12px 18px;
+  border-radius:12px;background:#14161f;border:1px solid var(--line-2);font-size:13px;font-weight:800;opacity:0;
+  transition:all .25s ease;pointer-events:none}
+.cgToast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(max-width:760px){
+  .cgHero{grid-template-columns:repeat(2,1fr)}
+  .cgCard.big{grid-column:span 2;grid-row:span 1;min-height:210px}
+  .cgCard{min-height:150px}
+  .cgTile{width:132px}
+}
+
 /* ---------- CHRISTMAS EVENT ---------- */
 .xmasBanner{display:flex;align-items:center;gap:12px;width:100%;max-width:520px;margin-top:18px;padding:12px 16px;
   border-radius:16px;cursor:pointer;text-align:left;font:inherit;color:inherit;
@@ -1341,6 +1421,7 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
         <div class="catTabs" id="catTabs" role="tablist" aria-label="Game catalog view">
           <button class="catTab active" data-mode="rec" role="tab" aria-selected="true" onclick="setCatalogMode('rec')">✨ Recommended</button>
           <button class="catTab" data-mode="all" role="tab" aria-selected="false" onclick="setCatalogMode('all')">All games<span class="n" id="tabAllCount"></span></button>
+          <button class="catTab" data-mode="creator" role="tab" aria-selected="false" onclick="setCatalogMode('creator')">Creator games<span class="n" id="tabCreatorCount"></span></button>
         </div>
       </div>
       <div class="tools" id="libTools">
@@ -1359,6 +1440,7 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
       </div>
     </div>
     <div id="recShowcase" class="recShowcase"></div>
+    <div id="creatorShowcase"></div>
     <div class="gamesGrid" id="gamesGrid"></div>
   </section>
 </main>
@@ -4014,7 +4096,7 @@ document.getElementById('recShowcase').addEventListener('click', e => {
 let CATALOG_MODE = 'rec';
 window.CATALOG_MODE = 'rec';
 function setCatalogMode(mode) {
-    CATALOG_MODE = (mode === 'all') ? 'all' : 'rec';
+    CATALOG_MODE = (mode === 'all' || mode === 'creator') ? mode : 'rec';
     window.CATALOG_MODE = CATALOG_MODE;
     document.querySelectorAll('.catTab').forEach(t => {
         const on = t.dataset.mode === CATALOG_MODE;
@@ -4027,6 +4109,18 @@ function setCatalogMode(mode) {
     const sortWrap = document.querySelector('.select-wrap');
     const favBtn = document.getElementById('favTabBtn');
 
+    const cshow = document.getElementById('creatorShowcase');
+    if (CATALOG_MODE === 'creator') {
+        show.style.display = 'none';
+        grid.style.display = 'none';
+        if (more) more.style.display = 'none';
+        if (sortWrap) sortWrap.style.display = 'none';
+        if (favBtn) favBtn.style.display = 'none';
+        cshow.style.display = 'block';
+        cgLoad();
+        return;
+    }
+    if (cshow) cshow.style.display = 'none';
     if (CATALOG_MODE === 'rec') {
         if (!show.dataset.built) { buildRecommended(); show.dataset.built = '1'; }
         show.style.display = '';
@@ -4046,10 +4140,297 @@ function setCatalogMode(mode) {
 
 document.getElementById('searchInput').oninput = (e) => {
     const v = e.target.value;
-    if (CATALOG_MODE === 'rec' && v) { setCatalogMode('all'); return; }
+    if (CATALOG_MODE !== 'all' && v) { setCatalogMode('all'); return; }
     if (CATALOG_MODE === 'all') renderGrid(v);
 };
 document.getElementById('tabAllCount').textContent = GAMES.length;
+
+/* ======================= CREATOR GAMES ======================= */
+let CG_GAMES = [];
+let CG_LOADED = false;
+let CG_STATE = { step: 0, name: '', img: '', token: '', vars: [], picked: {} };
+
+function cgToast(msg) {
+    const t = document.getElementById('cgToast');
+    if (!t) return;
+    t.innerText = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function cgEsc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function cgApi(action, data) {
+    const fd = new FormData();
+    fd.append('action', action);
+    for (const k in (data || {})) if (data[k] !== undefined && data[k] !== null) fd.append(k, data[k]);
+    try {
+        const r = await fetch('creator_api.php', { method: 'POST', body: fd });
+        return await r.json();
+    } catch (e) { return { success: false, message: 'Network error' }; }
+}
+
+function cgCardHTML(g, big) {
+    const img = g.img
+        ? '<img src="' + cgEsc(g.img) + '" alt="" loading="lazy">'
+        : '<span class="cgPh">🎮</span>';
+    const shop = (g.buyable && g.currencies && g.currencies.length)
+        ? '<button class="cgShopBtn" data-shop="' + g.id + '">💎 Shop</button>' : '';
+    return '<div class="cgCard' + (big ? ' big' : '') + '">' + shop +
+        '<button class="cgPlay" data-f="' + cgEsc(g.url) + '" data-n="' + cgEsc(g.name) + '" data-id="' + g.id + '" title="' + cgEsc(g.name) + '">' +
+        '<span class="cgArt">' + img + '<span class="cgScrim"></span></span>' +
+        '<span class="cgMeta"><span class="cgName">' + cgEsc(g.name) + '</span>' +
+        '<span class="cgBy">by ' + cgEsc(g.creator) + ' · ' + (g.plays || 0) + ' plays</span></span>' +
+        '</button></div>';
+}
+
+function cgTileHTML(g) {
+    const img = g.img ? '<img src="' + cgEsc(g.img) + '" alt="" loading="lazy">' : '<span class="cgPh">🎮</span>';
+    return '<button class="cgTile" data-f="' + cgEsc(g.url) + '" data-n="' + cgEsc(g.name) + '" data-id="' + g.id + '" title="' + cgEsc(g.name) + '">' +
+        '<span class="cgArt">' + img + '</span><span class="cgName">' + cgEsc(g.name) + '</span></button>';
+}
+
+function cgShuffle(a) {
+    const r = a.slice();
+    for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
+    return r;
+}
+
+function cgRender() {
+    const root = document.getElementById('creatorShowcase');
+    if (!root) return;
+    const n = CG_GAMES.length;
+    const tc = document.getElementById('tabCreatorCount');
+    if (tc) tc.textContent = n;
+
+    let html = '<div class="cgHead"><div><h3>Creator games</h3>' +
+        '<p>Made by players · ' + n + ' live' + (n ? '' : ' · be the first') + '</p></div>' +
+        '<div class="cgSpacer"></div>' +
+        '<button class="cgUp" onclick="cgOpenWizard()">＋ Upload game</button></div>';
+
+    if (!n) {
+        html += '<div class="cgEmpty"><b>No creator games yet</b>' +
+            '<span>Upload a single HTML file, pick which variables are currencies, and you are live. If you allow gem purchases you keep 70%.</span>' +
+            '<button class="cgUp" onclick="cgOpenWizard()">Upload the first game</button></div>';
+        root.innerHTML = html;
+        return;
+    }
+
+    const shuffled = cgShuffle(CG_GAMES);
+    const heroCount = Math.min(shuffled.length, 4);
+    const heroes = shuffled.slice(0, heroCount);
+    html += '<div class="cgHero">' + heroes.map((g, i) => cgCardHTML(g, i === 0 && n >= 4)).join('') + '</div>';
+
+    // 只有游戏够多才开传送带（少的时候直接不放，避免空转）
+    if (n >= 8) {
+        const rest = shuffled.slice(heroCount);
+        const setHTML = rest.map(cgTileHTML).join('');
+        html += '<div class="cgStripWrap"><div class="recBlockHead"><h3>Fresh from creators</h3>' +
+            '<span>auto-scroll · hover to pause</span></div>' +
+            '<div class="recStrip"><div class="track" id="cgTrack"></div></div></div>';
+        root.innerHTML = html;
+        const track = document.getElementById('cgTrack');
+        track.innerHTML = setHTML;
+        balanceStrip(track.parentElement, track, setHTML, rest.length);
+    } else {
+        root.innerHTML = html;
+    }
+}
+
+async function cgLoad(force) {
+    if (CG_LOADED && !force) { cgRender(); return; }
+    const r = await cgApi('list');
+    if (r && r.success) { CG_GAMES = r.games || []; CG_LOADED = true; }
+    cgRender();
+}
+
+document.getElementById('creatorShowcase').addEventListener('click', e => {
+    const sh = e.target.closest('[data-shop]');
+    if (sh) { e.stopPropagation(); cgOpenShop(parseInt(sh.dataset.shop, 10)); return; }
+    const tile = e.target.closest('[data-f]');
+    if (!tile) return;
+    const id = parseInt(tile.dataset.id || '0', 10);
+    if (id) cgApi('play', { id: id });
+    openGame(tile.dataset.f, tile.dataset.n || '');
+});
+
+/* ---------------- upload wizard ---------------- */
+function cgOpenWizard() {
+    if (!isLoggedIn) return showLoginOverlay('Log in to upload a game.');
+    CG_STATE = { step: 0, name: '', img: '', token: '', vars: [], picked: {} };
+    document.getElementById('cgName').value = '';
+    document.getElementById('cgPrev').style.display = 'none';
+    document.getElementById('cgPrev').removeAttribute('src');
+    document.getElementById('cgHtmlNote').innerText = 'Single-file HTML game. We scan it for numeric variables you may want to sell.';
+    document.getElementById('cgVars').innerHTML = '';
+    document.getElementById('cgBuyable').checked = true;
+    document.getElementById('cgSummary').innerText = '';
+    cgPaintStep();
+    document.getElementById('cgWizard').classList.add('open');
+}
+function cgCloseWizard() { document.getElementById('cgWizard').classList.remove('open'); }
+
+function cgPaintStep() {
+    const st = CG_STATE.step;
+    document.querySelectorAll('#cgWizard [data-step]').forEach(el => {
+        el.style.display = (parseInt(el.dataset.step, 10) === st) ? '' : 'none';
+    });
+    document.querySelectorAll('#cgWizard .cgStepDot').forEach((el, i) => el.classList.toggle('on', i <= st));
+    document.getElementById('cgBack').style.visibility = st === 0 ? 'hidden' : 'visible';
+    const next = document.getElementById('cgNext');
+    next.innerText = st === 3 ? 'Publish' : 'Next';
+    next.disabled = (st === 1 && !CG_STATE.token) || (st === 2 && Object.keys(CG_STATE.picked).length === 0);
+    if (st === 3) {
+        const keys = Object.keys(CG_STATE.picked);
+        const buyable = document.getElementById('cgBuyable').checked;
+        document.getElementById('cgSummary').innerText =
+            (CG_STATE.name || '(no name)') + ' · ' + keys.length + ' currency var(s)' +
+            (buyable ? ' · sellable for gems (you keep 70%)' : ' · not for sale');
+    }
+}
+
+function cgStep(d) {
+    const st = CG_STATE.step;
+    if (st === 0 && d > 0) {
+        const nm = document.getElementById('cgName').value.trim();
+        if (!nm) { cgToast('Give your game a name.'); return; }
+        CG_STATE.name = nm;
+    }
+    if (st === 3 && d > 0) { cgPublish(); return; }
+    CG_STATE.step = Math.max(0, Math.min(3, st + d));
+    cgPaintStep();
+}
+
+async function cgPickImage(input) {
+    const f = input.files && input.files[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.append('action', 'upload_image');
+    fd.append('image', f, f.name);
+    cgToast('Uploading cover…');
+    try {
+        const r = await fetch('creator_api.php', { method: 'POST', body: fd });
+        const j = await r.json();
+        if (!j.success) { cgToast(j.message || 'Upload failed'); return; }
+        CG_STATE.img = j.url;
+        const prev = document.getElementById('cgPrev');
+        prev.src = j.url; prev.style.display = 'block';
+        cgToast('Cover uploaded');
+    } catch (e) { cgToast('Upload failed'); }
+}
+
+async function cgPickHtml(input) {
+    const f = input.files && input.files[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.append('action', 'upload_html');
+    fd.append('html', f, f.name);
+    cgToast('Scanning your file…');
+    try {
+        const r = await fetch('creator_api.php', { method: 'POST', body: fd });
+        const j = await r.json();
+        if (!j.success) { cgToast(j.message || 'Upload failed'); return; }
+        CG_STATE.token = j.token;
+        CG_STATE.vars = j.vars || [];
+        document.getElementById('cgHtmlNote').innerText =
+            'Uploaded ' + Math.round(j.bytes / 1024) + ' KB · found ' + CG_STATE.vars.length + ' numeric variable(s).';
+        cgPaintVars();
+        cgPaintStep();
+    } catch (e) { cgToast('Upload failed'); }
+}
+
+function cgPaintVars() {
+    const box = document.getElementById('cgVars');
+    if (!CG_STATE.vars.length) {
+        box.innerHTML = '<div class="cgHint">No numeric variables found. You can still publish the game without selling currency.</div>';
+        return;
+    }
+    box.innerHTML = CG_STATE.vars.map((v, i) => {
+        const on = CG_STATE.picked[v.key];
+        return '<label class="cgVar ' + (on ? 'picked' : '') + '" data-var="' + cgEsc(v.key) + '">' +
+            '<input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="cgToggleVar(this)" data-key="' + cgEsc(v.key) + '">' +
+            '<span class="kv"><span class="k">' + cgEsc(v.key) + '</span>' +
+            '<span class="i">starts at ' + cgEsc(v.init) + ' · ' + (v.kind === 'property' ? 'object property' : 'variable') + '</span></span>' +
+            '<span class="i">pack</span><input class="num" type="number" min="1" value="' + (CG_STATE.picked[v.key]?.units || 100) + '" data-units="' + cgEsc(v.key) + '">' +
+            '<span class="i">gems</span><input class="num" type="number" min="1" value="' + (CG_STATE.picked[v.key]?.price || 25) + '" data-price="' + cgEsc(v.key) + '">' +
+            '</label>';
+    }).join('');
+}
+
+function cgToggleVar(cb) {
+    const key = cb.dataset.key;
+    const row = cb.closest('.cgVar');
+    if (cb.checked) {
+        const units = parseInt(row.querySelector('[data-units]').value, 10) || 100;
+        const price = parseInt(row.querySelector('[data-price]').value, 10) || 25;
+        CG_STATE.picked[key] = { key: key, units: units, price: price };
+        row.classList.add('picked');
+    } else {
+        delete CG_STATE.picked[key];
+        row.classList.remove('picked');
+    }
+    cgPaintStep();
+}
+
+async function cgPublish() {
+    const cur = Object.values(CG_STATE.picked).map(c => ({ key: c.key, label: c.key, units: c.units, price: c.price }));
+    if (!cur.length) { cgToast('Pick at least one currency.'); return; }
+    document.getElementById('cgNext').disabled = true;
+    const r = await cgApi('publish', {
+        name: CG_STATE.name,
+        img: CG_STATE.img,
+        token: CG_STATE.token,
+        buyable: document.getElementById('cgBuyable').checked ? 1 : 0,
+        currencies: JSON.stringify(cur),
+    });
+    document.getElementById('cgNext').disabled = false;
+    if (!r.success) { cgToast(r.message || 'Publish failed'); return; }
+    cgCloseWizard();
+    cgToast('🎉 Published! Your game is live.');
+    CG_LOADED = false;
+    await cgLoad(true);
+}
+
+/* ---------------- gem shop ---------------- */
+let CG_SHOP = null;
+function cgOpenShop(id) {
+    const g = CG_GAMES.find(x => x.id === id);
+    if (!g) return;
+    if (!isLoggedIn) return showLoginOverlay('Log in to buy with gems.');
+    if (g.creator === (localStorage.getItem('schoolExamsSavedUser') || '')) { cgToast('This is your own game.'); return; }
+    CG_SHOP = g;
+    document.getElementById('cgShopGame').innerText = g.name;
+    document.getElementById('cgShopBody').innerHTML = (g.currencies || []).map(c =>
+        '<div class="cgShopRow"><span class="nm">' + cgEsc(c.label || c.key) + '<br>' +
+        '<span class="i" style="font-size:10.5px;color:#8b93a3">' + c.units + ' ' + cgEsc(c.key) + '</span></span>' +
+        '<span class="pr">💎 ' + c.price + '</span>' +
+        '<button class="cgBtn go" data-buy="' + cgEsc(c.key) + '">Buy</button></div>'
+    ).join('') || '<div class="cgHint">Nothing for sale.</div>';
+    document.getElementById('cgShop').classList.add('open');
+}
+function cgCloseShop() { document.getElementById('cgShop').classList.remove('open'); }
+
+document.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-buy]');
+    if (!btn || !CG_SHOP) return;
+    btn.disabled = true;
+    const r = await cgApi('buy', { id: CG_SHOP.id, key: btn.dataset.buy });
+    btn.disabled = false;
+    if (!r.success) { cgToast(r.message || 'Purchase failed'); return; }
+    cgToast(r.message + ' · creator got ' + r.creator_cut + ' gems');
+    // 同步本地钱包显示
+    if (typeof gameState !== 'undefined' && gameState) {
+        gameState.gems = Math.max(0, (gameState.gems || 0) - (r.paid || 0));
+        if (typeof updateStatsUI === 'function') updateStatsUI();
+    }
+});
+
+// 页面加载时预取数量（让 tab 上有数字）
+setTimeout(() => { cgApi('list').then(r => { if (r && r.success) { CG_GAMES = r.games || []; CG_LOADED = true; const tc = document.getElementById('tabCreatorCount'); if (tc) tc.textContent = CG_GAMES.length; } }); }, 900);
+
 // 默认进推荐视图：先不渲染 648 格网格（省掉上百张首屏图片请求），切到 All 时再画
 document.getElementById('searchInput').placeholder = `Search ${GAMES.length} games...`;
 setCatalogMode('rec');
@@ -4561,6 +4942,73 @@ setCatalogMode('rec');
     </div>
   </div>
 </div>
+
+
+<!-- ============ CREATOR GAMES: WIZARD / SHOP ============ -->
+<div class="overlay modal" id="cgWizard">
+  <div class="modal-card" style="max-width:620px">
+    <div class="overlay-bar">
+      <div class="bar-title accent-mint">Upload your game</div>
+      <button class="btn-close icon-only" onclick="cgCloseWizard()">✕</button>
+    </div>
+    <div class="cgSteps"><i class="cgStepDot on" data-d="0"></i><i class="cgStepDot" data-d="1"></i><i class="cgStepDot" data-d="2"></i><i class="cgStepDot" data-d="3"></i></div>
+    <div class="cgBody">
+      <div data-step="0">
+        <div class="cgLabel">Step 1 · Name &amp; cover</div>
+        <div style="height:8px"></div>
+        <input class="cgIn" id="cgName" placeholder="Game name (max 60)" maxlength="60">
+        <div style="height:10px"></div>
+        <label class="cgLabel" for="cgImg">Cover image (optional)</label>
+        <div style="height:6px"></div>
+        <input type="file" id="cgImg" accept="image/*" onchange="cgPickImage(this)" style="font-size:12px">
+        <img class="cgPrev" id="cgPrev">
+        <div class="cgHint">PNG / JPG / WebP, up to 4 MB. Shown on the Creator Games shelf.</div>
+      </div>
+
+      <div data-step="1" style="display:none">
+        <div class="cgLabel">Step 2 · HTML file</div>
+        <div style="height:8px"></div>
+        <input type="file" id="cgHtml" accept=".html,.htm,text/html" onchange="cgPickHtml(this)" style="font-size:12px">
+        <div class="cgHint" id="cgHtmlNote">Single-file HTML game. We scan it for numeric variables you may want to sell.</div>
+      </div>
+
+      <div data-step="2" style="display:none">
+        <div class="cgLabel">Step 3 · Pick the currencies</div>
+        <div class="cgHint">Tick the variables players can buy. Set the pack size and the price in gems.</div>
+        <div id="cgVars" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+
+      <div data-step="3" style="display:none">
+        <div class="cgLabel">Step 4 · Sell for gems?</div>
+        <div style="height:6px"></div>
+        <label class="cgVar" style="cursor:pointer">
+          <input type="checkbox" id="cgBuyable" checked>
+          <span class="kv"><span class="k">Allow other players to buy these currencies with gems</span>
+          <span class="i">You receive <b>70%</b> of every gem purchase; the platform keeps 30%.</span></span>
+        </label>
+        <div class="cgHint" id="cgSummary"></div>
+      </div>
+    </div>
+    <div class="cgFoot">
+      <button class="cgBtn" id="cgBack" onclick="cgStep(-1)">Back</button>
+      <div class="cgSpacer"></div>
+      <button class="cgBtn go" id="cgNext" onclick="cgStep(1)">Next</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay modal" id="cgShop">
+  <div class="modal-card" style="max-width:460px">
+    <div class="overlay-bar">
+      <div class="bar-title accent-mint">Creator shop · <span id="cgShopGame"></span></div>
+      <button class="btn-close icon-only" onclick="cgCloseShop()">✕</button>
+    </div>
+    <div class="cgBody" id="cgShopBody"></div>
+    <div class="cgHint" style="padding:0 18px 18px">The creator receives 70% of every purchase.</div>
+  </div>
+</div>
+
+<div class="cgToast" id="cgToast"></div>
 
 <!-- ============ ADMIN ============ -->
 <button id="adminFab" type="button" title="Admin panel">
