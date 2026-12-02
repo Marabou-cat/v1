@@ -222,6 +222,50 @@ if ($action === 'publish') {
             'message' => 'Submitted for review — an admin will approve it shortly.']);
 }
 
+/* ---------------- creator: replace the code of my game ---------------- */
+if ($action === 'update') {
+    cg_require_login($me);
+    $id = (int)($_POST['id'] ?? 0);
+    $st = $pdo->prepare("SELECT * FROM creator_games WHERE id = ?");
+    $st->execute([$id]);
+    $g = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$g) cg_out(['success' => false, 'message' => 'Game not found.']);
+    if ($g['creator'] !== $me) cg_out(['success' => false, 'message' => 'That is not your game.']);
+
+    if (empty($_FILES['html']) || (int)$_FILES['html']['error'] !== 0) {
+        cg_out(['success' => false, 'message' => 'No file received.']);
+    }
+    $f = $_FILES['html'];
+    if ((int)$f['size'] > 12 * 1024 * 1024) cg_out(['success' => false, 'message' => 'File is too large (max 12 MB).']);
+    if ((int)$f['size'] < 200) cg_out(['success' => false, 'message' => 'That file looks empty.']);
+    $html = file_get_contents($f['tmp_name']);
+    if (stripos($html, '<html') === false && stripos($html, '<body') === false && stripos($html, '<canvas') === false && stripos($html, '<script') === false) {
+        cg_out(['success' => false, 'message' => 'That does not look like an HTML game.']);
+    }
+    $html = cg_fix_truncated(cg_localize($html));
+
+    $abs = __DIR__ . '/' . $g['dir'];
+    if (!is_dir($abs)) @mkdir($abs, 0777, true);
+    // keep one backup of the previous build
+    if (is_file($abs . '/index.html')) {
+        @copy($abs . '/index.html', $abs . '/index.html.bak');
+    }
+    $tmp = $abs . '/index.new.html';
+    if (@file_put_contents($tmp, $html) === false) cg_out(['success' => false, 'message' => 'Could not write the file.']);
+    @chmod($tmp, 0666);
+    if (!@rename($tmp, $abs . '/index.html')) cg_out(['success' => false, 'message' => 'Could not replace the file.']);
+
+    // 新代码重新走审核；旧版本已备份为 index.html.bak
+    $pdo->prepare("UPDATE creator_games SET status = 'pending' WHERE id = ?")->execute([$id]);
+
+    $vars = cg_detect_vars($html);
+    cg_out([
+        'success' => true, 'status' => 'pending', 'bytes' => strlen($html),
+        'vars' => $vars,
+        'message' => 'New build uploaded — waiting for admin approval again.',
+    ]);
+}
+
 /* ---------------- admin review queue ---------------- */
 if ($action === 'pending') {
     cg_require_admin($pdo, $me);

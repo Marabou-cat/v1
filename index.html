@@ -340,6 +340,8 @@ main{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:clamp(28
 .cgUp{border:0;border-radius:12px;padding:11px 16px;font:inherit;font-size:13px;font-weight:900;cursor:pointer;
   color:#0d0f08;background:linear-gradient(100deg,var(--lime),#e6ff9e);box-shadow:0 14px 30px -16px rgba(200,242,80,.8)}
 .cgUp:hover{transform:translateY(-2px)}
+.cgUp.ghost{background:transparent;border:1px solid var(--line-2);color:var(--ink);box-shadow:none}
+.cgUp.ghost:hover{border-color:var(--lime);color:var(--lime)}
 .cgHero{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
 .cgCard{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line-2);background:#12131a;
   min-height:168px;display:flex;flex-direction:column}
@@ -4227,6 +4229,7 @@ function cgRender() {
     let html = '<div class="cgHead"><div><h3>Creator games</h3>' +
         '<p>Player-made games · ' + n + ' live · new uploads are reviewed by an admin</p></div>' +
         '<div class="cgSpacer"></div>' +
+        '<button class="cgUp ghost" id="cgMineBtn" onclick="cgOpenMine()">My games</button>' +
         '<button class="cgUp" onclick="cgOpenWizard()">＋ Upload game</button></div>';
 
     if (!n) {
@@ -4430,6 +4433,69 @@ async function cgPublish() {
     CG_LOADED = false;
     await cgLoad(true);
 }
+
+/* ---------------- my games / update code ---------------- */
+let CG_UPD_ID = 0;
+
+async function cgOpenMine() {
+    if (!isLoggedIn) return showLoginOverlay('Log in to manage your games.');
+    const box = document.getElementById('cgMineBody');
+    box.innerHTML = '<div class="cgHint">Loading…</div>';
+    document.getElementById('cgMine').classList.add('open');
+    const r = await cgApi('mine');
+    if (!r.success) { box.innerHTML = '<div class="cgHint">' + cgEsc(r.message || 'Failed to load') + '</div>'; return; }
+    if (!r.games.length) {
+        box.innerHTML = '<div class="cgHint">You have not uploaded a game yet.</div>';
+        return;
+    }
+    box.innerHTML = r.games.map(g => {
+        const st = g.status || 'live';
+        const badge = st === 'live' ? '<span class="cgBadge" style="color:#6ee7b7;border-color:rgba(110,231,183,.5)">LIVE</span>'
+            : st === 'pending' ? '<span class="cgBadge">PENDING REVIEW</span>'
+            : '<span class="cgBadge" style="color:#ff8a7a;border-color:rgba(255,138,122,.5)">REJECTED</span>';
+        return '<div class="cgVar" style="align-items:flex-start;flex-direction:column;gap:8px">' +
+            '<div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">' +
+            '<b style="font-size:13.5px">' + cgEsc(g.name) + '</b>' + badge +
+            '<span class="i" style="font-size:10.5px;color:#8b93a3">' + (g.plays || 0) + ' plays</span>' +
+            '<span style="flex:1"></span>' +
+            '<button class="cgBtn go" onclick="cgPickUpdate(' + g.id + ')">Upload new code</button>' +
+            '</div>' +
+            '<span class="i" style="font-size:10.5px;color:#8b93a3">' +
+            (g.currencies && g.currencies.length
+                ? 'Sells: ' + g.currencies.map(c => cgEsc(c.key) + ' · ' + c.units + ' for 💎' + c.price).join(', ')
+                : 'No currency for sale') +
+            '</span></div>';
+    }).join('') + (r.earned_gems ? '<div class="cgHint">Gems earned: 💎 ' + r.earned_gems + '</div>' : '');
+}
+
+function cgCloseMine() { document.getElementById('cgMine').classList.remove('open'); }
+
+function cgPickUpdate(id) {
+    CG_UPD_ID = id;
+    const f = document.getElementById('cgUpdateFile');
+    f.value = '';
+    f.click();
+}
+
+document.getElementById('cgUpdateFile').addEventListener('change', async function () {
+    const f = this.files && this.files[0];
+    if (!f || !CG_UPD_ID) return;
+    cgToast('Uploading new build…');
+    const fd = new FormData();
+    fd.append('action', 'update');
+    fd.append('id', CG_UPD_ID);
+    fd.append('html', f, f.name);
+    try {
+        const r = await fetch('creator_api.php', { method: 'POST', body: fd });
+        const j = await r.json();
+        if (!j.success) { cgToast(j.message || 'Update failed'); return; }
+        cgToast('✅ ' + j.message);
+        CG_LOADED = false;
+        await cgLoad(true);
+        await cgOpenMine();
+    } catch (e) { cgToast('Update failed'); }
+    this.value = '';
+});
 
 /* ---------------- gem shop ---------------- */
 let CG_SHOP = null;
@@ -5062,6 +5128,21 @@ setCatalogMode('rec');
     <div class="cgHint" style="padding:0 18px 18px">The creator receives 70% of every purchase.</div>
   </div>
 </div>
+
+<div class="overlay modal" id="cgMine">
+  <div class="modal-card" style="max-width:560px">
+    <div class="overlay-bar">
+      <div class="bar-title accent-mint">My games</div>
+      <button class="btn-close icon-only" onclick="cgCloseMine()">✕</button>
+    </div>
+    <div class="cgBody" id="cgMineBody"></div>
+    <div class="cgHint" style="padding:0 18px 18px">
+      Uploading a new HTML replaces the live build (the previous one is kept as a backup) and sends the game back for admin approval.
+    </div>
+  </div>
+</div>
+
+<input type="file" id="cgUpdateFile" accept=".html,.htm,text/html" style="display:none">
 
 <div class="cgToast" id="cgToast"></div>
 
