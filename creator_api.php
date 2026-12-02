@@ -246,31 +246,48 @@ if ($action === 'update') {
 
     $abs = __DIR__ . '/' . $g['dir'];
     if (!is_dir($abs)) @mkdir($abs, 0777, true);
-    // keep one backup of the previous build
-    if (is_file($abs . '/index.html')) {
-        @copy($abs . '/index.html', $abs . '/index.html.bak');
-    }
-    $tmp = $abs . '/index.new.html';
+    $live = is_file($abs . '/index.html');
+
+    // STAGED: 新版本先放 index.pending.html，线上版本继续可玩，审核通过才交换
+    $tmp = $abs . '/index.pending.new';
     if (@file_put_contents($tmp, $html) === false) cg_out(['success' => false, 'message' => 'Could not write the file.']);
     @chmod($tmp, 0666);
-    if (!@rename($tmp, $abs . '/index.html')) cg_out(['success' => false, 'message' => 'Could not replace the file.']);
+    if (!@rename($tmp, $abs . '/index.pending.html')) cg_out(['success' => false, 'message' => 'Could not stage the file.']);
 
-    // 新代码重新走审核；旧版本已备份为 index.html.bak
-    $pdo->prepare("UPDATE creator_games SET status = 'pending' WHERE id = ?")->execute([$id]);
+    // 已有线上版本时状态保持 live（游戏不下架）；首次上传才进 pending
+    if (!$live) {
+        $pdo->prepare("UPDATE creator_games SET status = 'pending' WHERE id = ?")->execute([$id]);
+    }
 
     $vars = cg_detect_vars($html);
     cg_out([
-        'success' => true, 'status' => 'pending', 'bytes' => strlen($html),
+        'success' => true, 'staged' => true, 'has_live' => $live,
+        'status' => $live ? 'live' : 'pending', 'bytes' => strlen($html),
         'vars' => $vars,
-        'message' => 'New build uploaded — waiting for admin approval again.',
+        'message' => $live
+            ? 'New build staged — the current version stays playable until an admin approves it.'
+            : 'New build uploaded — waiting for admin approval.',
     ]);
 }
 
 /* ---------------- admin review queue ---------------- */
 if ($action === 'pending') {
     cg_require_admin($pdo, $me);
-    $rows = $pdo->query("SELECT * FROM creator_games WHERE status='pending' ORDER BY created_at ASC LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
-    cg_out(['success' => true, 'games' => array_map('cg_row_out', $rows), 'count' => count($rows)]);
+    $cand = $pdo->query("SELECT * FROM creator_games WHERE status='pending' OR status='live' ORDER BY created_at ASC LIMIT 300")->fetchAll(PDO::FETCH_ASSOC);
+    $out = [];
+    foreach ($cand as $r) {
+        $abs = __DIR__ . '/' . $r['dir'];
+        $hasLive = is_file($abs . '/index.html');
+        $hasPending = is_file($abs . '/index.pending.html');
+        if ($r['status'] === 'pending' || $hasPending) {
+            $o = cg_row_out($r);
+            $o['has_live'] = $hasLive;
+            $o['staged'] = $hasPending;
+            $o['kind'] = ($r['status'] === 'pending' && !$hasLive) ? 'new' : 'update';
+            $out[] = $o;
+        }
+    }
+    cg_out(['success' => true, 'games' => $out, 'count' => count($out)]);
 }
 
 if ($action === 'review') {
@@ -281,10 +298,29 @@ if ($action === 'review') {
     $st->execute([$id]);
     $g = $st->fetch(PDO::FETCH_ASSOC);
     if (!$g) cg_out(['success' => false, 'message' => 'Game not found.']);
-    $status = $approve ? 'live' : 'rejected';
+    $abs = __DIR__ . '/' . $g['dir'];
+    $hasPending = is_file($abs . '/index.pending.html');
+    $hasLive = is_file($abs . '/index.html');
+
+    if ($approve) {
+        if ($hasPending) {
+            if ($hasLive) @copy($abs . '/index.html', $abs . '/index.html.bak');
+            if (!@rename($abs . '/index.pending.html', $abs . '/index.html')) {
+                cg_out(['success' => false, 'message' => 'Could not swap in the new build.']);
+            }
+            @chmod($abs . '/index.html', 0666);
+        }
+        $pdo->prepare("UPDATE creator_games SET status = 'live' WHERE id = ?")->execute([$id]);
+        cg_out(['success' => true, 'status' => 'live', 'swapped' => $hasPending,
+                'message' => 'Approved and published: ' . $g['name']]);
+    }
+
+    // reject
+    if ($hasPending) @unlink($abs . '/index.pending.html');
+    $status = $hasLive ? 'live' : 'rejected';
     $pdo->prepare("UPDATE creator_games SET status = ? WHERE id = ?")->execute([$status, $id]);
-    cg_out(['success' => true, 'status' => $status,
-            'message' => ($approve ? 'Approved and published: ' : 'Rejected: ') . $g['name']]);
+    cg_out(['success' => true, 'status' => $status, 'rejected_build' => $hasPending,
+            'message' => 'Rejected: ' . $g['name'] . ($hasLive ? ' (previous version stays live)' : '')]);
 }
 
 /* ---------------- play counter ---------------- */

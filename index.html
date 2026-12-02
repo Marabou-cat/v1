@@ -4450,6 +4450,7 @@ async function cgOpenMine() {
     }
     box.innerHTML = r.games.map(g => {
         const st = g.status || 'live';
+        const stagedHint = '';
         const badge = st === 'live' ? '<span class="cgBadge" style="color:#6ee7b7;border-color:rgba(110,231,183,.5)">LIVE</span>'
             : st === 'pending' ? '<span class="cgBadge">PENDING REVIEW</span>'
             : '<span class="cgBadge" style="color:#ff8a7a;border-color:rgba(255,138,122,.5)">REJECTED</span>';
@@ -5190,7 +5191,7 @@ setCatalogMode('rec');
   </div>
 
   <div class="apBody hide" data-panel="review">
-    <div class="apHint">Creator uploads wait here until you approve them. Preview opens the game in the player.</div>
+    <div class="apHint">Creator uploads wait here until you approve them. Preview opens the game in the player. <b>UPDATE</b> = new build for a live game (the old one keeps playing until you approve).</div>
     <div id="apReviewList"></div>
     <div class="apMsg" id="apMsgReview"></div>
   </div>
@@ -5375,6 +5376,9 @@ setCatalogMode('rec');
             '<div class="apRow" style="flex-wrap:wrap;gap:8px">' +
             '<span class="nm">' + esc(g.name) + '</span>' +
             '<span class="tag">' + esc(g.creator) + '</span>' +
+            (g.kind === 'update'
+                ? '<span class="tag" style="color:#ffd166;border-color:rgba(255,209,102,.5)">UPDATE</span>'
+                : '<span class="tag" style="color:#6ee7b7;border-color:rgba(110,231,183,.5)">NEW</span>') +
             '<button class="apBtn" onclick="apPreviewCreator(' + g.id + ')">Preview</button>' +
             '<button class="apBtn go" onclick="apReviewGame(' + g.id + ',1)">Approve</button>' +
             '<button class="apBtn danger" onclick="apReviewGame(' + g.id + ',0)">Reject</button>' +
