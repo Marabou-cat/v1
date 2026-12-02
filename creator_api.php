@@ -57,6 +57,25 @@ function cg_require_admin($pdo, $me) {
     if (!cg_is_admin($pdo, $me)) cg_out(['success' => false, 'message' => 'Admin permission required.']);
 }
 
+function cg_localize($html) {
+    // 学校网络常屏蔽 CDN：把常见依赖换成本地副本（/vendor/）
+    $map = [
+        'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js' => '/vendor/three.r128.min.js',
+        'https://cdn.tailwindcss.com/3.4.16' => '/vendor/tailwind.cdn.js',
+        'https://cdn.tailwindcss.com' => '/vendor/tailwind.cdn.js',
+    ];
+    foreach ($map as $from => $to) $html = str_replace($from, $to, $html);
+    return $html;
+}
+function cg_fix_truncated($html) {
+    // 上传被截断（常见于从聊天/网盘复制）时补齐尾部闭合标签，避免整段 <script> 语法错误
+    $t = rtrim($html);
+    if (stripos($t, '</html>') !== false) return $html;
+    if (substr($t, -1) === '<') $t = rtrim(substr($t, 0, -1));
+    if (substr_count($t, '<script') > substr_count($t, '</script')) $t .= "\n</script>";
+    return $t . "\n</body>\n</html>\n";
+}
+
 function cg_slug($name) {
     $s = strtolower(trim($name));
     $s = preg_replace('/[^a-z0-9]+/', '-', $s);
@@ -151,6 +170,7 @@ if ($action === 'upload_html') {
     if (stripos($html, '<html') === false && stripos($html, '<body') === false && stripos($html, '<canvas') === false && stripos($html, '<script') === false) {
         cg_out(['success' => false, 'message' => 'That does not look like an HTML game.']);
     }
+    $html = cg_fix_truncated(cg_localize($html));
     $dir = __DIR__ . '/creator/_tmp';
     if (!is_dir($dir)) @mkdir($dir, 0777, true);
     $token = bin2hex(random_bytes(10));
