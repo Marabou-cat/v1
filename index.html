@@ -4170,13 +4170,13 @@ let CG_GAMES = [];
 let CG_LOADED = false;
 let CG_STATE = { step: 0, name: '', img: '', token: '', vars: [], picked: {} };
 
-function cgToast(msg) {
+function cgToast(msg, ms) {
     const t = document.getElementById('cgToast');
     if (!t) return;
     t.innerText = msg;
     t.classList.add('show');
     clearTimeout(t._h);
-    t._h = setTimeout(() => t.classList.remove('show'), 3200);
+    t._h = setTimeout(() => t.classList.remove('show'), ms || 3200);
 }
 
 function cgEsc(v) {
@@ -4451,17 +4451,19 @@ async function cgOpenMine() {
     box.innerHTML = r.games.map(g => {
         const st = g.status || 'live';
         const stagedHint = '';
-        const badge = st === 'live' ? '<span class="cgBadge" style="color:#6ee7b7;border-color:rgba(110,231,183,.5)">LIVE</span>'
+        let badge = st === 'live' ? '<span class="cgBadge" style="color:#6ee7b7;border-color:rgba(110,231,183,.5)">LIVE</span>'
             : st === 'pending' ? '<span class="cgBadge">PENDING REVIEW</span>'
             : '<span class="cgBadge" style="color:#ff8a7a;border-color:rgba(255,138,122,.5)">REJECTED</span>';
+        if (g.staged) badge += ' <span class="cgBadge" style="color:#ffd166;border-color:rgba(255,209,102,.5)">NEW BUILD PENDING</span>';
         return '<div class="cgVar" style="align-items:flex-start;flex-direction:column;gap:8px">' +
             '<div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">' +
             '<b style="font-size:13.5px">' + cgEsc(g.name) + '</b>' + badge +
             '<span class="i" style="font-size:10.5px;color:#8b93a3">' + (g.plays || 0) + ' plays</span>' +
             '<span style="flex:1"></span>' +
-            '<button class="cgBtn go" onclick="cgPickUpdate(' + g.id + ')">Upload new code</button>' +
+            '<button class="cgBtn go" data-upd="' + g.id + '" onclick="cgPickUpdate(' + g.id + ')">Upload new code</button>' +
             '</div>' +
             '<span class="i" style="font-size:10.5px;color:#8b93a3">' +
+            (g.staged ? '⏳ New build waiting for admin approval — players still get the current version.<br>' : '') +
             (g.currencies && g.currencies.length
                 ? 'Sells: ' + g.currencies.map(c => cgEsc(c.key) + ' · ' + c.units + ' for 💎' + c.price).join(', ')
                 : 'No currency for sale') +
@@ -4478,10 +4480,18 @@ function cgPickUpdate(id) {
     f.click();
 }
 
-document.getElementById('cgUpdateFile').addEventListener('change', async function () {
-    const f = this.files && this.files[0];
-    if (!f || !CG_UPD_ID) return;
-    cgToast('Uploading new build…');
+// 用事件委托：脚本执行时 #cgUpdateFile 还没进 DOM（在页面底部），直接绑定会抛 null 并中断整个脚本
+document.addEventListener('change', async function (e) {
+    const el = e.target;
+    if (!el || el.id !== 'cgUpdateFile') return;
+    const f = el.files && el.files[0];
+    el.value = '';
+    if (!f) return;
+    if (!CG_UPD_ID) { cgToast('Open the game from “My games” first.'); return; }
+    const kb = Math.max(1, Math.round(f.size / 1024));
+    cgToast('Uploading ' + f.name + ' (' + kb + ' KB)…');
+    const btn = document.querySelector('[data-upd="' + CG_UPD_ID + '"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Uploading…'; }
     const fd = new FormData();
     fd.append('action', 'update');
     fd.append('id', CG_UPD_ID);
@@ -4489,13 +4499,20 @@ document.getElementById('cgUpdateFile').addEventListener('change', async functio
     try {
         const r = await fetch('creator_api.php', { method: 'POST', body: fd });
         const j = await r.json();
-        if (!j.success) { cgToast(j.message || 'Update failed'); return; }
-        cgToast('✅ ' + j.message);
+        if (!j.success) {
+            cgToast('❌ ' + (j.message || 'Update failed'));
+        } else {
+            cgToast('✅ ' + (j.message || 'New build staged.'), 6000);
+        }
         CG_LOADED = false;
         await cgLoad(true);
         await cgOpenMine();
-    } catch (e) { cgToast('Update failed'); }
-    this.value = '';
+    } catch (err) {
+        cgToast('❌ Update failed — check your connection.');
+    } finally {
+        const b2 = document.querySelector('[data-upd="' + CG_UPD_ID + '"]');
+        if (b2) { b2.disabled = false; b2.textContent = 'Upload new code'; }
+    }
 });
 
 /* ---------------- gem shop ---------------- */

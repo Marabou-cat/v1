@@ -140,7 +140,15 @@ if ($action === 'mine') {
     $rows = $st->fetchAll(PDO::FETCH_ASSOC);
     $earned = $pdo->prepare("SELECT COALESCE(SUM(creator_cut),0) FROM creator_purchases WHERE creator = ?");
     $earned->execute([$me]);
-    cg_out(['success' => true, 'games' => array_map('cg_row_out', $rows), 'earned_gems' => (int)$earned->fetchColumn()]);
+    $games = [];
+    foreach ($rows as $r) {
+        $o = cg_row_out($r);
+        // 暂存中的新版本（等管理员批准）
+        $o['staged'] = is_file(__DIR__ . '/' . $r['dir'] . '/index.pending.html');
+        $o['has_live'] = is_file(__DIR__ . '/' . $r['dir'] . '/index.html');
+        $games[] = $o;
+    }
+    cg_out(['success' => true, 'games' => $games, 'earned_gems' => (int)$earned->fetchColumn()]);
 }
 
 /* ---------------- step 1: image ---------------- */
