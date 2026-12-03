@@ -2214,6 +2214,17 @@ async function saveGameToServer() {
     } catch(e) {}
 }
 
+// --- 游客点 Studycord：不跳转，直接告诉他先登录（聊天页本身也会挡） ---
+document.addEventListener('click', function (e) {
+    const a = e.target && e.target.closest ? e.target.closest('a[href^="studycord/"]') : null;
+    if (!a) return;
+    const u = localStorage.getItem('schoolExamsSavedUser');
+    if (!u || !isLoggedIn) {
+        e.preventDefault();
+        try { showToast('🔒 Sign in to use Studycord — chat is for signed-in players'); } catch (err) {}
+    }
+});
+
 // --- FLYING COIN MECHANIC ---
 setInterval(() => {
     if (document.getElementById('loginOverlay').classList.contains('open')) return;

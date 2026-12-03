@@ -46,7 +46,28 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS sc_poll_votes (message_id INT, username V
 // so fresh databases are created correctly and the hot path stays at ~3 ms.
 
 $action = $_POST['action'] ?? '';
-$username = $_POST['username'] ?? '';
+$username = trim((string)($_POST['username'] ?? ''));
+
+// --- 登录校验：没有账号的人（游客）不能用对话 ---
+// 有 PHP 会话时以会话身份为准（防止冒用别人的名字发消息），
+// 没会话时退回「这个名字必须是真实注册用户」——游客拿不到可用身份，直接被挡。
+if (session_status() !== PHP_SESSION_ACTIVE) { @session_start(); }
+$sessionUser = trim((string)($_SESSION['username'] ?? ''));
+if ($sessionUser !== '') $username = $sessionUser;
+
+function sc_account_ok($pdo, $u) {
+    if ($u === '' || strlen($u) > 50) return false;
+    try {
+        $st = $pdo->prepare("SELECT 1 FROM users WHERE username = ? LIMIT 1");
+        $st->execute([$u]);
+        return (bool)$st->fetchColumn();
+    } catch (Exception $e) { return false; }
+}
+if ($action !== '' && !sc_account_ok($pdo, $username)) {
+    echo json_encode(['success' => false, 'need_login' => true,
+                      'message' => 'Sign in on the portal to use Studycord.']);
+    exit;
+}
 
 sc_prune($pdo);
 
@@ -57,15 +78,15 @@ function sc_is_member($pdo, $server_id, $username) {
     return (bool)$st->fetchColumn();
 }
 
-// --- 1 周保留：只在确实有过期数据时才删（MIN(created_at) 走索引，~0.1ms）---
+// --- 3 天保留：只在确实有过期数据时才删（MIN(created_at) 走索引，~0.1ms）---
 function sc_prune($pdo) {
-    $cut = time() - 7 * 86400;
+    $cut = time() - 3 * 86400;
     try {
         $min = $pdo->query("SELECT MIN(created_at) FROM sc_messages")->fetchColumn();
         if ($min === false || $min === null || (int)$min >= $cut) return;   // 没有过期数据
         $pdo->prepare("DELETE FROM sc_messages WHERE created_at < ?")->execute([$cut]);
         $pdo->exec("DELETE v FROM sc_poll_votes v LEFT JOIN sc_messages m ON m.id = v.message_id WHERE m.id IS NULL");
-        // 上传的图片同样只留 7 天
+        // 上传的图片同样只留 3 天
         foreach ((array)glob(__DIR__ . '/studycord/uploads/*') as $file) {
             if (is_file($file) && @filemtime($file) < $cut) @unlink($file);
         }

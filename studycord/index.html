@@ -135,6 +135,19 @@
 </head>
 <body>
 
+    <!-- 游客拦截：没有登录就不给用对话 -->
+    <div id="chatGate" style="position:fixed;inset:0;z-index:99999;background:#0d1117;color:#e6edf3;
+         display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+         text-align:center;padding:28px;font-family:inherit">
+        <div style="font-size:46px;line-height:1">🔒</div>
+        <h1 style="margin:0;font-size:22px;font-weight:800">Sign in to use Studycord</h1>
+        <p id="chatGateMsg" style="margin:0;max-width:430px;color:#8b949e;line-height:1.6;font-size:14px">
+            Chat is for signed-in players only. You are currently browsing as a guest.
+        </p>
+        <a href="../index.html" style="padding:11px 20px;border-radius:10px;background:#238636;color:#fff;
+           text-decoration:none;font-weight:700;font-size:14px">Go to the portal →</a>
+    </div>
+
     <div id="navScrim"></div>
     <div id="toast"></div>
 
@@ -252,9 +265,17 @@ const myUsername = localStorage.getItem('schoolExamsSavedUser') || '';
 // 特殊服务器：创作者能发言的地方，管理员也能发言
 let MY_ROLE = null;
 const SPECIAL_SERVERS = [16, 191];
+function showChatGate(msg) {
+    const g = document.getElementById('chatGate');
+    if (!g) return;
+    if (msg) document.getElementById('chatGateMsg').textContent = msg;
+    g.style.display = 'flex';
+    try { stopPolling(); } catch (e) {}
+    const inp = document.getElementById('msgInput'); if (inp) inp.disabled = true;
+}
 if (!myUsername) {
-    alert("Please log in from the main portal first!");
-    location.replace("../index.html");
+    // 游客：不跳转、不弹 alert，直接挡住对话（服务端也会拒）
+    showChatGate('You are browsing the portal as a guest. Sign in first — chat is only for signed-in players.');
 }
 
 if (myUsername) {
@@ -305,6 +326,7 @@ function setStatus(ok, ms) {
 }
 
 async function api(action, data = {}) {
+    if (!myUsername) return { success: false, need_login: true, message: 'guest' };
     const fd = new FormData();
     fd.append('action', action);
     fd.append('username', myUsername);
@@ -319,6 +341,7 @@ async function api(action, data = {}) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         json._ms = performance.now() - t0;
+        if (json && json.need_login) showChatGate(json.message || 'Sign in on the portal to use Studycord.');
         return json;
     } catch (e) {
         return { success: false, message: 'network', _ms: performance.now() - t0 };
