@@ -1075,7 +1075,7 @@ html[data-theme="light"] .overlay.modal{background:rgba(60,50,40,.34)}
 }
 .btn-soft:hover{transform:translateY(-1px);background:var(--glass-2)}
 .btn-soft.danger{background:rgba(255,107,74,.14);border-color:rgba(255,107,74,.5);color:var(--coral)}
-.inv-tabs{display:flex;gap:6px;padding:14px 18px 4px;overflow-x:auto;scrollbar-width:none}
+.inv-tabs{display:flex;gap:6px;padding:14px 18px 4px;flex-wrap:wrap;overflow-x:auto;scrollbar-width:none}
 .inv-tabs::-webkit-scrollbar{display:none}
 .inv-tab-btn{
   padding:10px 16px;border-radius:100px;background:var(--glass);border:1px solid var(--line);
@@ -1301,8 +1301,10 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
   .shop-container{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;padding:14px}
   .split-loadout{gap:9px}
   .loadout-half{padding:14px 10px}
-  .inv-actions{padding:12px 14px 0}
-  .inv-tabs{padding:12px 14px 0}
+  .inv-actions{padding:10px 12px 0;justify-content:flex-end}
+  .inv-actions .btn-soft{padding:8px 15px;font-size:12px}
+  .inv-tabs{padding:10px 12px 0;gap:6px}
+  .inv-tab-btn{padding:9px 10px;font-size:12px;flex:1 1 auto;min-width:0;text-align:center}
 }
 @media (max-width:640px){
   .nav{padding:10px 13px;gap:10px}
@@ -3296,7 +3298,12 @@ function unequipGamerCard() {
     updateCompanionUI();
     saveGameToServer();
 }
-function openPetShop() { document.getElementById('petShopOverlay').classList.add('open'); renderPetShop(); }
+function openPetShop() {
+    const menu = document.getElementById('moreSidebar');
+    if (menu) menu.classList.remove('open');
+    document.getElementById('petShopOverlay').classList.add('open');
+    renderPetShop();
+}
 
 /* ======================= CHRISTMAS EVENT ======================= */
 const XMAS_LOOT = [
@@ -3779,7 +3786,12 @@ function equipCursor(id) {
     saveGameToServer();
 }
 
-function openShop() { document.getElementById('shopOverlay').classList.add('open'); renderShop(); }
+function openShop() {
+    const menu = document.getElementById('moreSidebar');
+    if (menu) menu.classList.remove('open');
+    document.getElementById('shopOverlay').classList.add('open');
+    renderShop();
+}
 function closeShop() { document.getElementById('shopOverlay').classList.remove('open'); }
 
 function openInventory() { 
@@ -3905,6 +3917,7 @@ function renderInventory() {
     document.getElementById('tabBtnItems').innerText = `🎒 My Items (${gameState.owned_items.length})`;
 
     const btnSell = document.getElementById('btnSellMode'); const btnCancel = document.getElementById('btnCancelSell');
+    btnSell.style.color = '#fff';   // 红/绿底上原来的珊瑚色字几乎看不见
 
     // --- DRAW ITEMS INVENTORY ---
     let itemCounts = {}; 
