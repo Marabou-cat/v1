@@ -89,7 +89,7 @@ function site_version_info() {
 function site_version_bump() {
     $f = site_version_path();
     $now = time();
-    $v = (string)$now;
+    $v = $now . '-' . mt_rand(1000, 9999);   // 同一秒点两次也要拿到不同的 token
     $tmp = $f . '.' . getmypid() . '.tmp';
     if (@file_put_contents($tmp, json_encode(['v' => $v, 'at' => $now])) !== false) @rename($tmp, $f);
     else @unlink($tmp);
