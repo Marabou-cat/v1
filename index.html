@@ -1770,6 +1770,8 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
 // --- BACKEND STATE MANAGEMENT ---
 let isLoggedIn = false;
 let gameState = null;
+// 上次从服务端看到的 owned_* 快照，存档时回传，服务端用它做三向合并（防止覆盖掉别的页面刚发的东西）
+let stateBase = { pets: null, cursors: null, items: null };
 
 const MAX_PETS = 50;
 const MAX_CURSORS = 40;
@@ -2138,7 +2140,13 @@ async function loadGameFromServer() {
                 equipped_gamer_card: result.data.equipped_gamer_card || '',
                 game_stats: JSON.parse(result.data.game_stats || '{}') // <-- FIX
             };
-            
+
+            // 记录服务端此刻的集合快照（合并用的 base），必须在 sanitizePets 之前取
+            stateBase = {
+                pets: JSON.stringify(gameState.owned_pets),
+                cursors: JSON.stringify(gameState.owned_cursors),
+                items: JSON.stringify(gameState.owned_items)
+            };
             sanitizePets(); 
             updateStatsUI();
             updateProfileUI(); 
@@ -2185,8 +2193,25 @@ async function saveGameToServer() {
     formData.append('owned_gamer_cards', JSON.stringify(gameState.owned_gamer_cards || []));
     formData.append('equipped_gamer_card', gameState.equipped_gamer_card || '');
     formData.append('game_stats', JSON.stringify(gameState.game_stats || {})); // <-- FIX
+    if (stateBase.pets !== null) formData.append('base_owned_pets', stateBase.pets);
+    if (stateBase.cursors !== null) formData.append('base_owned_cursors', stateBase.cursors);
+    if (stateBase.items !== null) formData.append('base_owned_items', stateBase.items);
 
-    try { fetch('backend.php', { method: 'POST', body: formData }); } catch(e) {}
+    try {
+        const res = await fetch('backend.php', { method: 'POST', body: formData });
+        const j = await res.json();
+        if (j && j.merged) {
+            // 服务端把「别的页面刚给的东西」并回来了：采用它的结果
+            if (Array.isArray(j.merged.owned_pets)) { gameState.owned_pets = j.merged.owned_pets; stateBase.pets = JSON.stringify(j.merged.owned_pets); }
+            if (Array.isArray(j.merged.owned_cursors)) { gameState.owned_cursors = j.merged.owned_cursors; stateBase.cursors = JSON.stringify(j.merged.owned_cursors); }
+            if (Array.isArray(j.merged.owned_items)) { gameState.owned_items = j.merged.owned_items; stateBase.items = JSON.stringify(j.merged.owned_items); }
+            try { updateStatsUI(); } catch (e) {}
+        } else if (j && j.success) {
+            stateBase.pets = JSON.stringify(gameState.owned_pets);
+            stateBase.cursors = JSON.stringify(gameState.owned_cursors);
+            stateBase.items = JSON.stringify(gameState.owned_items);
+        }
+    } catch(e) {}
 }
 
 // --- FLYING COIN MECHANIC ---

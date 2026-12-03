@@ -98,54 +98,96 @@ if ($action === 'load') {
     exit;
 }
 
+/* 三向合并：base=客户端上次看到的值，cur=客户端现在的值，db=数据库现在的值。
+   客户端删掉的（base 有、cur 没有）从 db 里减掉；客户端加的照加。
+   这样「另一个页面/服务端刚发的东西」不会被整包存档覆盖掉，卖掉的也不会诈尸。
+   只对「同一 id 可重复」的计数器列表有意义（宠物 uid 唯一，等价于 0/1）。*/
+function merge_counts3($baseJson, $curJson, $dbJson) {
+    $b = json_decode($baseJson, true);
+    $c = json_decode($curJson, true);
+    $d = json_decode($dbJson, true);
+    if (!is_array($b) || !is_array($c) || !is_array($d)) return null;
+    $count = function ($arr) {
+        $m = [];
+        foreach ($arr as $v) { $k = (string)$v; $m[$k] = ($m[$k] ?? 0) + 1; }
+        return $m;
+    };
+    $cb = $count($b); $cc = $count($c); $cd = $count($d);
+    $out = [];
+    $ids = array_unique(array_merge(array_keys($cb), array_keys($cc), array_keys($cd)));
+    foreach ($ids as $id) {
+        $n = ($cd[$id] ?? 0) + (($cc[$id] ?? 0) - ($cb[$id] ?? 0));
+        if ($n < 0) $n = 0;
+        for ($i = 0; $i < $n; $i++) $out[] = $id;
+    }
+    return $out;
+}
+
 // --- 6. SAVE DATA ---
 if ($action === 'save') {
     if (!isset($_SESSION['user_id'])) die(json_encode(["success" => false, "message" => "Not logged in."]));
 
-    $stmt = $pdo->prepare("SELECT prestige_level, profile_pic FROM users WHERE id = ?");
-    $stmt->execute([$_SESSION['user_id']]);
-    $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+    // 只更新客户端真的提交了的列。
+    // 以前这里对没提交的列用 ?? '{}' 兜底 → 门户每次存档都会把 owned_chests 写成 {}，
+    // 直接把 chest_backend.php 存进去的宝箱清空（宝箱、开箱奖励都这么没的）。
+    // 现在没提交的列一律不碰，谁管的列谁写。
+    $post = $_POST;
 
-    $coins = (int)$_POST['coins'];
-    $gems = (int)$_POST['gems'];
-    $playtime = (int)$_POST['playtime'];
-    $owned_cursors = $_POST['owned_cursors'];
-    $equipped_cursor = $_POST['equipped_cursor'];
-    $owned_pets = $_POST['owned_pets'];
-    $active_pet = $_POST['active_pet'];
-    $pet_ages = $_POST['pet_ages'];
-    $last_online = time() * 1000;
-    
-    $sakura_coins = (int)($_POST['sakura_coins'] ?? 0);
-    $event_tasks = $_POST['event_tasks'] ?? '[]';
-    $owned_chests = $_POST['owned_chests'] ?? '{}';
-    $owned_items = $_POST['owned_items'] ?? '[]';
-    $boost_end = (int)($_POST['boost_end'] ?? 0);
-    $boost_cd = (int)($_POST['boost_cd'] ?? 0);
-    $game_stats = $_POST['game_stats'] ?? '{}';
-    
-    $owned_gamer_cards = $_POST['owned_gamer_cards'] ?? '[]';
-    $equipped_gamer_card = $_POST['equipped_gamer_card'] ?? '';
-    
-    $prestige_level = isset($_POST['prestige_level']) ? (int)$_POST['prestige_level'] : (int)$existing['prestige_level'];
-    $profile_pic = isset($_POST['profile_pic']) ? $_POST['profile_pic'] : $existing['profile_pic'];
+    // 夹一下圣诞计时，防止客户端传脏值
+    if (isset($post['xmas_sec'])) {
+        $post['xmas_sec'] = max(0, min(599, (int)$post['xmas_sec']));
+    }
+    if (isset($post['xmas_gifts'])) {
+        $post['xmas_gifts'] = max(0, (int)$post['xmas_gifts']);
+    }
 
-    // ADDED event_playtime_count
-    $event_playtime_count = (int)($_POST['event_playtime_count'] ?? 0);
-    $xmas_gifts  = (int)($_POST['xmas_gifts'] ?? 0);
-    $xmas_sec    = (int)($_POST['xmas_sec'] ?? 0);
-    $xmas_opened = (int)($_POST['xmas_opened'] ?? 0);
-    if ($xmas_sec < 0) $xmas_sec = 0;
-    if ($xmas_sec > 599) $xmas_sec = 599;
-    if ($xmas_gifts < 0) $xmas_gifts = 0;
+    $num_cols = ['coins', 'gems', 'playtime', 'sakura_coins', 'boost_end', 'boost_cd',
+                 'xmas_gifts', 'xmas_sec', 'xmas_opened', 'prestige_level', 'event_playtime_count'];
+    $txt_cols = ['owned_cursors', 'equipped_cursor', 'owned_pets', 'active_pet', 'pet_ages',
+                 'event_tasks', 'owned_chests', 'owned_items', 'game_stats',
+                 'owned_gamer_cards', 'equipped_gamer_card', 'profile_pic'];
 
-    // ADDED event_playtime_count TO UPDATE QUERY
-    $stmt = $pdo->prepare("UPDATE users SET coins=?, gems=?, playtime=?, owned_cursors=?, equipped_cursor=?, owned_pets=?, active_pet=?, pet_ages=?, last_online=?, sakura_coins=?, event_tasks=?, owned_chests=?, prestige_level=?, profile_pic=?, owned_items=?, boost_end=?, boost_cd=?, game_stats=?, owned_gamer_cards=?, equipped_gamer_card=?, event_playtime_count=?, xmas_gifts=?, xmas_sec=?, xmas_opened=? WHERE id=?");
-    $stmt->execute([
-        $coins, $gems, $playtime, $owned_cursors, $equipped_cursor, $owned_pets, $active_pet, $pet_ages, $last_online, $sakura_coins, $event_tasks, $owned_chests, $prestige_level, $profile_pic, $owned_items, $boost_end, $boost_cd, $game_stats, $owned_gamer_cards, $equipped_gamer_card, $event_playtime_count, $xmas_gifts, $xmas_sec, $xmas_opened, $_SESSION['user_id']
-    ]);
+    // 三个「会从别的页面进东西」的集合列做三向合并（宝箱奖励、开箱宠物、邮箱物品等）
+    $merge_cols = ['owned_pets', 'owned_cursors', 'owned_items'];
+    $merged_out = [];
+    $needMerge = false;
+    foreach ($merge_cols as $c) {
+        if (isset($post[$c]) && isset($post['base_' . $c])) { $needMerge = true; break; }
+    }
+    $dbRow = null;
+    if ($needMerge) {
+        try {
+            $sel = $pdo->prepare("SELECT owned_pets, owned_cursors, owned_items FROM users WHERE id = ?");
+            $sel->execute([$_SESSION['user_id']]);
+            $dbRow = $sel->fetch(PDO::FETCH_ASSOC) ?: null;
+        } catch (Exception $e) { $dbRow = null; }
+    }
+    if (is_array($dbRow)) {
+        foreach ($merge_cols as $c) {
+            if (!isset($post[$c]) || !isset($post['base_' . $c])) continue;
+            $m = merge_counts3((string)$post['base_' . $c], (string)$post[$c], (string)($dbRow[$c] ?? '[]'));
+            if ($m !== null) {
+                $post[$c] = json_encode($m);
+                $merged_out[$c] = $m;
+            }
+        }
+    }
 
-    echo json_encode(["success" => true]);
+    $sets = []; $vals = [];
+    foreach ($num_cols as $c) {
+        if (array_key_exists($c, $post)) { $sets[] = "$c = ?"; $vals[] = (int)$post[$c]; }
+    }
+    foreach ($txt_cols as $c) {
+        if (array_key_exists($c, $post)) { $sets[] = "$c = ?"; $vals[] = (string)$post[$c]; }
+    }
+    $sets[] = 'last_online = ?'; $vals[] = time() * 1000;
+    $vals[] = $_SESSION['user_id'];
+
+    $stmt = $pdo->prepare("UPDATE users SET " . implode(', ', $sets) . " WHERE id = ?");
+    $stmt->execute($vals);
+
+    echo json_encode(["success" => true, "cols" => count($sets) - 1,
+                      "merged" => $merged_out]);
     exit;
 }
 
