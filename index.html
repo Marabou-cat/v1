@@ -564,6 +564,35 @@ body.game-open #adminFab,body.game-open #adminPanel{display:none!important}
 .apMsg{font-size:11.5px;font-weight:700;padding:8px 10px;border-radius:10px;display:none}
 .apMsg.ok{display:block;color:var(--mint);background:rgba(111,231,192,.1)}
 .apMsg.bad{display:block;color:#ff8a7a;background:rgba(255,90,70,.12)}
+/* admin · live tab */
+.apSection{font-size:9.5px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-top:4px}
+.apLiveTop{display:flex;gap:8px;flex-wrap:wrap}
+.apStat{flex:1;min-width:84px;padding:9px 11px;border-radius:12px;background:var(--glass);border:1px solid var(--line)}
+.apStat b{display:block;font-size:19px;font-weight:900;letter-spacing:-.02em;line-height:1.15}
+.apStat span{font-size:9px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+.apChips{display:flex;flex-wrap:wrap;gap:5px}
+.apChip{font-size:11px;font-weight:750;padding:4px 9px;border-radius:100px;background:rgba(200,242,80,.1);
+  border:1px solid rgba(200,242,80,.28);color:#e6ff9e}
+.apChip.off{color:var(--ink-3);background:var(--glass);border-color:var(--line)}
+.apFeedRow{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:10px;background:var(--glass);border:1px solid var(--line)}
+.apFeedRow .ft{flex:1;font-size:11.5px;font-weight:700;line-height:1.35}
+.apFeedRow .fw{font-size:9.5px;color:var(--ink-3);white-space:nowrap;padding-top:1px}
+
+/* live banner — everyone, above the game overlay */
+#liveBanner{position:fixed;left:0;right:0;top:0;z-index:100000;display:flex;align-items:center;gap:10px;
+  padding:calc(9px + env(safe-area-inset-top)) clamp(14px,4vw,26px) 9px;
+  background:linear-gradient(100deg,rgba(255,107,74,.97),rgba(255,154,99,.95));color:#180a06;
+  box-shadow:0 16px 44px -18px rgba(0,0,0,.9);transform:translateY(-130%);
+  transition:transform .45s cubic-bezier(.2,.9,.3,1);
+  font:inherit;font-size:13.5px;font-weight:850;line-height:1.35}
+#liveBanner.show{transform:translateY(0)}
+#liveBanner .lbTag{font-size:9px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;
+  background:#180a06;color:#ffd9a8;padding:3px 7px;border-radius:6px;flex:0 0 auto}
+#liveBanner .lbTxt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#liveBanner .lbBy{font-size:10px;font-weight:800;opacity:.6;white-space:nowrap}
+#liveBanner .lbX{background:transparent;border:0;color:#180a06;font-size:18px;font-weight:900;
+  line-height:1;cursor:pointer;padding:0 4px;flex:0 0 auto}
+@media(max-width:520px){#liveBanner{font-size:12.5px;gap:7px}#liveBanner .lbBy{display:none}}
 
 #banScreen{position:fixed;inset:0;z-index:99999;display:none;flex-direction:column;align-items:center;justify-content:center;
   gap:14px;text-align:center;padding:28px;background:radial-gradient(120% 90% at 50% 0%,#2a0d0b,#08080c 70%)}
@@ -1243,6 +1272,14 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
 </style>
 </head>
 <body>
+
+<!-- live banner from the admin panel (every player sees this) -->
+<div id="liveBanner" role="status" aria-live="polite">
+  <span class="lbTag">Admin</span>
+  <span class="lbTxt" id="lbTxt"></span>
+  <span class="lbBy" id="lbBy"></span>
+  <button class="lbX" type="button" onclick="document.getElementById('liveBanner').classList.remove('show')" aria-label="Dismiss">×</button>
+</div>
 
 <!-- equipped cursor (shop reward) -->
 <img id="dom-cursor" src="png/DefMouse.png" alt="">
@@ -5175,14 +5212,52 @@ setCatalogMode('rec');
     <button type="button" onclick="apClose()" aria-label="Close">×</button>
   </div>
   <div class="apTabs">
-    <button class="apTab active" data-tab="admins" onclick="apTab('admins')">Admins</button>
+    <button class="apTab active" data-tab="live" onclick="apTab('live')">Live</button>
+    <button class="apTab" data-tab="admins" onclick="apTab('admins')">Admins</button>
     <button class="apTab" data-tab="bans" onclick="apTab('bans')">Bans</button>
     <button class="apTab" data-tab="mail" onclick="apTab('mail')">Mail</button>
     <button class="apTab" data-tab="review" onclick="apTab('review')">Review</button>
   </div>
 
-  <div class="apBody" data-panel="admins">
+  <div class="apBody" data-panel="live">
+    <div class="apLiveTop" id="apLiveStats"></div>
+    <div class="apChips" id="apLiveChips"></div>
+    <div id="apLiveGames"></div>
+
+    <div class="apSection">📢 Broadcast to every screen</div>
+    <textarea class="apArea" id="apBannerText" maxlength="240" placeholder="Message shown at the top of every online player's screen…"></textarea>
     <div class="apLine">
+      <select class="apSelect" id="apBannerDur" style="flex:0 0 132px">
+        <option value="30">30 seconds</option>
+        <option value="60" selected>1 minute</option>
+        <option value="300">5 minutes</option>
+        <option value="900">15 minutes</option>
+        <option value="3600">1 hour</option>
+      </select>
+      <button class="apBtn go" onclick="apBroadcast()">Send banner</button>
+    </div>
+    <div id="apBannerNow"></div>
+
+    <div class="apSection">🎁 Instant reward — all online</div>
+    <div class="apLine">
+      <select class="apSelect" id="apLiveRewardType" onchange="apLiveToggleReward()">
+        <option value="coins">ExamCoins</option>
+        <option value="gems">Gems</option>
+        <option value="pet">Pet (from shop)</option>
+      </select>
+      <input class="apInput" id="apLiveRewardAmount" placeholder="Amount" inputmode="numeric" value="500" style="flex:0 0 96px">
+    </div>
+    <select class="apSelect" id="apLivePetSelect" style="display:none"></select>
+    <button class="apBtn go" onclick="apSendLiveReward()">Send to every online player</button>
+    <div class="apHint">Rewards land immediately in each signed-in player's account (no claim step). Pet inventory full? The pet is skipped and the player is told.</div>
+
+    <div class="apSection">🕒 Recent admin activity</div>
+    <div id="apLiveFeed"></div>
+    <div class="apMsg" id="apMsgLive"></div>
+  </div>
+
+  <div class="apBody hide" data-panel="admins">
+    <div class="apLine" id="apAddRow">
       <input class="apInput" id="apAddName" placeholder="Username (logged in at least once)">
       <button class="apBtn go" onclick="apAddAdmin()">Make admin</button>
     </div>
@@ -5225,12 +5300,21 @@ setCatalogMode('rec');
       </select>
       <input class="apInput" id="apRewardAmount" placeholder="Amount" style="display:none">
     </div>
+    <select class="apSelect" id="apMailPet" style="display:none"></select>
     <div class="apLine">
-      <input class="apInput" id="apPetId" placeholder="Pet ID (e.g. dragon)" style="display:none">
-      <input class="apInput" id="apPetName" placeholder="Pet name" style="display:none">
+      <select class="apSelect" id="apMailDays" title="How long the mail stays">
+        <option value="0.0417">1 hour</option>
+        <option value="1">1 day</option>
+        <option value="3" selected>3 days</option>
+        <option value="7">7 days</option>
+        <option value="14">14 days</option>
+        <option value="30">30 days</option>
+      </select>
+      <input class="apInput" id="apMailDaysCustom" placeholder="or custom days" inputmode="decimal" style="flex:0 0 100px">
     </div>
     <button class="apBtn go" onclick="apSendMail()">Send to all players</button>
-    <div class="apHint">Mail shows up on the Mailbox page; players claim the reward themselves.</div>
+    <div class="apHint">The mail appears in everyone's Mailbox and <b>disappears by itself</b> when the duration runs out. Players claim the reward themselves.</div>
+    <div id="apMailList"></div>
     <div class="apMsg" id="apMsgMail"></div>
   </div>
 </div>
@@ -5292,29 +5376,64 @@ setCatalogMode('rec');
 
     /* ---- panel ---- */
     function panel() { return document.getElementById('adminPanel'); }
-    window.apClose = () => panel().classList.remove('open');
+    window.apClose = () => { panel().classList.remove('open'); apStopLiveTimer(); };
+    let AP_LIVE_TIMER = null;
+    function apStopLiveTimer() { if (AP_LIVE_TIMER) { clearInterval(AP_LIVE_TIMER); AP_LIVE_TIMER = null; } }
+    window.apStopLiveTimer = apStopLiveTimer;
     window.apTab = (tab) => {
         document.querySelectorAll('.apTab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
         document.querySelectorAll('.apBody').forEach(b => b.classList.toggle('hide', b.dataset.panel !== tab));
+        apStopLiveTimer();
+        if (tab === 'live') {
+            apLoadLive();
+            AP_LIVE_TIMER = setInterval(() => {
+                if (!panel().classList.contains('open')) return apStopLiveTimer();
+                apLoadLive();
+            }, 5000);
+        }
         if (tab === 'admins') apLoadAdmins();
         if (tab === 'bans') apLoadBans();
         if (tab === 'review') apLoadReview();
+        if (tab === 'mail') apLoadMail();
     };
     window.apToggleReward = () => {
         const t = document.getElementById('apRewardType').value;
         const amt = document.getElementById('apRewardAmount');
-        const petId = document.getElementById('apPetId'), petName = document.getElementById('apPetName');
+        const pet = document.getElementById('apMailPet');
         amt.style.display = (t === 'coins' || t === 'gems') ? '' : 'none';
-        petId.style.display = petName.style.display = (t === 'pet') ? '' : 'none';
+        if (pet) pet.style.display = (t === 'pet') ? '' : 'none';
     };
+    window.apLiveToggleReward = () => {
+        const t = document.getElementById('apLiveRewardType').value;
+        document.getElementById('apLiveRewardAmount').style.display = (t === 'pet') ? 'none' : '';
+        document.getElementById('apLivePetSelect').style.display = (t === 'pet') ? '' : 'none';
+    };
+
+    /* 宠物下拉：直接来自商店 PET_SHOP，不需要记 ID */
+    function apFillPetOptions() {
+        const list = (typeof PET_SHOP !== 'undefined' && Array.isArray(PET_SHOP)) ? PET_SHOP : [];
+        const html = list.map(p => {
+            const price = (typeof p.price === 'number') ? ' · ' + p.price.toLocaleString() + ' coins' : '';
+            return '<option value="' + esc(p.id) + '" data-name="' + esc(p.name) + '">' +
+                esc(p.name + price) + '</option>';
+        }).join('');
+        ['apMailPet', 'apLivePetSelect'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el && html) el.innerHTML = html;
+        });
+    }
 
     window.apLoadAdmins = async function () {
         const r = await api('admins');
         const box = document.getElementById('apAdminList');
         if (!r.success) { box.innerHTML = '<div class="apEmpty">' + esc(r.message || 'Failed to load') + '</div>'; return; }
         AD.can_remove = !!r.can_remove || AD.is_owner;
+        // 只有 Owner（账号 Admin）能加/删管理员；其他 admin 连输入框都看不到
+        const addRow = document.getElementById('apAddRow');
+        if (addRow) addRow.style.display = AD.is_owner ? '' : 'none';
         document.getElementById('apRemoveHint').textContent = AD.is_owner
-            ? 'Only the owner (Admin) can remove admin rights.' : 'Only the owner can remove rights — you can add.';
+            ? 'Only the owner (Admin) can add or remove admins.'
+            : 'Only the owner (Admin) can add or remove admins — you can still review, ban and mail.';
         box.innerHTML = r.admins.map(a => {
             const isOwner = a.role === 'owner';
             return '<div class="apRow"><span class="nm">' + esc(a.username) + '</span>' +
@@ -5325,6 +5444,7 @@ setCatalogMode('rec');
         }).join('') || '<div class="apEmpty">No admins yet</div>';
     };
     window.apAddAdmin = async function () {
+        if (!AD.is_owner) { msg('apMsgAdmins', 'Only the owner (Admin) can add admins.', false); return; }
         const input = document.getElementById('apAddName');
         const name = input.value.trim();
         if (!name) return msg('apMsgAdmins', 'Enter a username', false);
@@ -5424,27 +5544,156 @@ setCatalogMode('rec');
         if (r.success) apLoadReview();
     };
 
+    function fmtSpan(sec) {
+        if (sec <= 0) return 'expired';
+        const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+        if (d) return d + 'd ' + h + 'h left';
+        if (h) return h + 'h ' + m + 'm left';
+        return Math.max(1, m) + 'm left';
+    }
+
+    /* ==== live tab: online players, banner, instant rewards ==== */
+    let AP_LIVE = null;
+    function apFeedTime(ts) {
+        const d = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+        if (d < 60) return d + 's ago';
+        if (d < 3600) return Math.floor(d / 60) + 'm ago';
+        if (d < 86400) return Math.floor(d / 3600) + 'h ago';
+        return Math.floor(d / 86400) + 'd ago';
+    }
+
+    window.apLoadLive = async function () {
+        const r = await api('live_state');
+        const stats = document.getElementById('apLiveStats');
+        if (!r || !r.success) {
+            if (stats) stats.innerHTML = '<div class="apEmpty">' + esc((r && r.message) || 'Failed to load') + '</div>';
+            return;
+        }
+        AP_LIVE = r;
+        const names = (r.online && r.online.players) || [];
+        const inGames = (r.games || []).reduce((a, g) => a + (g.online || 0), 0);
+        stats.innerHTML =
+            '<div class="apStat"><b>' + (r.online.sessions || 0) + '</b><span>Visitors online</span></div>' +
+            '<div class="apStat"><b>' + names.length + '</b><span>Signed in</span></div>' +
+            '<div class="apStat"><b>' + inGames + '</b><span>In games</span></div>';
+
+        const chips = document.getElementById('apLiveChips');
+        chips.innerHTML = names.length
+            ? names.slice(0, 24).map(n => '<span class="apChip">' + esc(n) + '</span>').join('') +
+              (names.length > 24 ? '<span class="apChip off">+' + (names.length - 24) + ' more</span>' : '')
+            : '<span class="apHint">No signed-in player right now.</span>';
+
+        const gm = document.getElementById('apLiveGames');
+        gm.innerHTML = (r.games && r.games.length)
+            ? '<div class="apHint" style="margin:2px 0">Playing now: ' + r.games.map(g => {
+                let nm = g.f;
+                try { if (typeof _sxGame === 'function') nm = _sxGame(g.f).name || g.f; } catch (e) {}
+                return esc(nm) + ' <b>' + g.online + '</b>';
+            }).join(' · ') + '</div>' : '';
+
+        const bn = r.banner;
+        document.getElementById('apBannerNow').innerHTML = bn
+            ? '<div class="apRow"><span class="nm">📢 ' + esc(bn.text) + '</span>' +
+              '<span class="tag admin">' + fmtSpan(Math.max(0, bn.until - r.server_ts)) + '</span>' +
+              '<button class="apBtn danger" onclick="apStopBanner()">Stop</button></div>'
+            : '<div class="apEmpty">No banner on screen</div>';
+
+        const feed = document.getElementById('apLiveFeed');
+        feed.innerHTML = (r.feed && r.feed.length) ? r.feed.map(f => {
+            const icon = f.kind === 'banner' ? '📢' : (f.kind === 'reward' ? '🎁' : '•');
+            return '<div class="apFeedRow"><span>' + icon + '</span><span class="ft">' + esc(f.text) + '</span>' +
+                '<span class="fw">' + esc(f.by || '—') + ' · ' + apFeedTime(f.created_at) + '</span></div>';
+        }).join('') : '<div class="apEmpty">Nothing yet</div>';
+    };
+
+    window.apBroadcast = async function () {
+        const text = document.getElementById('apBannerText').value.trim();
+        if (!text) return msg('apMsgLive', 'Write a message first', false);
+        const seconds = document.getElementById('apBannerDur').value;
+        const r = await api('live_broadcast', { text: text, seconds: seconds });
+        msg('apMsgLive', r.message || (r.success ? 'Sent' : 'Failed'), r.success);
+        if (r.success) { document.getElementById('apBannerText').value = ''; apLoadLive(); }
+    };
+
+    window.apStopBanner = async function () {
+        const r = await api('live_stop');
+        msg('apMsgLive', r.message || (r.success ? 'Stopped' : 'Failed'), r.success);
+        apLoadLive();
+    };
+
+    window.apSendLiveReward = async function () {
+        const type = document.getElementById('apLiveRewardType').value;
+        const amount = document.getElementById('apLiveRewardAmount').value.trim();
+        const sel = document.getElementById('apLivePetSelect');
+        const petName = (sel.options[sel.selectedIndex] && sel.options[sel.selectedIndex].dataset.name) || '';
+        const n = ((AP_LIVE && AP_LIVE.online && AP_LIVE.online.players) || []).length;
+        if (!(n > 0)) return msg('apMsgLive', 'Nobody signed in is online right now', false);
+        const what = type === 'pet' ? (petName || sel.value) :
+            ((parseInt(amount || '0', 10) || 0).toLocaleString() + ' ' + type);
+        if (!confirm('Send ' + what + ' to all ' + n + ' signed-in player(s) online?')) return;
+        const r = await api('live_reward', { rtype: type, amount: amount, pet: sel.value, pet_name: petName });
+        msg('apMsgLive', r.message || (r.success ? 'Sent' : 'Failed'), r.success);
+        if (r.success) apLoadLive();
+    };
+
+    window.apLoadMail = async function () {
+        const box = document.getElementById('apMailList');
+        if (!box) return;
+        const r = await api('mail_list');
+        if (!r.success) { box.innerHTML = '<div class="apEmpty">' + esc(r.message || 'Failed to load') + '</div>'; return; }
+        if (!r.mails.length) { box.innerHTML = '<div class="apEmpty">No mail right now</div>'; return; }
+        box.innerHTML = '<div class="apHint" style="margin:8px 0 4px">Live mail (' + r.mails.length + ')</div>' +
+            r.mails.map(m => '<div class="apRow"><span class="nm">#' + m.id + ' ' + esc(m.title) + '</span>' +
+                '<span class="tag ' + (m.expired || m.seconds_left <= 0 ? 'ban' : 'admin') + '">' +
+                (m.seconds_left > 0 ? fmtSpan(m.seconds_left) : 'expired') + '</span>' +
+                (AD.is_owner ? '<button class="apBtn danger" onclick="apDeleteMail(this)" data-id="' + m.id + '">Delete</button>' : '') +
+                '</div>').join('') +
+            (AD.is_owner ? '<button class="apBtn danger" style="margin-top:8px" onclick="apClearMail()">Delete all mail</button>' : '');
+    };
+
+    window.apDeleteMail = async function (btn) {
+        const id = btn.getAttribute('data-id');
+        if (!confirm('Delete mail #' + id + '?')) return;
+        const r = await api('mail_delete', { id: id });
+        msg('apMsgMail', r.message || (r.success ? 'Deleted' : 'Failed'), r.success);
+        apLoadMail();
+    };
+
+    window.apClearMail = async function () {
+        if (!confirm('Delete ALL global mail? Players lose any unclaimed rewards.')) return;
+        const r = await api('mail_clear');
+        msg('apMsgMail', r.message || (r.success ? 'Cleared' : 'Failed'), r.success);
+        apLoadMail();
+    };
+
     window.apSendMail = async function () {
         const title = document.getElementById('apMailTitle').value.trim() || 'Message';
         const body = document.getElementById('apMailBody').value.trim();
         const type = document.getElementById('apRewardType').value;
         const amount = document.getElementById('apRewardAmount').value.trim();
-        const petId = document.getElementById('apPetId').value.trim();
-        const petName = document.getElementById('apPetName').value.trim();
+        const petSel = document.getElementById('apMailPet');
+        const petId = petSel ? petSel.value : '';
+        const petName = (petSel && petSel.options[petSel.selectedIndex] &&
+            petSel.options[petSel.selectedIndex].dataset.name) || '';
+        const custom = parseFloat(document.getElementById('apMailDaysCustom').value);
+        const days = (custom > 0) ? custom : parseFloat(document.getElementById('apMailDays').value);
         if (!body) return msg('apMsgMail', 'Message cannot be empty', false);
+        if (!(days > 0)) return msg('apMsgMail', 'Set how long the mail should stay', false);
         const r = await api('mail_send', {
             title: title, message: body, reward_type: type,
-            reward_amount: (type === 'pet' ? petId : amount), reward_name: petName
+            reward_amount: (type === 'pet' ? petId : amount), reward_name: petName, days: days
         });
         msg('apMsgMail', r.message || (r.success ? 'Sent' : 'Failed'), r.success);
-        if (r.success) { document.getElementById('apMailBody').value = ''; }
+        if (r.success) { document.getElementById('apMailBody').value = ''; apLoadMail(); }
     };
 
     document.getElementById('adminFab').addEventListener('click', () => {
         const p = panel();
         p.classList.toggle('open');
-        if (p.classList.contains('open')) apTab('admins');
+        if (p.classList.contains('open')) apTab('live');
+        else apStopLiveTimer();
     });
+    apFillPetOptions();
     document.addEventListener('keydown', e => { if (e.key === 'Escape') apClose(); });
 
     /* ---- 游戏浮层开着时隐藏按钮（含全屏）；关掉后恢复 ---- */
@@ -5483,6 +5732,115 @@ setCatalogMode('rec');
     })();
 })();
 
+</script>
+
+<script>
+/* ===== LIVE: admin banner + instant rewards — runs for every visitor ===== */
+(function () {
+    const SID = (function () {
+        try {
+            let s = sessionStorage.getItem('sx_live_sid');
+            if (!s) { s = 'p' + Math.random().toString(36).slice(2, 12); sessionStorage.setItem('sx_live_sid', s); }
+            return s;
+        } catch (e) { return 'p' + Math.random().toString(36).slice(2, 12); }
+    })();
+    const bannerEl = document.getElementById('liveBanner');
+    const txtEl = document.getElementById('lbTxt');
+    const byEl = document.getElementById('lbBy');
+    let hideT = null, lastId = 0, busy = false, flashUntil = 0, activeUntil = 0;
+
+    const seenKey = () => 'schoolExamsLiveGrants_' + (localStorage.getItem('schoolExamsSavedUser') || '');
+    function seenIds() { try { return JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch (e) { return []; } }
+    function markSeen(ids) {
+        try { localStorage.setItem(seenKey(), JSON.stringify(seenIds().concat(ids).slice(-300))); } catch (e) {}
+    }
+    function bannerShow(text, by, ms) {
+        if (!bannerEl) return;
+        txtEl.textContent = text;
+        byEl.textContent = by ? '— ' + by : '';
+        bannerEl.classList.add('show');
+        clearTimeout(hideT);
+        hideT = setTimeout(() => bannerEl.classList.remove('show'), Math.max(1500, ms));
+    }
+    function serverBanner(b) {
+        if (!b) {
+            activeUntil = 0;
+            if (lastId) { lastId = 0; if (Date.now() >= flashUntil) bannerEl.classList.remove('show'); }
+            return;
+        }
+        if (b.id === lastId) return;
+        lastId = b.id;
+        activeUntil = b.until * 1000;
+        bannerShow(b.text, b.by || 'Admin', Math.max(1500, b.until * 1000 - Date.now()));
+    }
+    function ack(ids) {
+        const u = localStorage.getItem('schoolExamsSavedUser');
+        if (!u || !ids.length) return;
+        const fd = new FormData();
+        fd.append('action', 'grant_ack'); fd.append('u', u); fd.append('ids', ids.join(','));
+        fetch('admin_api.php', { method: 'POST', body: fd }).catch(() => {});
+    }
+    function applyGrants(list) {
+        if (!list || !list.length) return;
+        if (!isLoggedIn || !gameState) { setTimeout(() => applyGrants(list), 4000); return; }
+        const done = seenIds();
+        const todo = list.filter(g => done.indexOf(g.id) < 0);
+        if (!todo.length) { ack(list.map(g => g.id)); return; }
+        const picked = [];
+        todo.forEach(g => {
+            let msg = '';
+            if (g.gtype === 'coins') {
+                gameState.coins += (parseInt(g.amount, 10) || 0);
+                msg = '🎁 +' + Number(g.amount).toLocaleString() + ' ExamCoins from Admin';
+            } else if (g.gtype === 'gems') {
+                gameState.gems += (parseInt(g.amount, 10) || 0);
+                msg = '💎 +' + Number(g.amount).toLocaleString() + ' Gems from Admin';
+            } else if (g.gtype === 'pet') {
+                if (gameState.owned_pets.length >= MAX_PETS) {
+                    msg = '🐾 Your pet inventory is full — the Admin pet was skipped';
+                } else {
+                    const uid = g.item + '::' + Date.now() + '_' + Math.floor(Math.random() * 90 + 10);
+                    gameState.owned_pets.push(uid);
+                    gameState.pet_ages[uid] = 0;
+                    msg = '🐾 Admin gave you ' + (g.item_name || g.item) + '!';
+                }
+            }
+            if (msg) {
+                try { showToast(msg); } catch (e) {}
+                // 公告还挂在屏幕上时不要抢它的位置，toast 已经告诉玩家了
+                if (Date.now() >= activeUntil) {
+                    flashUntil = Date.now() + 9000;
+                    bannerShow(msg, 'Admin', 8000);
+                }
+            }
+            picked.push(g.id);
+        });
+        try { updateStatsUI(); } catch (e) {}
+        try { saveGameToServer(); } catch (e) {}
+        markSeen(picked); ack(picked);
+    }
+    async function poll() {
+        if (busy) return;
+        busy = true;
+        try {
+            const fd = new FormData();
+            fd.append('action', 'portal_ping'); fd.append('sid', SID);
+            const u = localStorage.getItem('schoolExamsSavedUser');
+            if (u) fd.append('u', u);
+            const res = await fetch('admin_api.php', { method: 'POST', body: fd });
+            const j = await res.json();
+            if (j && j.success) {
+                window.SX_LIVE_ONLINE = j.online;
+                if (j.grants && j.grants.length) applyGrants(j.grants);
+                serverBanner(j.banner || null);
+            }
+        } catch (e) {} finally { busy = false; }
+    }
+    poll();
+    setInterval(poll, 12000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); });
+    window.SX_LIVE = { poll: poll };
+})();
 </script>
 </body>
 </html>

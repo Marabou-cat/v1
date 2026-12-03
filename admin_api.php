@@ -4,7 +4,8 @@
  *
  * Roles live in admin_roles(username, role) where role is 'owner' or 'admin'.
  * The account "Admin" is seeded as owner (displayed as Owner); other admins are added
- * from the portal panel. Only the owner may remove admin rights.
+ * from the portal panel. Only the owner may ADD or REMOVE admin rights — a plain admin
+ * can review games, ban players and send mail, but cannot grow the admin list.
  *
  * Auth model matches the rest of the site: the caller states its username
  * (localStorage on the portal), and the *role* is always verified here against the DB.
@@ -24,6 +25,8 @@ try {
 
 const OWNER = 'Admin';
 const MAX_BAN_DAYS = 7;
+const MAX_MAIL_DAYS = 90;      // 全服邮件最长挂 90 天
+const MIN_MAIL_SECONDS = 600;  // 最短 10 分钟（防手滑设成 0 秒）
 
 $action = $_POST['action'] ?? '';
 $me     = trim($_POST['username'] ?? '');
@@ -58,13 +61,218 @@ function touch_roles($pdo) {
         until BIGINT NOT NULL)");
 }
 
+/* ---------------- live: banners, portal presence, instant rewards ---------------- */
+function touch_live($pdo) {
+    // 只在 admin/live 写路径调用；玩家轮询走 banner_get，不碰 DDL
+    static $done = false;
+    if ($done) return;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS live_feed (id INT AUTO_INCREMENT PRIMARY KEY,
+        kind VARCHAR(16) NOT NULL DEFAULT 'event', text VARCHAR(300) NOT NULL DEFAULT '',
+        sender VARCHAR(50) DEFAULT '', created_at BIGINT NOT NULL DEFAULT 0, until BIGINT NOT NULL DEFAULT 0,
+        extra VARCHAR(300) DEFAULT '') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS live_grants (id INT AUTO_INCREMENT PRIMARY KEY,
+        username VARCHAR(50) NOT NULL, gtype VARCHAR(10) NOT NULL DEFAULT 'coins',
+        amount INT NOT NULL DEFAULT 0, item VARCHAR(60) DEFAULT '', item_name VARCHAR(80) DEFAULT '',
+        created_at BIGINT NOT NULL DEFAULT 0, acked TINYINT NOT NULL DEFAULT 0,
+        KEY idx_user (username, acked)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $done = true;
+}
+function live_portal_path() { return sys_get_temp_dir() . '/sx_portal_v1.json'; }
+function live_read_map($f) { return is_file($f) ? (json_decode(@file_get_contents($f) ?: '{}', true) ?: []) : []; }
+
+/* 门户心跳：和游戏心跳同一套「flock + tmp/rename」写法，读的人永远看不到半个文件 */
+function live_portal_touch($sid, $u) {
+    $f = live_portal_path();
+    $now = time();
+    $fp = @fopen(sys_get_temp_dir() . '/sx_portal_v1.lock', 'c');
+    if (!$fp) return ['sessions' => 0, 'players' => []];
+    flock($fp, LOCK_EX);
+    $map = live_read_map($f);
+    $map[$sid] = ['u' => $u, 't' => $now];
+    foreach ($map as $k => $v) {
+        if (!is_array($v) || !is_numeric($v['t'] ?? null) || ($now - (int)$v['t']) > 600) unset($map[$k]);
+    }
+    $tmp = $f . '.' . getmypid() . '.tmp';
+    if (@file_put_contents($tmp, json_encode($map)) !== false) @rename($tmp, $f);
+    else @unlink($tmp);
+    flock($fp, LOCK_UN);
+    fclose($fp);
+    return live_portal_stats($map, $now, 120);
+}
+function live_portal_stats($map, $now, $window = 90) {
+    $sessions = 0; $players = [];
+    foreach ($map as $v) {
+        if (!is_array($v) || !is_numeric($v['t'] ?? null)) continue;
+        if (($now - (int)$v['t']) > $window) continue;
+        $sessions++;
+        $u = trim((string)($v['u'] ?? ''));
+        if ($u !== '') $players[strtolower($u)] = $u;
+    }
+    return ['sessions' => $sessions, 'players' => array_values($players)];
+}
+function live_online_usernames($window = 90) {
+    return live_portal_stats(live_read_map(live_portal_path()), time(), $window)['players'];
+}
+function live_active_banner($pdo) {
+    try {
+        $st = $pdo->prepare("SELECT id, text, sender, created_at, until FROM live_feed
+            WHERE kind = 'banner' AND until > ? ORDER BY id DESC LIMIT 1");
+        $st->execute([time()]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$r) return null;
+        return ['id' => (int)$r['id'], 'text' => $r['text'], 'by' => $r['sender'],
+                'created_at' => (int)$r['created_at'], 'until' => (int)$r['until']];
+    } catch (Exception $e) { return null; }
+}
+
 $my_role = role_of($pdo, $me);
 $need = function ($owner_only = false) use ($my_role) {
     if ($owner_only ? ($my_role !== 'owner') : (!$my_role)) {
-        echo json_encode(['success' => false, 'message' => $owner_only ? 'Only the owner can do that.' : 'Admin permission required.']);
+        echo json_encode(['success' => false, 'message' => $owner_only
+            ? 'Only the owner (Admin) can do that — other admins cannot add or remove admins.'
+            : 'Admin permission required.']);
         exit;
     }
 };
+
+/* ---------------- public live (no auth): every player polls this ---------------- */
+/* 心跳 + 当前公告 + 未领取的管理员奖励，一次请求全拿到（12s 一次） */
+if ($action === 'portal_ping') {
+    $sid = substr(preg_replace('/[^A-Za-z0-9_-]/', '', $_POST['sid'] ?? ''), 0, 40);
+    if ($sid === '') { echo json_encode(['success' => false, 'message' => 'bad sid']); exit; }
+    $u = substr(trim($_POST['u'] ?? ''), 0, 50);
+    if ($u !== '') { try { if (!user_exists($pdo, $u)) $u = ''; } catch (Exception $e) { $u = ''; } }
+    $st = live_portal_touch($sid, $u);
+    $grants = [];
+    if ($u !== '') {
+        try {
+            $q = $pdo->prepare("SELECT id, gtype, amount, item, item_name FROM live_grants
+                WHERE username = ? AND acked = 0 ORDER BY id ASC LIMIT 20");
+            $q->execute([$u]);
+            $grants = $q->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($grants as &$g) { $g['id'] = (int)$g['id']; $g['amount'] = (int)$g['amount']; }
+            unset($g);
+        } catch (Exception $e) { $grants = []; }
+    }
+    echo json_encode(['success' => true, 'online' => $st['sessions'], 'players' => count($st['players']),
+                      'banner' => live_active_banner($pdo), 'grants' => $grants, 'server_ts' => time()]);
+    exit;
+}
+
+if ($action === 'grant_ack') {
+    $u = trim($_POST['u'] ?? '');
+    $ids = array_values(array_filter(array_map('intval', explode(',', (string)($_POST['ids'] ?? ''))),
+        function ($x) { return $x > 0; }));
+    $ids = array_slice($ids, 0, 50);
+    if ($u === '' || !$ids) { echo json_encode(['success' => false]); exit; }
+    try {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $stq = $pdo->prepare("UPDATE live_grants SET acked = 1 WHERE username = ? AND id IN ($in)");
+        $stq->execute(array_merge([$u], $ids));
+        echo json_encode(['success' => true, 'acked' => $stq->rowCount()]);
+    } catch (Exception $e) { echo json_encode(['success' => false, 'message' => 'db']); }
+    exit;
+}
+
+/* ---------------- ADMIN LIVE TAB ---------------- */
+if ($action === 'live_state') {
+    $need();
+    touch_live($pdo);
+    $now = time();
+    $pstat = live_portal_stats(live_read_map(live_portal_path()), $now, 90);
+    $games = [];
+    foreach (live_read_map(sys_get_temp_dir() . '/sx_presence_v1.json') as $g => $sids) {
+        if (!is_array($sids)) continue;
+        $c = 0;
+        foreach ($sids as $t) { if (is_numeric($t) && ($now - (int)$t) <= 150) $c++; }
+        if ($c > 0) $games[] = ['f' => $g, 'online' => $c];
+    }
+    usort($games, function ($a, $b) { return $b['online'] - $a['online']; });
+    $games = array_slice($games, 0, 8);
+
+    $feed = [];
+    $rows = $pdo->query("SELECT id, kind, text, sender, created_at, until, extra FROM live_feed
+                         ORDER BY id DESC LIMIT 12")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $r) {
+        $feed[] = ['id' => (int)$r['id'], 'kind' => $r['kind'], 'text' => $r['text'], 'by' => $r['sender'],
+                   'created_at' => (int)$r['created_at'], 'until' => (int)$r['until'], 'extra' => $r['extra']];
+    }
+    $pending = 0;
+    try { $pending = (int)$pdo->query("SELECT COUNT(*) FROM live_grants WHERE acked = 0")->fetchColumn(); } catch (Exception $e) {}
+    echo json_encode(['success' => true, 'online' => $pstat, 'games' => $games,
+                      'banner' => live_active_banner($pdo), 'feed' => $feed,
+                      'pending_grants' => $pending, 'server_ts' => $now]);
+    exit;
+}
+
+if ($action === 'live_broadcast') {
+    $need();
+    touch_live($pdo);
+    $text = substr(trim($_POST['text'] ?? ''), 0, 240);
+    if ($text === '') { echo json_encode(['success' => false, 'message' => 'Write a message first.']); exit; }
+    $seconds = (int)($_POST['seconds'] ?? 60);
+    if ($seconds < 15) $seconds = 15;
+    if ($seconds > 3600) $seconds = 3600;
+    $now = time();
+    $st = $pdo->prepare("INSERT INTO live_feed (kind, text, sender, created_at, until) VALUES ('banner', ?, ?, ?, ?)");
+    $st->execute([$text, $me, $now, $now + $seconds]);
+    echo json_encode(['success' => true, 'id' => $pdo->lastInsertId(), 'until' => $now + $seconds,
+                      'message' => 'Banner is live on every screen · ' . $seconds . 's']);
+    exit;
+}
+
+if ($action === 'live_stop') {
+    $need();
+    touch_live($pdo);
+    $st = $pdo->prepare("UPDATE live_feed SET until = ? WHERE kind = 'banner' AND until > ?");
+    $st->execute([time(), time()]);
+    echo json_encode(['success' => true, 'stopped' => $st->rowCount(), 'message' => 'Banner removed.']);
+    exit;
+}
+
+if ($action === 'live_reward') {
+    $need();
+    touch_live($pdo);
+    $type = $_POST['rtype'] ?? 'coins';
+    if (!in_array($type, ['coins', 'gems', 'pet'], true)) $type = 'coins';
+    $amount = (int)($_POST['amount'] ?? 0);
+    $pet = preg_replace('/[^a-zA-Z0-9_-]/', '', $_POST['pet'] ?? '');
+    $pet = substr($pet, 0, 40);
+    $pet_name = substr(trim($_POST['pet_name'] ?? ''), 0, 80);
+    if ($type === 'pet') {
+        if ($pet === '') { echo json_encode(['success' => false, 'message' => 'Pick a pet from the shop.']); exit; }
+    } else {
+        if ($amount < 1) { echo json_encode(['success' => false, 'message' => 'Amount must be at least 1.']); exit; }
+        if ($amount > 1000000) $amount = 1000000;
+    }
+    $names = live_online_usernames(90);
+    if (!$names) { echo json_encode(['success' => false, 'message' => 'No signed-in players are online right now.']); exit; }
+    $names = array_slice($names, 0, 500);
+    $now = time();
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare("INSERT INTO live_grants (username, gtype, amount, item, item_name, created_at)
+                             VALUES (?, ?, ?, ?, ?, ?)");
+        foreach ($names as $n) {
+            $st->execute([$n, $type, $type === 'pet' ? 0 : $amount, $pet, $pet_name, $now]);
+        }
+        $what = $type === 'pet'
+            ? '🐾 ' . ($pet_name !== '' ? $pet_name : $pet)
+            : ($type === 'gems' ? '💎 ' . number_format($amount) . ' Gems' : '🪙 ' . number_format($amount) . ' ExamCoins');
+        $feed = $pdo->prepare("INSERT INTO live_feed (kind, text, sender, created_at, until, extra) VALUES ('reward', ?, ?, ?, 0, ?)");
+        $feed->execute([$what . ' → ' . count($names) . ' online player' . (count($names) === 1 ? '' : 's'),
+                        $me, $now, implode(',', array_slice($names, 0, 30))]);
+        $pdo->commit();
+    } catch (Exception $e) {
+        $pdo->rollBack();
+        echo json_encode(['success' => false, 'message' => 'Reward failed: ' . $e->getMessage()]);
+        exit;
+    }
+    echo json_encode(['success' => true, 'count' => count($names), 'names' => array_slice($names, 0, 40),
+                      'message' => 'Sent ' . ($type === 'pet' ? ($pet_name ?: $pet) : $amount . ' ' . $type)
+                                  . ' to ' . count($names) . ' online player' . (count($names) === 1 ? '' : 's') . '.']);
+    exit;
+}
 
 /* ---------------- who am I ---------------- */
 if ($action === 'whoami') {
@@ -103,7 +311,9 @@ if ($action === 'admins') {
 }
 
 if ($action === 'add_admin') {
-    $need();
+    // 只有 Owner（账号 Admin）能加管理员；其他 admin 一律拒绝（这是本文件里
+    // 唯一一个「admin 不能做、只有 owner 能做」的写操作，别退化成 $need()）
+    $need(true);
     touch_roles($pdo);
     $target = trim($_POST['target'] ?? '');
     if ($target === '') { echo json_encode(['success' => false, 'message' => 'Enter a username.']); exit; }
@@ -217,6 +427,51 @@ if ($action === 'find_player') {
 }
 
 /* ---------------- global mail (same table as mailbox) ---------------- */
+/* 一次性迁移：加 expires_at（毫秒时间戳，0 = 永不过期）。
+   只在 owner 手动调用时跑，绝不放在 load/send 这种热路径里（DDL 会把 fpm 池拖死）。 */
+if ($action === 'mail_migrate') {
+    $need(true);
+    $has = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'global_mail' AND COLUMN_NAME = 'expires_at'")->fetchColumn();
+    if (!$has) $pdo->exec("ALTER TABLE global_mail ADD COLUMN expires_at BIGINT NOT NULL DEFAULT 0");
+    echo json_encode(['success' => true, 'message' => $has ? 'already migrated' : 'expires_at added']);
+    exit;
+}
+
+if ($action === 'mail_list') {
+    $need();
+    $rows = $pdo->query("SELECT id, sender, title, created_at, expires_at FROM global_mail ORDER BY id DESC LIMIT 100")
+               ->fetchAll(PDO::FETCH_ASSOC);
+    $out = [];
+    $now = time();
+    foreach ($rows as $r) {
+        $exp = (int)$r['expires_at'];
+        $out[] = ['id' => (int)$r['id'], 'sender' => $r['sender'], 'title' => $r['title'],
+                  'created_at' => (int)$r['created_at'], 'expires_at' => $exp,
+                  'expired' => ($exp > 0 && $exp <= $now),
+                  'seconds_left' => ($exp > 0 ? max(0, $exp - $now) : 0)];
+    }
+    echo json_encode(['success' => true, 'mails' => $out, 'server_ts' => $now, 'is_owner' => $my_role === 'owner']);
+    exit;
+}
+
+if ($action === 'mail_delete') {
+    $need(true);
+    $id = (int)($_POST['id'] ?? 0);
+    if ($id <= 0) { echo json_encode(['success' => false, 'message' => 'Bad id.']); exit; }
+    $st = $pdo->prepare("DELETE FROM global_mail WHERE id = ?");
+    $st->execute([$id]);
+    echo json_encode(['success' => true, 'deleted' => $st->rowCount(), 'message' => 'Mail #' . $id . ' deleted.']);
+    exit;
+}
+
+if ($action === 'mail_clear') {
+    $need(true);
+    $st = $pdo->query("DELETE FROM global_mail");
+    echo json_encode(['success' => true, 'deleted' => $st->rowCount(), 'message' => 'All global mail deleted.']);
+    exit;
+}
+
 if ($action === 'mail_send') {
     $need();
     $title = substr(trim($_POST['title'] ?? 'Message'), 0, 120);
@@ -224,11 +479,26 @@ if ($action === 'mail_send') {
     $rtype = $_POST['reward_type'] ?? 'none';
     $ramount = trim($_POST['reward_amount'] ?? '');
     $rname = trim($_POST['reward_name'] ?? '');
+    $days = (float)($_POST['days'] ?? 0);
     if ($message === '') { echo json_encode(['success' => false, 'message' => 'Message cannot be empty.']); exit; }
+    // 邮件必须带持续时间：到点后所有玩家邮箱里都不再出现
+    if ($days <= 0) { echo json_encode(['success' => false, 'message' => 'Set how long this mail should stay (duration is required).']); exit; }
+    if ($days > MAX_MAIL_DAYS) $days = MAX_MAIL_DAYS;
+    $seconds = max(MIN_MAIL_SECONDS, (int)round($days * 86400));
+    $expires = time() + $seconds;
     if (!in_array($rtype, ['none', 'coins', 'gems', 'pet'], true)) $rtype = 'none';
-    $st = $pdo->prepare("INSERT INTO global_mail (sender, title, message, reward_type, reward_amount, reward_name) VALUES (?, ?, ?, ?, ?, ?)");
-    $st->execute([$me, $title, $message, $rtype, $ramount, $rname]);
-    echo json_encode(['success' => true, 'id' => $pdo->lastInsertId(), 'message' => 'Sent to all players.']);
+    // 老库没有 expires_at 时用 INSERT 的降级路径，别让发信直接 500
+    try {
+        $st = $pdo->prepare("INSERT INTO global_mail (sender, title, message, reward_type, reward_amount, reward_name, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $st->execute([$me, $title, $message, $rtype, $ramount, $rname, $expires]);
+    } catch (Exception $e) {
+        $st = $pdo->prepare("INSERT INTO global_mail (sender, title, message, reward_type, reward_amount, reward_name) VALUES (?, ?, ?, ?, ?, ?)");
+        $st->execute([$me, $title, $message, $rtype, $ramount, $rname]);
+        echo json_encode(['success' => false, 'message' => 'Sent, but the expiry column is missing — run the mail migration first.']);
+        exit;
+    }
+    echo json_encode(['success' => true, 'id' => $pdo->lastInsertId(), 'expires_at' => $expires,
+                      'message' => 'Sent to all players · disappears in ' . round($seconds / 3600, 1) . 'h.']);
     exit;
 }
 
