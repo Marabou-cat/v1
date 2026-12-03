@@ -5748,10 +5748,14 @@ setCatalogMode('rec');
         }).join('') : '<div class="apEmpty">Nothing yet</div>';
 
         const ev = r.event;
+        const evStats = (ev && r.event_stats)
+            ? '<div class="apHint" style="margin:4px 0 0">🌮 ' + r.event_stats.caught + ' caught · 🪙 ' +
+              Number(r.event_stats.coins).toLocaleString() + ' paid · ' + r.event_stats.players + ' player(s)</div>'
+            : '';
         document.getElementById('apEventNow').innerHTML = ev
             ? '<div class="apRow"><span class="nm">' + esc(ev.text) + '</span>' +
               '<span class="tag admin">' + fmtSpan(Math.max(0, ev.until - r.server_ts)) + '</span>' +
-              '<button class="apBtn danger" onclick="apStopEvent()">Stop</button></div>'
+              '<button class="apBtn danger" onclick="apStopEvent()">Stop</button></div>' + evStats
             : '<div class="apEmpty">No event running</div>';
     };
 

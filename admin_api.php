@@ -220,9 +220,21 @@ if ($action === 'live_state') {
     }
     $pending = 0;
     try { $pending = (int)$pdo->query("SELECT COUNT(*) FROM live_grants WHERE acked = 0")->fetchColumn(); } catch (Exception $e) {}
+    // 当前活动被接住的卷饼统计（/tmp 计数文件，活动 id 前缀；几毫秒，不查库）
+    $evNow = live_active_event($pdo);
+    $ev_stats = null;
+    if ($evNow && $evNow['type'] === 'taco_rain') {
+        $caught = 0; $who = 0;
+        foreach (glob(sys_get_temp_dir() . '/sx_taco_' . (int)$evNow['id'] . '_*.json') ?: [] as $fp) {
+            $d = json_decode(@file_get_contents($fp) ?: '{}', true) ?: [];
+            $c = (int)($d['c'] ?? 0);
+            if ($c > 0) { $caught += $c; $who++; }
+        }
+        $ev_stats = ['caught' => $caught, 'coins' => $caught * TACO_COIN, 'players' => $who];
+    }
     echo json_encode(['success' => true, 'online' => $pstat, 'games' => $games,
-                      'banner' => live_active_banner($pdo), 'event' => live_active_event($pdo), 'feed' => $feed,
-                      'pending_grants' => $pending, 'server_ts' => $now]);
+                      'banner' => live_active_banner($pdo), 'event' => $evNow, 'event_stats' => $ev_stats,
+                      'feed' => $feed, 'pending_grants' => $pending, 'server_ts' => $now]);
     exit;
 }
 
