@@ -55,9 +55,16 @@ if ($action === 'load') {
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
     $claimed = json_decode($user['claimed_mail'], true) ?: [];
 
-    // Get all global mail
-    $stmt = $pdo->query("SELECT * FROM global_mail ORDER BY created_at DESC");
-    $mails = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    // Get all global mail — 过期的（expires_at 到点）不再下发给任何人
+    try {
+        $stmt = $pdo->prepare("SELECT * FROM global_mail WHERE expires_at = 0 OR expires_at > ? ORDER BY created_at DESC");
+        $stmt->execute([time()]);
+        $mails = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        // 还没跑过期列迁移的老库：退回原查询，别让邮箱整页挂掉
+        $stmt = $pdo->query("SELECT * FROM global_mail ORDER BY created_at DESC");
+        $mails = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
 
     echo json_encode([
         "success" => true,
@@ -85,11 +92,24 @@ if ($action === 'send_mail') {
 
     if (empty($message)) die(json_encode(["success" => false, "message" => "Message cannot be empty."]));
 
-    // Updated INSERT statement to include reward_name
-    $stmt = $pdo->prepare("INSERT INTO global_mail (sender, title, message, reward_type, reward_amount, reward_name) VALUES (?, ?, ?, ?, ?, ?)");
-    $stmt->execute([$username, $title, $message, $reward_type, $reward_amount, $reward_name]);
+    // 持续时间必填（和 admin_api 的 mail_send 同一套规则，别只在一个入口拦）
+    $days = (float)($_POST['days'] ?? 0);
+    if ($days <= 0) die(json_encode(["success" => false, "message" => "Set how long this mail should stay (duration is required)."]));
+    if ($days > 90) $days = 90;
+    $seconds = max(600, (int)round($days * 86400));
+    $expires = time() + $seconds;
 
-    echo json_encode(["success" => true, "message" => "Global mail sent successfully!"]);
+    try {
+        $stmt = $pdo->prepare("INSERT INTO global_mail (sender, title, message, reward_type, reward_amount, reward_name, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$username, $title, $message, $reward_type, $reward_amount, $reward_name, $expires]);
+    } catch (Exception $e) {
+        $stmt = $pdo->prepare("INSERT INTO global_mail (sender, title, message, reward_type, reward_amount, reward_name) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$username, $title, $message, $reward_type, $reward_amount, $reward_name]);
+        die(json_encode(["success" => false, "message" => "Sent, but the expiry column is missing — run the mail migration in the admin panel first."]));
+    }
+
+    echo json_encode(["success" => true, "expires_at" => $expires,
+        "message" => "Global mail sent · disappears in " . round($seconds / 3600, 1) . "h."]);
     exit;
 }
 
@@ -118,6 +138,7 @@ if ($action === 'claim') {
         $mail = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$mail) throw new Exception("Mail not found.");
+        if (!empty($mail['expires_at']) && (int)$mail['expires_at'] <= time()) throw new Exception("This mail has expired.");
 
         // 4. Apply Rewards
         $new_coins = (int)$user['coins'];
@@ -140,11 +161,16 @@ if ($action === 'claim') {
             
             // Create a unique ID for the pet
             $baseId = $mail['reward_amount']; // e.g. "dragon"
-            $uid = $baseId . '::' . round(microtime(true) * 1000) . '_' . mt_rand(10, 99);
+            // 词条 trait：5% golden（金币 ×2）/ 8% taco（喂食半价），与前端 makePetUid 同一规则；
+            // trait 存在 uid 的第三段，owned_pets JSON 原样保存，无需改表。
+            $roll = mt_rand(1, 1000);
+            $trait = $roll <= 50 ? '::golden' : ($roll <= 130 ? '::taco' : '');
+            $uid = $baseId . '::' . round(microtime(true) * 1000) . '_' . mt_rand(10, 99) . $trait;
             
             $owned_pets[] = $uid;
             $pet_ages[$uid] = 0;
-            $response_message = "🐾 You adopted the " . ($mail['reward_name'] ?: "New Pet") . "!";
+            $trait_label = $trait === '::golden' ? ' ⭐ Golden (coins ×2)' : ($trait === '::taco' ? ' 🌮 Taco (feed −50%)' : '');
+            $response_message = "🐾 You adopted the " . ($mail['reward_name'] ?: "New Pet") . $trait_label . "!";
         }
 
         // 5. Save claim record

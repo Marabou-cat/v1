@@ -212,7 +212,10 @@ if ($action === 'get_leaderboard') {
                 $ages = json_decode($p['pet_ages'], true) ?: [];
                 
                 if (count($pets) < 50) {
-                    $uid = 'gb::' . round(microtime(true) * 1000) . '_' . mt_rand(100, 999);
+                    // 月度奖励同样保留词条规则：5% golden / 8% taco
+                    $roll = mt_rand(1, 1000);
+                    $tr = $roll <= 50 ? '::golden' : ($roll <= 130 ? '::taco' : '');
+                    $uid = 'gb::' . round(microtime(true) * 1000) . '_' . mt_rand(100, 999) . $tr;
                     $pets[] = $uid;
                     $ages[$uid] = 0; 
                     

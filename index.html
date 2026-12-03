@@ -1003,6 +1003,25 @@ html[data-theme="light"] .overlay.modal{background:rgba(60,50,40,.34)}
   display:grid;place-items:center;background:var(--coral);color:#1a0a05;font-size:11.5px;font-weight:900;
   box-shadow:0 6px 14px -6px rgba(255,107,74,.9);
 }
+/* pet traits: icon badge sits in the top-left corner of the pet card / loadout icon */
+.pet-trait-badge{
+  position:absolute;top:8px;left:8px;z-index:3;width:27px;height:27px;border-radius:9px;
+  display:grid;place-items:center;font-size:15px;line-height:1;
+  background:rgba(12,12,18,.9);border:1px solid var(--line-2);
+  box-shadow:0 6px 16px -8px rgba(0,0,0,.9);
+}
+.pet-trait-badge.golden{border-color:rgba(255,215,0,.75);box-shadow:0 0 14px -2px rgba(255,215,0,.55)}
+.pet-trait-badge.taco{border-color:rgba(255,179,71,.8);box-shadow:0 0 14px -2px rgba(255,179,71,.5)}
+.pet-trait-tag{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:900;letter-spacing:.08em;
+  text-transform:uppercase;padding:2px 7px;border-radius:100px;margin-top:2px}
+.pet-trait-tag.golden{color:#ffd700;background:rgba(255,215,0,.12);border:1px solid rgba(255,215,0,.5)}
+.pet-trait-tag.taco{color:#ffb347;background:rgba(255,179,71,.12);border:1px solid rgba(255,179,71,.5)}
+.shop-item.golden{border-color:rgba(255,215,0,.65);box-shadow:0 0 0 1px rgba(255,215,0,.35) inset,0 18px 40px -28px rgba(255,215,0,.8)}
+.shop-item.taco{border-color:rgba(255,179,71,.6)}
+.trait-legend{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  padding:10px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--line);
+  font-size:11.5px;font-weight:700;color:var(--ink-2)}
+.trait-legend b{color:var(--ink)}
 .pet-warning-box{
   grid-column:1/-1;display:flex;gap:10px;align-items:center;
   padding:13px 16px;border-radius:16px;margin-bottom:4px;
@@ -2362,11 +2381,12 @@ function redeemCode() {
         
     } else if (reward.type === "pet") {
         if (gameState.owned_pets.length >= MAX_PETS) return alert("❌ Pet Inventory Full!");
-        let uid = reward.id + '::' + Date.now();
+        let uid = makePetUid(reward.id);
         gameState.owned_pets.push(uid);
         gameState.pet_ages[uid] = 0;
-        alert(`🐾 INCREDIBLE! You redeemed a code for the ${reward.name} pet!`);
-        showToast(`${reward.name} Adopted!`);
+        const trc = petTraitInfo(uid);
+        alert(`🐾 INCREDIBLE! You redeemed a code for the ${reward.name} pet!` + (trc ? `\n\n${trc.icon} ${trc.name} trait: ${trc.desc}` : ''));
+        showToast(trc ? `${trc.icon} ${trc.name} ${reward.name}!` : `${reward.name} Adopted!`);
         
     } else if (reward.type === "cursor") {
         if (gameState.owned_cursors.length >= MAX_CURSORS) return alert("❌ Cursor Inventory Full!");
@@ -2531,6 +2551,44 @@ document.getElementById('recGameContainer').addEventListener('click', e => {
 });
 loadLiveBoard();
 setInterval(() => { if (!_sxLbTimer) loadLiveBoard(); }, 30000);
+
+// PET TRAITS (词条) — rolled when a pet is obtained.
+// The trait lives in the pet uid: "base::ts_rand::trait", so it persists through the existing
+// owned_pets JSON without any schema change, and old uids (no 3rd part) simply have no trait.
+const PET_TRAITS = {
+    golden: { name: 'Golden', icon: '⭐', coinMul: 2,   short: 'Coins ×2',   desc: 'Coin output ×2' },
+    taco:   { name: 'Taco',   icon: '🌮', coinMul: 1,   feedMul: 0.5, short: 'Feed −50%', desc: 'Feed cost −50%' }
+};
+const PET_TRAIT_RATE = { golden: 0.05, taco: 0.08 };
+function petTraitOf(uid) { const p = String(uid || '').split('::'); return (p.length > 2 && PET_TRAITS[p[2]]) ? p[2] : ''; }
+function petTraitInfo(uid) { return PET_TRAITS[petTraitOf(uid)] || null; }
+function petCoinMul(uid) { const t = petTraitInfo(uid); return (t && t.coinMul) ? t.coinMul : 1; }
+function petFeedMul(uid) { const t = petTraitInfo(uid); return (t && t.feedMul) ? t.feedMul : 1; }
+function rollPetTrait() {
+    const r = Math.random();
+    if (r < PET_TRAIT_RATE.golden) return 'golden';
+    if (r < PET_TRAIT_RATE.golden + PET_TRAIT_RATE.taco) return 'taco';
+    return '';
+}
+function makePetUid(baseId, trait) {
+    const t = (trait === undefined) ? rollPetTrait() : trait;
+    return baseId + '::' + Date.now() + '_' + Math.floor(Math.random() * 90 + 10) + (t ? '::' + t : '');
+}
+function petTraitBadgeHTML(uid) {
+    const id = petTraitOf(uid); if (!id) return '';
+    const t = PET_TRAITS[id];
+    return '<span class="pet-trait-badge ' + id + '" title="' + t.name + ' — ' + t.desc + '">' + t.icon + '</span>';
+}
+function petTraitTagHTML(uid) {
+    const id = petTraitOf(uid); if (!id) return '';
+    const t = PET_TRAITS[id];
+    return '<span class="pet-trait-tag ' + id + '">' + t.icon + ' ' + t.name + ' · ' + (t.short || t.desc) + '</span>';
+}
+function petTraitToast(uid) {
+    const id = petTraitOf(uid); if (!id) return;
+    const t = PET_TRAITS[id];
+    showToast(t.icon + ' ' + t.name + ' pet! ' + t.desc);
+}
 
 // PET DATA
 const PET_SHOP = [
@@ -2882,7 +2940,8 @@ setInterval(() => {
         if (gameState.playtime > 0 && gameState.playtime % coinInterval === 0) {
             if (petInfo) {
                 const level = Math.floor(gameState.pet_ages[gameState.active_pet] / 600) + 1; 
-                let petYield = petInfo.baseCoin + (level * 2);
+                // trait 词条：golden 让这只宠物产出的金币翻一整倍
+                let petYield = (petInfo.baseCoin + (level * 2)) * petCoinMul(gameState.active_pet);
 
                 // Check if they have the yield boost ability equipped!
                 if (gameState.equipped_gamer_card) {
@@ -2893,6 +2952,15 @@ setInterval(() => {
                 }
 
                 addCoins(Math.floor(petYield)); // Math.floor prevents weird decimals
+                const traitId = petTraitOf(gameState.active_pet);
+                if (traitId) {
+                    const t = PET_TRAITS[traitId];
+                    const iconEl = document.getElementById('activePetIcon');
+                    if (iconEl) {
+                        const rr = iconEl.getBoundingClientRect();
+                        if (rr.width > 0) showFloatText(rr.left + rr.width / 2, rr.top, t.icon + ' +' + Math.floor(petYield));
+                    }
+                }
                 updateStatsUI();
                 saveGameToServer();
             }
@@ -2905,7 +2973,8 @@ setInterval(() => {
 
 function renderPetShop() {
     const container = document.getElementById('petShopContainer');
-    container.innerHTML = `<div class="pet-warning-box"><strong>⚠️ Shop Rules:</strong> The shop is for buying only! You can own multiple of the same pet to level them up individually. Equip them in your 🎒 Inventory.</div>`;
+    container.innerHTML = `<div class="pet-warning-box"><strong>⚠️ Shop Rules:</strong> The shop is for buying only! You can own multiple of the same pet to level them up individually. Equip them in your 🎒 Inventory.</div>
+        <div class="trait-legend"><b>Pet traits</b> <span>⭐ Golden · 5% · coins ×2</span> <span>🌮 Taco · 8% · feed cost −50%</span> <span>Rolled when a pet is adopted — the icon shows in its top-left corner.</span></div>`;
     
     PET_SHOP.forEach(pet => {
         const card = document.createElement('div'); card.className = `shop-item`;
@@ -2932,11 +3001,12 @@ function buyPet(baseId, price) {
     
     if (gameState.coins >= price) {
         gameState.coins -= price; 
-        let uid = baseId + '::' + Date.now();
+        let uid = makePetUid(baseId);
         gameState.owned_pets.push(uid); 
         gameState.pet_ages[uid] = 0; 
         updateStatsUI(); 
-        showToast("Pet Adopted! Check your Inventory."); 
+        if (petTraitOf(uid)) petTraitToast(uid);
+        else showToast("Pet Adopted! Check your Inventory."); 
         saveGameToServer();
     } else { alert("You need more ExamCoins to adopt this pet!"); }
 }
@@ -2951,7 +3021,7 @@ function equipPet(uid) {
 
 function feedPet() {
     if (!gameState || !gameState.active_pet) return;
-    const level = Math.floor((gameState.pet_ages[gameState.active_pet] || 0) / 600) + 1; const feedCost = 50 + ((level - 1) * 25); 
+    const level = Math.floor((gameState.pet_ages[gameState.active_pet] || 0) / 600) + 1; const feedCost = Math.round((50 + ((level - 1) * 25)) * petFeedMul(gameState.active_pet)); 
 
     if (gameState.coins >= feedCost) {
         gameState.coins -= feedCost; gameState.pet_ages[gameState.active_pet] = (gameState.pet_ages[gameState.active_pet] || 0) + 600; 
@@ -2985,9 +3055,9 @@ function updateCompanionUI() {
         const baseId = gameState.active_pet.split('::')[0];
         const petInfo = PET_SHOP.find(p => p.id === baseId);
         const level = Math.floor((gameState.pet_ages[gameState.active_pet] || 0) / 600) + 1; 
-        const feedCost = 50 + ((level - 1) * 25); 
+        const feedCost = Math.round((50 + ((level - 1) * 25)) * petFeedMul(gameState.active_pet)); 
         
-        let petYield = petInfo.baseCoin + (level * 2);
+        let petYield = (petInfo.baseCoin + (level * 2)) * petCoinMul(gameState.active_pet);
         let displayInterval = "2m";
 
         if (gameState.equipped_gamer_card) {
@@ -3002,11 +3072,12 @@ function updateCompanionUI() {
         petYield = Math.floor(petYield); 
 
         petHTML = `
-            <div class="rec-icon" id="activePetIcon" style="width: 80px; height: 80px; font-size: 30px; margin-bottom: 10px;">${petInfo.icon}</div>
+            <div class="rec-icon" id="activePetIcon" style="position:relative; width: 80px; height: 80px; font-size: 30px; margin-bottom: 10px;">${petTraitBadgeHTML(gameState.active_pet)}${petInfo.icon}</div>
             <div class="gc-title">${petInfo.name}</div>
+            ${petTraitTagHTML(gameState.active_pet)}
             <div style="font-size: 12px; color: var(--p1); margin-bottom: 5px;">Lvl ${level}</div>
             <div style="font-size: 11px; color: #ffd700; margin-bottom: 10px;">+${petYield} 🪙/${displayInterval}</div>
-            <button class="rec-btn" style="background: #3ba55c; width: 100%; padding: 8px 0;" onclick="feedPet(); event.stopPropagation();">🍖 Feed (${feedCost})</button>
+            <button class="rec-btn" style="background: #3ba55c; width: 100%; padding: 8px 0;" onclick="feedPet(); event.stopPropagation();">${petTraitOf(gameState.active_pet) === 'taco' ? '🌮' : '🍖'} Feed (${feedCost})</button>
         `;
     }
 
@@ -3229,11 +3300,12 @@ function xmasGrant(it) {
             gameState.gems += it.dup;
             return { label: 'Pet slots full → +' + it.dup + ' Gems', amount: it.dup, rarity: it.rarity };
         }
-        const uid = it.id + '::' + Date.now();
+        const uid = makePetUid(it.id);
         gameState.owned_pets.push(uid);
         gameState.pet_ages[uid] = 0;
         if (typeof renderInventory === 'function') renderInventory();
-        return { label: 'New pet adopted!', rarity: it.rarity };
+        const t = petTraitInfo(uid);
+        return { label: 'New pet adopted!' + (t ? ' ' + t.icon + ' ' + t.name : ''), rarity: t ? 'legendary' : it.rarity };
     }
     if (it.t === 'cursor') {
         if ((gameState.owned_cursors || []).length >= MAX_CURSORS) {
@@ -3729,7 +3801,9 @@ function renderInventory() {
         gameState.owned_pets.forEach(petUid => {
             const baseId = petUid.split('::')[0]; const pet = PET_SHOP.find(p => p.id === baseId);
             if (pet) {
-                const isEquipped = gameState.active_pet === petUid; const level = Math.floor((gameState.pet_ages[petUid] || 0) / 600) + 1; const reward = pet.baseCoin + (level * 2);
+                const traitId = petTraitOf(petUid);
+                const isEquipped = gameState.active_pet === petUid; const level = Math.floor((gameState.pet_ages[petUid] || 0) / 600) + 1;
+                const reward = Math.floor((pet.baseCoin + (level * 2)) * petCoinMul(petUid));
                 let btnHTML = ''; let cardStyle = pet.color ? `border-color:${pet.color};` : '';
                 
                 if (isSellMode) {
@@ -3738,9 +3812,11 @@ function renderInventory() {
                 } else { btnHTML = isEquipped ? `<button class="shop-btn equipped">Equipped ✓</button>` : `<button class="shop-btn equip" onclick="equipPet('${petUid}')" style="background:#3ba55c">Equip</button>`; }
                     
                 petContainer.innerHTML += `
-                    <div class="shop-item ${isEquipped ? 'equipped' : ''}" style="position:relative; ${cardStyle}">
+                    <div class="shop-item ${isEquipped ? 'equipped' : ''} ${traitId}" style="position:relative; ${cardStyle}">
+                        ${petTraitBadgeHTML(petUid)}
                         <div style="font-size: 50px; margin-bottom: 10px;">${pet.icon}</div>
                         <h3>${pet.name}</h3>
+                        ${petTraitTagHTML(petUid)}
                         <p style="font-size: 12px; color: #ffd700;">Earns: +${reward} 🪙/2m</p>
                         <p style="font-size: 11px; color: var(--p1); margin-bottom: 10px;">Level ${level}</p>
                         ${btnHTML}
@@ -5799,10 +5875,11 @@ setCatalogMode('rec');
                 if (gameState.owned_pets.length >= MAX_PETS) {
                     msg = '🐾 Your pet inventory is full — the Admin pet was skipped';
                 } else {
-                    const uid = g.item + '::' + Date.now() + '_' + Math.floor(Math.random() * 90 + 10);
+                    const uid = makePetUid(g.item);
                     gameState.owned_pets.push(uid);
                     gameState.pet_ages[uid] = 0;
-                    msg = '🐾 Admin gave you ' + (g.item_name || g.item) + '!';
+                    const t = petTraitInfo(uid);
+                    msg = '🐾 Admin gave you ' + (g.item_name || g.item) + (t ? ' ' + t.icon + ' ' + t.name : '') + '!';
                 }
             }
             if (msg) {
