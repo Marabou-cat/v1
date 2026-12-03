@@ -141,9 +141,40 @@ const LIVE_EVENTS = ['taco_rain' => '🌮 Taco Rain'];
    - 每次 +5 ExamCoins，单个活动每人上限 120 个（600 币）
    - 服务端限速 220ms/个（客户端每 1.6s 批量上报一次，正常点击不会被限）
    - 计数写在 /tmp 里用 flock 做原子读改写，不碰 MySQL 热路径（写库 ~270ms） */
-const TACO_COIN = 5;
 const TACO_MAX = 120;
 const TACO_MIN_GAP_MS = 220;
+/* 单个卷饼的掉落表（权重 0~100000）：
+   90% 金币（max(5, 宠物每2分钟产出/20)）· 5% 钻石×5
+   剩下 5%：taco mouse 25% / taco rat 40% / taco croc 25% / burrito mouse 4% / taco pizza dragon 5.9% / golden taco 0.1% */
+const TACO_DROPS = [
+    ['w' => 90000, 'k' => 'coins'],
+    ['w' => 5000,  'k' => 'gems',   'v' => 5],
+    ['w' => 1250,  'k' => 'cursor', 'id' => 'taco_mouse'],
+    ['w' => 2000,  'k' => 'pet',    'id' => 'taco_rat'],
+    ['w' => 1250,  'k' => 'pet',    'id' => 'taco_croc'],
+    ['w' => 200,   'k' => 'cursor', 'id' => 'burrito_mouse'],
+    ['w' => 295,   'k' => 'pet',    'id' => 'taco_pizza_dragon'],
+    ['w' => 5,     'k' => 'item',   'id' => 'golden_taco'],
+];
+function taco_roll_one($py) {
+    $r = random_int(1, 100000);
+    $acc = 0;
+    foreach (TACO_DROPS as $d) {
+        $acc += $d['w'];
+        if ($r <= $acc) {
+            if ($d['k'] === 'coins') {
+                // 宠物每 2 分钟的金币产出 / 20，最少 5
+                $v = (int)round(max(0, $py) / 20);
+                return ['k' => 'coins', 'v' => max(5, $v)];
+            }
+            $out = ['k' => $d['k']];
+            if (isset($d['v'])) $out['v'] = $d['v'];
+            if (isset($d['id'])) $out['id'] = $d['id'];
+            return $out;
+        }
+    }
+    return ['k' => 'coins', 'v' => 5];
+}
 
 $my_role = role_of($pdo, $me);
 $need = function ($owner_only = false) use ($my_role) {
@@ -224,13 +255,13 @@ if ($action === 'live_state') {
     $evNow = live_active_event($pdo);
     $ev_stats = null;
     if ($evNow && $evNow['type'] === 'taco_rain') {
-        $caught = 0; $who = 0;
+        $caught = 0; $paid = 0; $who = 0;
         foreach (glob(sys_get_temp_dir() . '/sx_taco_' . (int)$evNow['id'] . '_*.json') ?: [] as $fp) {
             $d = json_decode(@file_get_contents($fp) ?: '{}', true) ?: [];
             $c = (int)($d['c'] ?? 0);
-            if ($c > 0) { $caught += $c; $who++; }
+            if ($c > 0) { $caught += $c; $paid += (int)($d['g'] ?? 0); $who++; }
         }
-        $ev_stats = ['caught' => $caught, 'coins' => $caught * TACO_COIN, 'players' => $who];
+        $ev_stats = ['caught' => $caught, 'coins' => $paid, 'players' => $who];
     }
     echo json_encode(['success' => true, 'online' => $pstat, 'games' => $games,
                       'banner' => live_active_banner($pdo), 'event' => $evNow, 'event_stats' => $ev_stats,
@@ -312,6 +343,9 @@ if ($action === 'taco_catch') {
         echo json_encode(['success' => false, 'credit' => 0, 'message' => 'noevent']); exit;
     }
     $n = min(60, $n);   // 一次上报最多 60 个（正常 1.6s 最多十来个）
+    $py = (int)($_POST['py'] ?? 0);
+    if ($py < 0) $py = 0;
+    if ($py > 20000) $py = 20000;   // 防作弊上限：单次金币奖励最多 1000
     $f  = sys_get_temp_dir() . '/sx_taco_' . $ev . '_' . substr(md5(strtolower($u)), 0, 16) . '.json';
     $lk = @fopen($f . '.lock', 'c');
     if (!$lk) { echo json_encode(['success' => false, 'credit' => 0, 'message' => 'busy']); exit; }
@@ -324,15 +358,30 @@ if ($action === 'taco_catch') {
     $rateAllowed = ($last > 0) ? ((int)floor(($now - $last) * 1000 / TACO_MIN_GAP_MS) + 1) : $n;
     $credit = min($n, $rateAllowed, TACO_MAX - $count);
     if ($credit < 0) $credit = 0;
+    // 先掷骰，拿到这次实际付出去的金币，再和计数一起原子写回（面板统计要用 g）
+    $rewards = [];
+    $coins = 0;
+    for ($i = 0; $i < $credit; $i++) {
+        $r = taco_roll_one($py);
+        if ($r['k'] === 'coins') $coins += (int)$r['v'];
+        $rewards[] = $r;
+    }
     if ($credit > 0) {
         $count += $credit;
+        $paid = (int)($st['g'] ?? 0) + $coins;
         $tmp = $f . '.' . getmypid() . '.tmp';
-        if (@file_put_contents($tmp, json_encode(['c' => $count, 't' => $now])) !== false) @rename($tmp, $f);
+        if (@file_put_contents($tmp, json_encode(['c' => $count, 't' => $now, 'g' => $paid])) !== false) @rename($tmp, $f);
         else @unlink($tmp);
     }
     flock($lk, LOCK_UN); fclose($lk);
+    // 顺手清理：1/200 的请求删掉 3 天前的旧计数文件（每玩家每活动一个文件，否则会一直堆）
+    if (mt_rand(1, 200) === 1) {
+        foreach (glob(sys_get_temp_dir() . '/sx_taco_*.json') ?: [] as $old) {
+            if (@filemtime($old) < time() - 259200) @unlink($old);
+        }
+    }
     echo json_encode(['success' => true, 'credit' => $credit, 'total' => $count, 'cap' => TACO_MAX,
-                      'coin' => TACO_COIN, 'coins' => $credit * TACO_COIN,
+                      'rewards' => $rewards, 'coins' => $coins,
                       'message' => $credit < $n ? 'limit' : 'ok']);
     exit;
 }

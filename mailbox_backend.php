@@ -161,15 +161,15 @@ if ($action === 'claim') {
             
             // Create a unique ID for the pet
             $baseId = $mail['reward_amount']; // e.g. "dragon"
-            // 词条 trait：5% golden（金币 ×2）/ 8% taco（喂食半价），与前端 makePetUid 同一规则；
+            // 词条 trait：5% golden（金币 ×2）/ 30% taco（金币 ×1.25），与前端 makePetUid 同一规则；
             // trait 存在 uid 的第三段，owned_pets JSON 原样保存，无需改表。
             $roll = mt_rand(1, 1000);
-            $trait = $roll <= 50 ? '::golden' : ($roll <= 130 ? '::taco' : '');
+            $trait = $roll <= 50 ? '::golden' : ($roll <= 350 ? '::taco' : '');
             $uid = $baseId . '::' . round(microtime(true) * 1000) . '_' . mt_rand(10, 99) . $trait;
             
             $owned_pets[] = $uid;
             $pet_ages[$uid] = 0;
-            $trait_label = $trait === '::golden' ? ' ⭐ Golden (coins ×2)' : ($trait === '::taco' ? ' 🌮 Taco (feed −50%)' : '');
+            $trait_label = $trait === '::golden' ? ' ⭐ Golden (coins ×2)' : ($trait === '::taco' ? ' 🌮 Taco (coins ×1.25)' : '');
             $response_message = "🐾 You adopted the " . ($mail['reward_name'] ?: "New Pet") . $trait_label . "!";
         }
 

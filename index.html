@@ -606,8 +606,19 @@ body.game-open #adminFab,body.game-open #adminPanel{display:none!important}
   filter:drop-shadow(0 8px 12px rgba(0,0,0,.45));
   animation-name:tacoFall;animation-timing-function:linear;animation-fill-mode:forwards}
 .taco-fall.emoji{font-size:44px;line-height:1}
+/* 开任何弹层时停掉卷饼：否则可点击的卷饼会盖在弹层上，把按钮点击吃掉 */
+.overlay.open ~ .taco-fall{display:none}
 .taco-fall.caught{animation-play-state:paused;opacity:0;transform:scale(1.55) rotate(0deg);
   transition:transform .22s ease-out,opacity .22s ease-out}
+#gtPick{z-index:2500}
+#gtPick .gt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:14px 18px 4px;max-height:52vh;overflow:auto}
+#gtPick .gt-pet{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border-radius:12px;
+  border:1px solid #2a2a35;background:#15151d;color:var(--ink);cursor:pointer;font:inherit;font-size:12px;font-weight:700}
+#gtPick .gt-pet:hover:not(:disabled){border-color:#ffc93c;box-shadow:0 0 0 2px rgba(255,201,60,.25) inset}
+#gtPick .gt-pet:disabled{opacity:.45;cursor:not-allowed}
+#gtPick .gt-pet .ic{font-size:34px;line-height:1}
+#gtPick .gt-pet .ic img{height:34px;width:34px;object-fit:contain}
+#gtPick .gt-pet .tr{font-size:11px;font-weight:600;color:#ffb347}
 .taco-pop{position:fixed;z-index:99991;pointer-events:none;font-size:15px;font-weight:900;color:#ffd76a;
   text-shadow:0 2px 6px rgba(0,0,0,.8);animation:tacoPop .95s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes tacoPop{
@@ -1331,6 +1342,18 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
 <div id="eventHud" role="status" aria-live="polite">
   <span id="eventHudIcon">🌮</span><span id="eventHudName">Taco Rain</span><b id="eventHudLeft">0:00</b>
   <span class="evScore" id="eventHudScore" hidden></span>
+</div>
+
+<!-- Golden Taco: pick a pet to turn Golden -->
+<div class="overlay modal" id="gtPick">
+  <div class="modal-card" style="max-width:560px">
+    <div class="overlay-bar">
+      <div class="bar-title accent-mint">🌮 Golden Taco · pick a pet</div>
+      <button class="btn-close icon-only" onclick="gtClose()">✕</button>
+    </div>
+    <div class="gt-grid" id="gtPickBody"></div>
+    <div class="cgHint" style="padding:12px 18px 18px">The chosen pet becomes ⭐ Golden — coins ×2 and it sells for double.</div>
+  </div>
 </div>
 
 <!-- equipped cursor (shop reward) -->
@@ -2590,10 +2613,11 @@ setInterval(() => { if (!_sxLbTimer) loadLiveBoard(); }, 30000);
 // owned_pets JSON without any schema change; pets saved before traits existed get a stable
 // hash-derived trait (same pet → same trait forever).
 const PET_TRAITS = {
-    golden: { name: 'Golden', icon: '⭐', coinMul: 2,   sellMul: 2, short: 'Coins ×2',   desc: 'Coin output ×2 · sells for double' },
-    taco:   { name: 'Taco',   icon: '🌮', coinMul: 1,   sellMul: 1, feedMul: 0.5, short: 'Feed −50%', desc: 'Feed cost −50%' }
+    golden: { name: 'Golden', icon: '⭐', coinMul: 2,    sellMul: 2, short: 'Coins ×2',    desc: 'Coin output ×2 · sells for double' },
+    taco:   { name: 'Taco',   icon: '🌮', coinMul: 1.25, sellMul: 1, feedMul: 0.5, short: 'Coins ×1.25', desc: 'Coin output ×1.25 · feed −50%' }
 };
-const PET_TRAIT_RATE = { golden: 0.05, taco: 0.08 };
+// 掷骰：先判 golden（严格 5%），再判 taco（30%）
+const PET_TRAIT_RATE = { golden: 0.05, taco: 0.30 };
 // 老 uid（只有 base::ts_rand 两段）没有词条段 → 用稳定哈希补掷一次，
 // 同一只宠物永远得到同一个结果，不需要数据库迁移也不会每次刷新变。
 function petTraitHash(s) {
@@ -2688,7 +2712,10 @@ const PET_SHOP = [
     { id: "tornado_storm", name: "Tornado Storm", icon: "<img src='png/tornado.png' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Pets Arena 3500 RP Reward", baseCoin: 899, isEvent: true, color: "#8f00ff" },
     { id: "xmas_penguin", name: "Snow Penguin", icon: "<img src='png/xmas/pet_penguin.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Christmas Event Drop", baseCoin: 190, isEvent: true, color: "#8ecae6" },
     { id: "xmas_reindeer", name: "Tundra Reindeer", icon: "<img src='png/xmas/pet_reindeer.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Christmas Event Drop", baseCoin: 230, isEvent: true, color: "#b08968" },
-    { id: "xmas_festive_reindeer", name: "Festive Reindeer", icon: "<img src='png/xmas/pet_reindeer_rare.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Christmas Event RARE Drop", baseCoin: 640, isEvent: true, color: "#ffd166" }
+    { id: "xmas_festive_reindeer", name: "Festive Reindeer", icon: "<img src='png/xmas/pet_reindeer_rare.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Christmas Event RARE Drop", baseCoin: 640, isEvent: true, color: "#ffd166" },
+    { id: "taco_rat", name: "Taco Rat", icon: "<img src='png/taco/pet_taco_rat.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Taco Rain drop · 40%", baseCoin: 120, isEvent: true, color: "#c98b4b" },
+    { id: "taco_croc", name: "Taco Croc", icon: "<img src='png/taco/pet_taco_croc.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Taco Rain drop · 25%", baseCoin: 200, isEvent: true, color: "#5fa86a" },
+    { id: "taco_pizza_dragon", name: "Taco Pizza Dragon", icon: "<img src='png/taco/pet_taco_pizza_dragon.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Taco Rain drop · 5.9%", baseCoin: 480, isEvent: true, color: "#ff7a3d" }
 ];
 
     // --- GAMER CARDS CONFIGURATION ---
@@ -3028,7 +3055,7 @@ setInterval(() => {
 function renderPetShop() {
     const container = document.getElementById('petShopContainer');
     container.innerHTML = `<div class="pet-warning-box"><strong>⚠️ Shop Rules:</strong> The shop is for buying only! You can own multiple of the same pet to level them up individually. Equip them in your 🎒 Inventory.</div>
-        <div class="trait-legend"><b>Pet traits</b> <span>⭐ Golden · 5% · coins ×2</span> <span>🌮 Taco · 8% · feed cost −50%</span> <span>Rolled when a pet is adopted — the icon shows in its top-left corner.</span></div>`;
+        <div class="trait-legend"><b>Pet traits</b> <span>⭐ Golden · 5% · coins ×2 · sells ×2</span> <span>🌮 Taco · 30% · coins ×1.25</span> <span>Rolled when a pet is adopted — the icon shows in its top-left corner.</span></div>`;
     
     PET_SHOP.forEach(pet => {
         const card = document.createElement('div'); card.className = `shop-item`;
@@ -3468,7 +3495,9 @@ const CURSORS = [
     { id: "hacked", name: "Hacked Pointer", src: "png/hacked.png", price: "Arcade Event 1% from claw machine", isEvent: true, color: "#008000", baseCoin: 799 },
     { id: "usb", name: "USB", src: "png/usb.png", price: "Arcade Chest", isEvent: true, color: "#008000", baseCoin: 299 },
     { id: "xmas_gift", name: "Gift Pointer", src: "png/xmas/cursor_gift.webp?v=1", price: "Christmas Event Drop", isEvent: true, color: "#c62828", baseCoin: 140 },
-    { id: "xmas_reindeer_cursor", name: "Reindeer Pointer", src: "png/xmas/cursor_reindeer.webp?v=1", price: "Christmas Event RARE Drop", isEvent: true, color: "#ffd166", baseCoin: 320 }
+    { id: "xmas_reindeer_cursor", name: "Reindeer Pointer", src: "png/xmas/cursor_reindeer.webp?v=1", price: "Christmas Event RARE Drop", isEvent: true, color: "#ffd166", baseCoin: 320 },
+    { id: "taco_mouse", name: "Taco Mouse", src: "png/taco/cursor_taco_mouse.webp?v=1", price: "Taco Rain drop · 25%", isEvent: true, color: "#e8a33d", baseCoin: 120 },
+    { id: "burrito_mouse", name: "Burrito Mouse", src: "png/taco/cursor_burrito_mouse.webp?v=1", price: "Taco Rain drop · 4%", isEvent: true, color: "#c08552", baseCoin: 150 }
 ];
 
 // --- CURSOR EFFECTS CONFIGURATION ---
@@ -3771,6 +3800,44 @@ function toggleSelectSale(id, isCursor = false, maxAvailable = 1) {
     renderInventory();
 }
 
+/* ---- Golden Taco (item): use one to turn any pet Golden ---- */
+function gtCount() { return (gameState && gameState.owned_items) ? gameState.owned_items.filter(x => x === 'golden_taco').length : 0; }
+function gtOpen() {
+    if (!gameState) return;
+    if (!gtCount()) { showToast('You have no Golden Taco yet'); return; }
+    if (!gameState.owned_pets.length) { showToast('You need at least one pet first'); return; }
+    const body = document.getElementById('gtPickBody');
+    body.innerHTML = gameState.owned_pets.map(uid => {
+        const p = PET_SHOP.find(x => x.id === uid.split('::')[0]);
+        if (!p) return '';
+        const tid = petTraitOf(uid);
+        const isG = tid === 'golden';
+        const tr = isG ? '⭐ already Golden' : (tid ? (PET_TRAITS[tid].icon + ' ' + PET_TRAITS[tid].name) : 'no trait');
+        return '<button class="gt-pet" ' + (isG ? 'disabled' : '') + ' onclick="gtPick(\'' + uid + '\')">' +
+               '<span class="ic">' + p.icon + '</span><span class="nm">' + p.name + '</span><span class="tr">' + tr + '</span></button>';
+    }).join('');
+    document.getElementById('gtPick').classList.add('open');
+}
+function gtClose() { document.getElementById('gtPick').classList.remove('open'); }
+function gtPick(uid) {
+    if (!gameState) return;
+    const idx = gameState.owned_pets.indexOf(uid);
+    if (idx < 0) return;
+    if (petTraitOf(uid) === 'golden') { showToast('That pet is already Golden'); return; }
+    if (!gtCount()) { showToast('You have no Golden Taco'); gtClose(); return; }
+    const parts = String(uid).split('::');
+    const stamp = parts[1] || (Date.now() + '_' + Math.floor(Math.random() * 90 + 10));
+    const newUid = parts[0] + '::' + stamp + '::golden';
+    gameState.owned_pets[idx] = newUid;
+    if (gameState.pet_ages[uid] !== undefined) { gameState.pet_ages[newUid] = gameState.pet_ages[uid]; delete gameState.pet_ages[uid]; }
+    if (gameState.active_pet === uid) gameState.active_pet = newUid;
+    gameState.owned_items.splice(gameState.owned_items.indexOf('golden_taco'), 1);
+    gtClose(); renderInventory(); try { updateStatsUI(); } catch (e) {}
+    saveGameToServer();
+    const nm = (PET_SHOP.find(p => p.id === newUid.split('::')[0]) || { name: 'Pet' }).name;
+    showToast('⭐ ' + nm + ' is now Golden — coins ×2, sells for double');
+}
+
 function confirmSale() {
     if(!gameState) return;
     let totalReward = 0; let itemsSold = 0;
@@ -3826,14 +3893,19 @@ function renderInventory() {
                 icon = '💾'; // Or use an image: <img src="../png/virus_usb.png" style="width: 100%;">
                 color = '#f72585'; // Arcade Pink
                 desc = 'Evolution Material';
+            } else if (itemName === 'golden_taco') {
+                icon = "<img src='png/taco/item_golden_taco.webp?v=1' style='height:50px;width:50px;object-fit:contain;'>";
+                color = '#ffc93c';
+                desc = 'Usable — makes a pet ⭐ Golden';
             }
             
             itemsContainer.innerHTML += `
                 <div class="shop-item" style="position:relative; border-color: ${color}; box-shadow: 0 0 10px ${color}40;">
                     <div class="inventory-badge">x${count}</div>
                     <div style="font-size: 50px; margin-bottom: 10px; filter: drop-shadow(0 0 10px ${color});">${icon}</div>
-                    <h3 style="color: ${color};">${itemName}</h3>
-                    <p style="font-size: 12px; color: #aaa;">Evolution Material</p>
+                    <h3 style="color: ${color};">${itemName === 'golden_taco' ? 'Golden Taco' : itemName}</h3>
+                    <p style="font-size: 12px; color: #aaa;">${desc}</p>
+                    ${itemName === 'golden_taco' ? `<button class="shop-btn buy" style="margin-top:8px" onclick="gtOpen()">Use · make a pet Golden</button>` : ''}
                 </div>
             `;
         });
@@ -5918,8 +5990,9 @@ setCatalogMode('rec');
     let hideT = null, lastId = 0, busy = false, flashUntil = 0, activeUntil = 0;
     let evId = 0, evUntil = 0, evTimer = null, evHudTimer = null, evEnded = 0;
     const TACO_SRC = 'png/event/taco_rain.webp?v=1';
-    const TACO_COIN = 5;   // 每个卷饼的币数（服务端 taco_catch 返回的 coin 为准）
+    // 每个卷饼的奖励由服务端 taco_catch 掷骰返回（金币/钻石/宠物/光标/黄金Taco）
     let tacoPending = 0, tacoCaught = 0, tacoEarned = 0, tacoCap = 0, tacoFlush = null, tacoSave = null, tacoWarned = false;
+    const tacoPops = [];   // 每次点击的位置，用来在结算时把奖励飘在原处
 
     const seenKey = () => 'schoolExamsLiveGrants_' + (localStorage.getItem('schoolExamsSavedUser') || '');
     function seenIds() { try { return JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch (e) { return []; } }
@@ -6042,41 +6115,97 @@ setCatalogMode('rec');
         if (!img || img.dataset.caught) return;
         img.dataset.caught = '1';
         const r = img.getBoundingClientRect();
+        const x = (ev && ev.clientX) || (r.left + r.width / 2);
+        const y = (ev && ev.clientY) || (r.top + 24);
         img.classList.add('caught');
-        tacoFloat((ev && ev.clientX) || (r.left + r.width / 2), (ev && ev.clientY) || (r.top + 24), '+' + TACO_COIN + ' 🪙');
         setTimeout(() => img.remove(), 260);
         const u = localStorage.getItem('schoolExamsSavedUser');
         if (!isLoggedIn || !gameState || !u) {
-            if (!tacoWarned) { tacoWarned = true; try { showToast('🌮 Sign in to collect the coins from Taco Rain'); } catch (e) {} }
+            if (!tacoWarned) { tacoWarned = true; try { showToast('🌮 Sign in to collect the rewards from Taco Rain'); } catch (e) {} }
             tacoHudScore();
             return;
         }
         tacoPending++;
+        tacoPops.push({ x: x, y: y });
+        if (tacoPops.length > 30) tacoPops.shift();
         tacoHudScore();
         if (!tacoFlush) tacoFlush = setTimeout(tacoFlushCatches, 1600);
+    }
+    /* 玩家当前宠物每 2 分钟产出的金币（和界面显示同一个数），服务端用它算 1/20 奖励 */
+    function tacoPetYield() {
+        try {
+            if (!gameState || !gameState.active_pet) return 0;
+            const pid = gameState.active_pet;
+            const p = PET_SHOP.find(x => x.id === pid.split('::')[0]);
+            if (!p || typeof p.baseCoin !== 'number') return 0;
+            const level = Math.floor((gameState.pet_ages[pid] || 0) / 600) + 1;
+            return Math.floor((p.baseCoin + level * 2) * petCoinMul(pid));
+        } catch (e) { return 0; }
+    }
+    function tacoApplyRewards(list, pops) {
+        if (!list || !list.length || !gameState) return 0;
+        let coinSum = 0, k = 0;
+        list.forEach(r => {
+            let txt = '', toast = '';
+            if (r.k === 'coins') {
+                const v = parseInt(r.v, 10) || 0;
+                coinSum += v; gameState.coins += v;
+                txt = '+' + v + ' 🪙';
+            } else if (r.k === 'gems') {
+                const v = parseInt(r.v, 10) || 0;
+                gameState.gems += v; txt = '+' + v + ' 💎';
+                toast = '💎 +' + v + ' Gems from a taco!';
+            } else if (r.k === 'cursor') {
+                const c = CURSORS.find(x => x.id === r.id);
+                if (c) { gameState.owned_cursors.push(c.id); txt = '🖱️ ' + c.name; toast = '🖱️ Taco Rain dropped the ' + c.name + ' cursor!'; }
+            } else if (r.k === 'pet') {
+                const p = PET_SHOP.find(x => x.id === r.id);
+                if (p) {
+                    if (gameState.owned_pets.length >= MAX_PETS) {
+                        toast = '🐾 Pet inventory full — ' + p.name + ' was skipped';
+                    } else {
+                        const uid = makePetUid(p.id);
+                        gameState.owned_pets.push(uid); gameState.pet_ages[uid] = 0;
+                        const t = petTraitInfo(uid);
+                        txt = '🐾 ' + p.name;
+                        toast = '🐾 Taco Rain dropped ' + p.name + (t ? ' — ' + t.icon + ' ' + t.name + '!' : '!');
+                    }
+                }
+            } else if (r.k === 'item') {
+                gameState.owned_items.push(r.id);
+                txt = '🌮 Golden Taco';
+                toast = '🌮 GOLDEN TACO! Use it in My items to make a pet Golden';
+            }
+            if (txt) {
+                const pos = pops[Math.min(k, pops.length - 1)] || { x: window.innerWidth / 2, y: 160 };
+                setTimeout(() => tacoFloat(pos.x, pos.y - k * 6, txt), k * 170);
+            }
+            if (toast) { try { showToast(toast); } catch (e) {} }
+            k++;
+        });
+        tacoEarned += coinSum;
+        try { updateStatsUI(); } catch (e) {}
+        tacoQueueSave();
+        return coinSum;
     }
     async function tacoFlushCatches() {
         tacoFlush = null;
         if (!tacoPending || !evId) return;
         const n = tacoPending; tacoPending = 0;
+        const pops = tacoPops.slice(-n); tacoPops.length = 0;
         const fd = new FormData();
         fd.append('action', 'taco_catch');
         fd.append('u', localStorage.getItem('schoolExamsSavedUser') || '');
         fd.append('ev', evId);
         fd.append('n', n);
+        fd.append('py', tacoPetYield());
         let j = null;
         try { const res = await fetch('admin_api.php', { method: 'POST', body: fd }); j = await res.json(); } catch (e) {}
         if (!j || !j.success) { tacoHudScore(); return; }
         const credit = parseInt(j.credit, 10) || 0;
-        const coin = parseInt(j.coin, 10) || TACO_COIN;
         tacoCaught = (parseInt(j.total, 10) || tacoCaught + credit);
         tacoCap = parseInt(j.cap, 10) || tacoCap;
-        if (credit > 0 && gameState) {
-            tacoEarned += credit * coin;
-            gameState.coins += credit * coin;
-            try { updateStatsUI(); } catch (e) {}
-            tacoQueueSave();
-        }
+        if (credit > 0 && gameState && Array.isArray(j.rewards)) tacoApplyRewards(j.rewards, pops);
         if (credit < n) {
             try { showToast('🌮 Taco limit reached — ' + tacoCap + ' per event'); } catch (e) {}
         }
@@ -6120,7 +6249,7 @@ setCatalogMode('rec');
         evTimer = setInterval(spawnTaco, 380);
         for (let i = 0; i < 7; i++) setTimeout(spawnTaco, i * 110);
         try {
-            showToast('🌮 Taco Rain started — tap the tacos to collect ' + TACO_COIN + ' 🪙 each! ' + evFmt((evUntil - Date.now()) / 1000) + ' left');
+            showToast('🌮 Taco Rain started — tap the tacos: coins, gems, pets or a Golden Taco! ' + evFmt((evUntil - Date.now()) / 1000) + ' left');
         } catch (e) {}
     }
     function liveEventHandle(ev) {
@@ -6152,7 +6281,8 @@ setCatalogMode('rec');
     poll();
     setInterval(poll, 8000);   // 8s：公告/活动/奖励的到达延迟上限
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); });
-    window.SX_LIVE = { poll: poll };
+    window.SX_LIVE = { poll: poll, yield: tacoPetYield,
+        tacoState: function () { return { caught: tacoCaught, pending: tacoPending, earned: tacoEarned, cap: tacoCap, event: evId }; } };
 })();
 </script>
 </body>
