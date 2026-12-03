@@ -153,7 +153,30 @@ function live_active_event($pdo) {
                 'by' => $r['sender'], 'created_at' => (int)$r['created_at'], 'until' => (int)$r['until']];
     } catch (Exception $e) { return null; }
 }
-const LIVE_EVENTS = ['taco_rain' => '🌮 Taco Rain'];
+const LIVE_EVENTS = ['taco_rain' => '🌮 Taco Rain', 'gift_belt' => '🎁 Present Conveyor'];
+/* Present Conveyor：服务端掷骰发「传送带上会出现什么」，客户端负责动画。
+   圣诞礼物（纯摆设）/ Polar Bear 3% / Ice Shard pointer 2% / Penguin King 0.9% / Present Ghost 0.1%
+   注意：3+2+0.9+0.1 = 6%，所以礼物实际是 94%（你给的 95% 加总会到 101%）。
+   想把礼物钉死在 95%，说一声，我把四个稀有按 2.5 / 1.67 / 0.75 / 0.08 缩放。 */
+const BELT_MAX = 240;        // 每个活动每人最多生成 240 件
+const BELT_GAP_MS = 900;     // 客户端约 950ms 生成一件，这里做服务端上限
+const BELT_DROPS = [
+    ['w' => 94000, 'k' => 'gift'],
+    ['w' => 3000,  'k' => 'polar_bear'],
+    ['w' => 2000,  'k' => 'ice_shard'],
+    ['w' => 900,   'k' => 'penguin_king'],
+    ['w' => 100,   'k' => 'present_ghost'],
+];
+function belt_roll_one() {
+    $r = random_int(1, 100000);
+    $acc = 0;
+    foreach (BELT_DROPS as $d) {
+        $acc += $d['w'];
+        if ($r <= $acc) return $d['k'];
+    }
+    return 'gift';
+}
+
 /* Taco Rain 的接饼记账（公开接口，玩家点卷饼时调用）：
    - 每次 +5 ExamCoins，单个活动每人上限 120 个（600 币）
    - 服务端限速 220ms/个（客户端每 1.6s 批量上报一次，正常点击不会被限）
@@ -279,7 +302,15 @@ if ($action === 'live_state') {
             $c = (int)($d['c'] ?? 0);
             if ($c > 0) { $caught += $c; $paid += (int)($d['g'] ?? 0); $who++; }
         }
-        $ev_stats = ['caught' => $caught, 'coins' => $paid, 'players' => $who];
+        $ev_stats = ['kind' => 'taco', 'caught' => $caught, 'coins' => $paid, 'players' => $who];
+    } elseif ($evNow && $evNow['type'] === 'gift_belt') {
+        $rolled = 0; $who = 0;
+        foreach (glob(sys_get_temp_dir() . '/sx_belt_' . (int)$evNow['id'] . '_*.json') ?: [] as $fp) {
+            $d = json_decode(@file_get_contents($fp) ?: '{}', true) ?: [];
+            $c = (int)($d['c'] ?? 0);
+            if ($c > 0) { $rolled += $c; $who++; }
+        }
+        $ev_stats = ['kind' => 'belt', 'caught' => $rolled, 'coins' => 0, 'players' => $who];
     }
     $ver = site_version_info();
     echo json_encode(['success' => true, 'online' => $pstat, 'games' => $games,
@@ -358,6 +389,49 @@ if ($action === 'site_version_bump') {
     } catch (Exception $e) {}
     echo json_encode(['success' => true, 'version' => $ver['v'],
                       'message' => 'Pushed — every open page reloads within ~8 seconds.']);
+    exit;
+}
+
+/* ---------------- PRESENT CONVEYOR: 服务端发牌（客户端只做动画） ---------------- */
+if ($action === 'belt_roll') {
+    $u  = substr(trim($_POST['u'] ?? ''), 0, 50);
+    $ev = (int)($_POST['ev'] ?? 0);
+    $n  = (int)($_POST['n'] ?? 0);
+    if ($u === '' || $ev <= 0 || $n < 1 || !user_exists($pdo, $u)) {
+        echo json_encode(['success' => false, 'items' => [], 'message' => 'guest']); exit;
+    }
+    $evRow = live_active_event($pdo);
+    if (!$evRow || (int)$evRow['id'] !== $ev || $evRow['type'] !== 'gift_belt') {
+        echo json_encode(['success' => false, 'items' => [], 'message' => 'noevent']); exit;
+    }
+    $n = min(12, $n);
+    $f  = sys_get_temp_dir() . '/sx_belt_' . $ev . '_' . substr(md5(strtolower($u)), 0, 16) . '.json';
+    $lk = @fopen($f . '.lock', 'c');
+    if (!$lk) { echo json_encode(['success' => false, 'items' => [], 'message' => 'busy']); exit; }
+    flock($lk, LOCK_EX);
+    $st = is_file($f) ? (json_decode(@file_get_contents($f) ?: '{}', true) ?: []) : [];
+    $count = (int)($st['c'] ?? 0);
+    $last  = (float)($st['t'] ?? 0);
+    $now   = microtime(true);
+    $rateAllowed = ($last > 0) ? ((int)floor(($now - $last) * 1000 / BELT_GAP_MS) + 2) : $n;
+    $credit = min($n, $rateAllowed, BELT_MAX - $count);
+    if ($credit < 0) $credit = 0;
+    $items = [];
+    for ($i = 0; $i < $credit; $i++) $items[] = ['i' => $count + $i + 1, 'k' => belt_roll_one()];
+    if ($credit > 0) {
+        $count += $credit;
+        $tmp = $f . '.' . getmypid() . '.tmp';
+        if (@file_put_contents($tmp, json_encode(['c' => $count, 't' => $now])) !== false) @rename($tmp, $f);
+        else @unlink($tmp);
+    }
+    flock($lk, LOCK_UN); fclose($lk);
+    if (mt_rand(1, 150) === 1) {
+        foreach (glob(sys_get_temp_dir() . '/sx_belt_*.json') ?: [] as $old) {
+            if (@filemtime($old) < time() - 259200) @unlink($old);
+        }
+    }
+    echo json_encode(['success' => true, 'items' => $items, 'total' => $count, 'cap' => BELT_MAX,
+                      'message' => $credit < $n ? 'limit' : 'ok']);
     exit;
 }
 

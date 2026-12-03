@@ -1067,6 +1067,34 @@ html[data-theme="light"] .overlay.modal{background:rgba(60,50,40,.34)}
   color:var(--ink-2);font-size:12.5px;font-weight:600;line-height:1.5;
 }
 
+/* ---------- present conveyor (gift_belt event) ---------- */
+#beltWrap{position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);height:136px;z-index:99988;
+  display:none;pointer-events:none;user-select:none}
+#beltWrap.show{display:block}
+#beltBand{position:absolute;left:-4%;right:-4%;top:50%;transform:translateY(-50%);height:76px;border-radius:18px;
+  background:linear-gradient(180deg,#2b303b,#171b22 55%,#0d1015);border-top:2px solid rgba(255,255,255,.18);
+  border-bottom:3px solid rgba(0,0,0,.75);box-shadow:0 20px 55px -24px #000,inset 0 12px 26px -20px #fff;
+  overflow:hidden}
+#beltBand::before{content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(115deg,rgba(255,255,255,.08) 0 14px,transparent 14px 36px);
+  animation:beltMove 1.1s linear infinite}
+@keyframes beltMove{from{transform:translateX(0)}to{transform:translateX(36px)}}
+#beltItems{position:absolute;inset:0}
+.belt-item{position:absolute;top:50%;left:0;width:66px;height:66px;margin-top:-40px;display:grid;place-items:center;
+  will-change:transform}
+.belt-item img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
+.belt-item.rare img{filter:drop-shadow(0 0 15px rgba(255,214,102,.9)) drop-shadow(0 6px 10px rgba(0,0,0,.55))}
+.belt-item .bl{position:absolute;bottom:-15px;left:50%;transform:translateX(-50%);white-space:nowrap;
+  font-size:10px;font-weight:900;color:#ffd76a;text-shadow:0 1px 3px #000}
+.belt-item.useful{cursor:pointer;pointer-events:auto}
+.belt-item.useful:hover{filter:brightness(1.18)}
+.belt-item.got{transform:scale(1.4) translateY(-8px)!important;opacity:0;transition:transform .28s ease-out,opacity .28s}
+.overlay.open ~ #beltWrap{display:none}
+.belt-pop{position:fixed;z-index:99991;pointer-events:none;font-size:15px;font-weight:900;color:#9ff0ff;
+  text-shadow:0 2px 6px rgba(0,0,0,.85);animation:tacoPop .95s cubic-bezier(.2,.7,.3,1) forwards}
+@media(max-width:520px){#beltWrap{height:120px}#beltBand{height:64px}.belt-item{width:54px;height:54px;margin-top:-34px}
+  .belt-item .bl{font-size:9px;bottom:-13px}}
+
 /* inventory chrome */
 .inv-actions{display:flex;gap:9px;justify-content:center;padding:14px 18px 0}
 .btn-soft{
@@ -2753,6 +2781,9 @@ const PET_SHOP = [
     { id: "xmas_festive_reindeer", name: "Festive Reindeer", icon: "<img src='png/xmas/pet_reindeer_rare.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Christmas Event RARE Drop", baseCoin: 640, isEvent: true, color: "#ffd166" },
     { id: "taco_rat", name: "Taco Rat", icon: "<img src='png/taco/pet_taco_rat.webp?v=2' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Taco Rain drop · 40%", baseCoin: 120, isEvent: true, color: "#c98b4b" },
     { id: "taco_croc", name: "Taco Croc", icon: "<img src='png/taco/pet_taco_croc.webp?v=2' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Taco Rain drop · 25%", baseCoin: 200, isEvent: true, color: "#5fa86a" },
+    { id: "polar_bear", name: "Polar Bear", icon: "<img src='png/belt/pet_polar_bear.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Present Conveyor · 3%", baseCoin: 300, isEvent: true, color: "#8fd3ff" },
+    { id: "penguin_king", name: "Penguin King", icon: "<img src='png/belt/pet_penguin_king.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Present Conveyor · 0.9%", baseCoin: 520, isEvent: true, color: "#ffd166" },
+    { id: "present_ghost", name: "Present Ghost", icon: "<img src='png/belt/pet_present_ghost.webp?v=1' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Present Conveyor · 0.1%", baseCoin: 900, isEvent: true, color: "#e6e6ff" },
     { id: "taco_pizza_dragon", name: "Taco Pizza Dragon", icon: "<img src='png/taco/pet_taco_pizza_dragon.webp?v=3' style='height: 2em; width: 2em; object-fit: contain;'>", price: "Taco Rain drop · 5.9%", baseCoin: 480, isEvent: true, color: "#ff7a3d" }
 ];
 
@@ -3540,6 +3571,7 @@ const CURSORS = [
     { id: "xmas_gift", name: "Gift Pointer", src: "png/xmas/cursor_gift.webp?v=1", price: "Christmas Event Drop", isEvent: true, color: "#c62828", baseCoin: 140 },
     { id: "xmas_reindeer_cursor", name: "Reindeer Pointer", src: "png/xmas/cursor_reindeer.webp?v=1", price: "Christmas Event RARE Drop", isEvent: true, color: "#ffd166", baseCoin: 320 },
     { id: "taco_mouse", name: "Taco Mouse", src: "png/taco/cursor_taco_mouse.webp?v=2", price: "Taco Rain drop · 25%", isEvent: true, color: "#e8a33d", baseCoin: 120 },
+    { id: "ice_shard", name: "Ice Shard Pointer", src: "png/belt/cursor_ice_shard.webp?v=1", price: "Present Conveyor · 2%", isEvent: true, color: "#7ad7ff", baseCoin: 180 },
     { id: "burrito_mouse", name: "Burrito Mouse", src: "png/taco/cursor_burrito_mouse.webp?v=2", price: "Taco Rain drop · 4%", isEvent: true, color: "#c08552", baseCoin: 150 }
 ];
 
@@ -5493,6 +5525,7 @@ setCatalogMode('rec');
     <div class="apLine">
       <select class="apSelect" id="apEventType">
         <option value="taco_rain">🌮 Taco Rain — tacos fall from the sky</option>
+        <option value="gift_belt">🎁 Present Conveyor — presents ride a belt across the screen</option>
       </select>
       <input class="apInput" id="apEventMinutes" type="number" min="1" max="180" step="1" value="5"
              inputmode="numeric" style="flex:0 0 88px" title="Duration in minutes">
@@ -5875,8 +5908,10 @@ setCatalogMode('rec');
 
         const ev = r.event;
         const evStats = (ev && r.event_stats)
-            ? '<div class="apHint" style="margin:4px 0 0">🌮 ' + r.event_stats.caught + ' caught · 🪙 ' +
-              Number(r.event_stats.coins).toLocaleString() + ' paid · ' + r.event_stats.players + ' player(s)</div>'
+            ? '<div class="apHint" style="margin:4px 0 0">' + (r.event_stats.kind === 'belt'
+                ? '🎁 ' + Number(r.event_stats.caught).toLocaleString() + ' presents rolled · ' + r.event_stats.players + ' player(s)'
+                : '🌮 ' + r.event_stats.caught + ' caught · 🪙 ' + Number(r.event_stats.coins).toLocaleString() +
+                  ' paid · ' + r.event_stats.players + ' player(s)') + '</div>'
             : '';
         document.getElementById('apEventNow').innerHTML = ev
             ? '<div class="apRow"><span class="nm">' + esc(ev.text) + '</span>' +
@@ -6322,12 +6357,168 @@ setCatalogMode('rec');
             showToast('🌮 Taco Rain started — tap the tacos: coins, gems, pets or a Golden Taco! ' + evFmt((evUntil - Date.now()) / 1000) + ' left');
         } catch (e) {}
     }
-    function liveEventHandle(ev) {
-        if (ev && ev.type === 'taco_rain' && ev.until * 1000 > Date.now() && ev.id !== evEnded) {
-            startTacoRain(ev);
-        } else if (evId) {
-            stopTacoRain(true);
+    /* ================= PRESENT CONVEYOR (gift_belt) ================= */
+    const BELT_KIND = {
+        gift:          { img: 'png/xmas/gift_box.webp?v=1',         label: '',              useful: false },
+        polar_bear:    { img: 'png/belt/pet_polar_bear.webp?v=1',    label: 'Polar Bear',    useful: true, reward: { k: 'pet', id: 'polar_bear' } },
+        ice_shard:     { img: 'png/belt/cursor_ice_shard.webp?v=1',  label: 'Ice Shard',     useful: true, reward: { k: 'cursor', id: 'ice_shard' } },
+        penguin_king:  { img: 'png/belt/pet_penguin_king.webp?v=1',  label: 'Penguin King',  useful: true, rare: true, reward: { k: 'pet', id: 'penguin_king' } },
+        present_ghost: { img: 'png/belt/pet_present_ghost.webp?v=1', label: 'Present Ghost', useful: true, rare: true, reward: { k: 'pet', id: 'present_ghost' } }
+    };
+    let beltEvId = 0, beltUntil = 0, beltEnded = 0;
+    let beltQueue = [], beltNodes = [], beltRolled = 0, beltCap = 0, beltGot = 0;
+    let beltSpawnT = null, beltRaf = null, beltHudT = null, beltAsk = false;
+
+    function beltHud() {
+        const el = document.getElementById('eventHudScore');
+        const hud = document.getElementById('eventHud');
+        if (!el || !hud || !hud.classList.contains('show')) return;
+        const u = localStorage.getItem('schoolExamsSavedUser');
+        el.hidden = false;
+        if (!u || !isLoggedIn) { el.textContent = '· sign in to collect'; return; }
+        el.textContent = '· ' + beltGot + ' collected';
+    }
+    async function beltAskMore(n) {
+        if (beltAsk || !beltEvId) return;
+        beltAsk = true;
+        try {
+            const fd = new FormData();
+            fd.append('action', 'belt_roll');
+            fd.append('u', localStorage.getItem('schoolExamsSavedUser') || '');
+            fd.append('ev', beltEvId);
+            fd.append('n', n);
+            const res = await fetch('admin_api.php', { method: 'POST', body: fd });
+            const j = await res.json();
+            if (j && j.success) {
+                (j.items || []).forEach(function (it) { beltQueue.push(it.k); });
+                beltCap = parseInt(j.cap, 10) || beltCap;
+                beltRolled = parseInt(j.total, 10) || beltRolled;
+                beltHud();
+            }
+        } catch (e) {} finally { beltAsk = false; }
+    }
+    function beltSpawn() {
+        if (!beltEvId) return;
+        if (!beltQueue.length) { if (beltRolled < beltCap || beltCap === 0) beltAskMore(8); return; }
+        const kind = beltQueue.shift();
+        const d = BELT_KIND[kind] || BELT_KIND.gift;
+        const node = document.createElement('div');
+        node.className = 'belt-item' + (d.useful ? ' useful' : '') + (d.rare ? ' rare' : '');
+        node.innerHTML = '<img src="' + d.img + '" alt="">' +
+            (d.label ? '<span class="bl">' + (d.rare ? '★ ' : '') + d.label + '</span>' : '');
+        const imgEl = node.querySelector('img');
+        if (imgEl) imgEl.addEventListener('error', function () {      // 素材没部署时不要出现白框
+            const sp = document.createElement('span');
+            sp.textContent = '🎁'; sp.style.cssText = 'font-size:42px;line-height:1';
+            imgEl.replaceWith(sp);
+        });
+        const W = window.innerWidth, start = -90, dur = 9.5;
+        node.style.transform = 'translateX(' + start + 'px)';
+        document.getElementById('beltItems').appendChild(node);
+        const item = { node: node, kind: kind, d: d, x: start, speed: (W + 180) / dur };
+        node.addEventListener('pointerdown', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            if (d.useful) beltClaim(item, 'click');
+        });
+        beltNodes.push(item);
+    }
+    function beltReward(d) {
+        if (!gameState) return false;
+        if (d.reward.k === 'pet') {
+            if (gameState.owned_pets.length >= MAX_PETS) { try { showToast('🐾 Pet inventory full — ' + d.label + ' was skipped'); } catch (e) {} return false; }
+            const uid = makePetUid(d.reward.id);
+            gameState.owned_pets.push(uid);
+            gameState.pet_ages[uid] = 0;
+            const t = petTraitInfo(uid);
+            try { showToast((d.rare ? '★ ' : '🐾 ') + d.label + ' from the conveyor' + (t ? ' — ' + t.icon + ' ' + t.name + '!' : '!')); } catch (e) {}
+        } else {
+            gameState.owned_cursors.push(d.reward.id);
+            try { showToast('🖱️ ' + d.label + ' cursor collected!'); } catch (e) {}
         }
+        try { updateStatsUI(); } catch (e) {}
+        tacoQueueSave();
+        return true;
+    }
+    function beltClaim(item, via) {
+        if (!item || item.done) return;
+        item.done = true;
+        const r = item.node.getBoundingClientRect();
+        item.node.classList.add('got');
+        setTimeout(function () { try { item.node.remove(); } catch (e) {} }, 320);
+        if (item.d.useful && gameState && beltReward(item.d)) {
+            beltGot++;
+            try { tacoFloat(r.left + r.width / 2, r.top + 12, '+' + (item.d.rare ? '★ ' : '') + item.d.label); } catch (e) {}
+        }
+        beltHud();
+    }
+    function beltLoopFrame(ts) {
+        if (!beltEvId) return;
+        const dt = Math.min(0.05, (ts - (beltLoopFrame.last || ts)) / 1000);
+        beltLoopFrame.last = ts;
+        const W = window.innerWidth;
+        for (let i = beltNodes.length - 1; i >= 0; i--) {
+            const it = beltNodes[i];
+            if (it.done) { beltNodes.splice(i, 1); continue; }
+            it.x += it.speed * dt;
+            it.node.style.transform = 'translateX(' + it.x.toFixed(1) + 'px)';
+            if (it.x > W + 70) {
+                beltNodes.splice(i, 1);
+                if (it.d.useful) beltClaim(it, 'auto');       // 划走也自动领取
+                else { it.done = true; try { it.node.remove(); } catch (e) {} }
+            }
+        }
+        beltRaf = requestAnimationFrame(beltLoopFrame);
+    }
+    function startBelt(ev) {
+        if (beltEvId === ev.id && beltRaf) return;
+        stopBelt(false);
+        beltEvId = ev.id; beltUntil = ev.until * 1000;
+        beltQueue = []; beltNodes = []; beltRolled = 0; beltCap = 0; beltGot = 0; beltLoopFrame.last = 0;
+        document.getElementById('beltWrap').classList.add('show');
+        const hud = document.getElementById('eventHud');
+        if (hud) {
+            document.getElementById('eventHudIcon').textContent = '🎁';
+            document.getElementById('eventHudName').textContent = ev.text || 'Present Conveyor';
+            hud.classList.add('show');
+        }
+        beltAskMore(10);
+        beltHud();
+        beltSpawnT = setInterval(beltSpawn, 950);
+        beltRaf = requestAnimationFrame(beltLoopFrame);
+        const tick = function () {
+            const left = Math.max(0, (beltUntil - Date.now()) / 1000);
+            const el = document.getElementById('eventHudLeft');
+            if (el) el.textContent = evFmt(left);
+            if (left <= 0) stopBelt(true);
+        };
+        tick();
+        beltHudT = setInterval(tick, 1000);
+        try { showToast('🎁 Present Conveyor — grab the rare presents, or let them roll off and they collect themselves'); } catch (e) {}
+    }
+    function stopBelt(markEnded) {
+        if (markEnded && beltEvId) beltEnded = beltEvId;
+        if (beltSpawnT) { clearInterval(beltSpawnT); beltSpawnT = null; }
+        if (beltRaf) { cancelAnimationFrame(beltRaf); beltRaf = null; }
+        if (beltHudT) { clearInterval(beltHudT); beltHudT = null; }
+        // 结束瞬间把还在传送带上的有用物品直接结算，不让人白等
+        beltNodes.forEach(function (it) { if (!it.done) beltClaim(it, 'end'); });
+        beltNodes = [];
+        const wrap = document.getElementById('beltWrap');
+        if (wrap) wrap.classList.remove('show');
+        try { document.getElementById('beltItems').innerHTML = ''; } catch (e) {}
+        const hud = document.getElementById('eventHud');
+        if (hud) hud.classList.remove('show');
+        const sc = document.getElementById('eventHudScore');
+        if (sc) { sc.hidden = true; sc.textContent = ''; }
+        beltEvId = 0; beltUntil = 0;
+    }
+
+    function liveEventHandle(ev) {
+        const live = ev && ev.until * 1000 > Date.now() && ev.id !== evEnded && ev.id !== beltEnded;
+        if (live && ev.type === 'taco_rain') { stopBelt(false); startTacoRain(ev); return; }
+        if (live && ev.type === 'gift_belt') { if (evId) stopTacoRain(true); startBelt(ev); return; }
+        if (evId) stopTacoRain(true);
+        if (beltEvId) stopBelt(true);
     }
 
     /* ---- site version: admin pushes a reload to every open page ---- */
@@ -6389,5 +6580,11 @@ setCatalogMode('rec');
         tacoState: function () { return { caught: tacoCaught, pending: tacoPending, earned: tacoEarned, cap: tacoCap, event: evId }; } };
 })();
 </script>
+<!-- present conveyor (gift_belt event): items ride the belt left → right -->
+<div id="beltWrap" aria-hidden="true">
+  <div id="beltBand"></div>
+  <div id="beltItems"></div>
+</div>
+
 </body>
 </html>
