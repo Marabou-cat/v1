@@ -124,6 +124,19 @@ function live_active_banner($pdo) {
                 'created_at' => (int)$r['created_at'], 'until' => (int)$r['until']];
     } catch (Exception $e) { return null; }
 }
+/* 正在进行的活动事件（同一时间只保留一个：event id 存在 extra 列） */
+function live_active_event($pdo) {
+    try {
+        $st = $pdo->prepare("SELECT id, text, sender, created_at, until, extra FROM live_feed
+            WHERE kind = 'event' AND until > ? ORDER BY id DESC LIMIT 1");
+        $st->execute([time()]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$r) return null;
+        return ['id' => (int)$r['id'], 'type' => $r['extra'], 'text' => $r['text'],
+                'by' => $r['sender'], 'created_at' => (int)$r['created_at'], 'until' => (int)$r['until']];
+    } catch (Exception $e) { return null; }
+}
+const LIVE_EVENTS = ['taco_rain' => '🌮 Taco Rain'];
 
 $my_role = role_of($pdo, $me);
 $need = function ($owner_only = false) use ($my_role) {
@@ -155,7 +168,8 @@ if ($action === 'portal_ping') {
         } catch (Exception $e) { $grants = []; }
     }
     echo json_encode(['success' => true, 'online' => $st['sessions'], 'players' => count($st['players']),
-                      'banner' => live_active_banner($pdo), 'grants' => $grants, 'server_ts' => time()]);
+                      'banner' => live_active_banner($pdo), 'event' => live_active_event($pdo),
+                      'grants' => $grants, 'server_ts' => time()]);
     exit;
 }
 
@@ -200,7 +214,7 @@ if ($action === 'live_state') {
     $pending = 0;
     try { $pending = (int)$pdo->query("SELECT COUNT(*) FROM live_grants WHERE acked = 0")->fetchColumn(); } catch (Exception $e) {}
     echo json_encode(['success' => true, 'online' => $pstat, 'games' => $games,
-                      'banner' => live_active_banner($pdo), 'feed' => $feed,
+                      'banner' => live_active_banner($pdo), 'event' => live_active_event($pdo), 'feed' => $feed,
                       'pending_grants' => $pending, 'server_ts' => $now]);
     exit;
 }
@@ -227,6 +241,39 @@ if ($action === 'live_stop') {
     $st = $pdo->prepare("UPDATE live_feed SET until = ? WHERE kind = 'banner' AND until > ?");
     $st->execute([time(), time()]);
     echo json_encode(['success' => true, 'stopped' => $st->rowCount(), 'message' => 'Banner removed.']);
+    exit;
+}
+
+/* ---------------- EVENTS (Taco Rain …) ---------------- */
+if ($action === 'live_event_start') {
+    $need();
+    touch_live($pdo);
+    $type = $_POST['etype'] ?? '';
+    if (!isset(LIVE_EVENTS[$type])) {
+        echo json_encode(['success' => false, 'message' => 'Unknown event.']); exit;
+    }
+    $minutes = (float)($_POST['minutes'] ?? 0);
+    if ($minutes < 1) { echo json_encode(['success' => false, 'message' => 'Duration must be at least 1 minute.']); exit; }
+    if ($minutes > 180) $minutes = 180;
+    $seconds = (int)round($minutes * 60);
+    $now = time();
+    // 一次只跑一个活动：先把还在跑的结束掉
+    $pdo->prepare("UPDATE live_feed SET until = ? WHERE kind = 'event' AND until > ?")->execute([$now, $now]);
+    $st = $pdo->prepare("INSERT INTO live_feed (kind, text, sender, created_at, until, extra)
+                         VALUES ('event', ?, ?, ?, ?, ?)");
+    $st->execute([LIVE_EVENTS[$type], $me, $now, $now + $seconds, $type]);
+    echo json_encode(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'until' => $now + $seconds,
+                      'minutes' => $minutes,
+                      'message' => LIVE_EVENTS[$type] . ' is live for ' . rtrim(rtrim(number_format($minutes, 1), '0'), '.') . ' min.']);
+    exit;
+}
+
+if ($action === 'live_event_stop') {
+    $need();
+    touch_live($pdo);
+    $st = $pdo->prepare("UPDATE live_feed SET until = ? WHERE kind = 'event' AND until > ?");
+    $st->execute([time(), time()]);
+    echo json_encode(['success' => true, 'stopped' => $st->rowCount(), 'message' => 'Event stopped.']);
     exit;
 }
 

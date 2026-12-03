@@ -594,6 +594,23 @@ body.game-open #adminFab,body.game-open #adminPanel{display:none!important}
   line-height:1;cursor:pointer;padding:0 4px;flex:0 0 auto}
 @media(max-width:520px){#liveBanner{font-size:12.5px;gap:7px}#liveBanner .lbBy{display:none}}
 
+/* ---------- live events: HUD + falling props ---------- */
+#eventHud{position:fixed;right:14px;top:calc(58px + env(safe-area-inset-top));z-index:99995;display:none;
+  align-items:center;gap:8px;padding:8px 13px;border-radius:100px;background:rgba(18,18,26,.92);
+  border:1px solid rgba(255,179,71,.55);color:#ffd9a8;font:inherit;font-size:12px;font-weight:850;
+  box-shadow:0 12px 34px -16px rgba(0,0,0,.95);pointer-events:none}
+#eventHud.show{display:inline-flex}
+#eventHud b{color:#ffb347;font-variant-numeric:tabular-nums}
+.taco-fall{position:fixed;top:-96px;z-index:99990;pointer-events:none;user-select:none;
+  filter:drop-shadow(0 8px 12px rgba(0,0,0,.45));
+  animation-name:tacoFall;animation-timing-function:linear;animation-fill-mode:forwards}
+.taco-fall.emoji{font-size:44px;line-height:1}
+@keyframes tacoFall{
+  0%{transform:translate3d(0,-10vh,0) rotate(0deg)}
+  100%{transform:translate3d(var(--drift,0px),112vh,0) rotate(var(--spin,360deg))}
+}
+@media(max-width:520px){#eventHud{top:calc(50px + env(safe-area-inset-top));font-size:11px;padding:7px 11px;right:10px}}
+
 #banScreen{position:fixed;inset:0;z-index:99999;display:none;flex-direction:column;align-items:center;justify-content:center;
   gap:14px;text-align:center;padding:28px;background:radial-gradient(120% 90% at 50% 0%,#2a0d0b,#08080c 70%)}
 #banScreen.show{display:flex}
@@ -1298,6 +1315,11 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
   <span class="lbTxt" id="lbTxt"></span>
   <span class="lbBy" id="lbBy"></span>
   <button class="lbX" type="button" onclick="document.getElementById('liveBanner').classList.remove('show')" aria-label="Dismiss">×</button>
+</div>
+
+<!-- live event HUD (e.g. Taco Rain) -->
+<div id="eventHud" role="status" aria-live="polite">
+  <span id="eventHudIcon">🌮</span><span id="eventHudName">Taco Rain</span><b id="eventHudLeft">0:00</b>
 </div>
 
 <!-- equipped cursor (shop reward) -->
@@ -5314,6 +5336,18 @@ setCatalogMode('rec');
     </div>
     <div id="apBannerNow"></div>
 
+    <div class="apSection">🎪 Events</div>
+    <div class="apLine">
+      <select class="apSelect" id="apEventType">
+        <option value="taco_rain">🌮 Taco Rain — tacos fall from the sky</option>
+      </select>
+      <input class="apInput" id="apEventMinutes" type="number" min="1" max="180" step="1" value="5"
+             inputmode="numeric" style="flex:0 0 88px" title="Duration in minutes">
+    </div>
+    <button class="apBtn go" onclick="apStartEvent()">Start event (minutes)</button>
+    <div class="apHint">Events run on every screen — including players inside a game — and stop by themselves when the countdown ends.</div>
+    <div id="apEventNow"></div>
+
     <div class="apSection">🎁 Instant reward — all online</div>
     <div class="apLine">
       <select class="apSelect" id="apLiveRewardType" onchange="apLiveToggleReward()">
@@ -5676,10 +5710,17 @@ setCatalogMode('rec');
 
         const feed = document.getElementById('apLiveFeed');
         feed.innerHTML = (r.feed && r.feed.length) ? r.feed.map(f => {
-            const icon = f.kind === 'banner' ? '📢' : (f.kind === 'reward' ? '🎁' : '•');
+            const icon = f.kind === 'banner' ? '📢' : (f.kind === 'reward' ? '🎁' : (f.kind === 'event' ? '🎪' : '•'));
             return '<div class="apFeedRow"><span>' + icon + '</span><span class="ft">' + esc(f.text) + '</span>' +
                 '<span class="fw">' + esc(f.by || '—') + ' · ' + apFeedTime(f.created_at) + '</span></div>';
         }).join('') : '<div class="apEmpty">Nothing yet</div>';
+
+        const ev = r.event;
+        document.getElementById('apEventNow').innerHTML = ev
+            ? '<div class="apRow"><span class="nm">' + esc(ev.text) + '</span>' +
+              '<span class="tag admin">' + fmtSpan(Math.max(0, ev.until - r.server_ts)) + '</span>' +
+              '<button class="apBtn danger" onclick="apStopEvent()">Stop</button></div>'
+            : '<div class="apEmpty">No event running</div>';
     };
 
     window.apBroadcast = async function () {
@@ -5694,6 +5735,21 @@ setCatalogMode('rec');
     window.apStopBanner = async function () {
         const r = await api('live_stop');
         msg('apMsgLive', r.message || (r.success ? 'Stopped' : 'Failed'), r.success);
+        apLoadLive();
+    };
+
+    window.apStartEvent = async function () {
+        const type = document.getElementById('apEventType').value;
+        const minutes = parseFloat(document.getElementById('apEventMinutes').value);
+        if (!(minutes >= 1)) return msg('apMsgLive', 'Duration must be at least 1 minute', false);
+        const r = await api('live_event_start', { etype: type, minutes: minutes });
+        msg('apMsgLive', r.message || (r.success ? 'Event started' : 'Failed'), r.success);
+        if (r.success) apLoadLive();
+    };
+
+    window.apStopEvent = async function () {
+        const r = await api('live_event_stop');
+        msg('apMsgLive', r.message || (r.success ? 'Event stopped' : 'Failed'), r.success);
         apLoadLive();
     };
 
@@ -5824,6 +5880,8 @@ setCatalogMode('rec');
     const txtEl = document.getElementById('lbTxt');
     const byEl = document.getElementById('lbBy');
     let hideT = null, lastId = 0, busy = false, flashUntil = 0, activeUntil = 0;
+    let evId = 0, evUntil = 0, evTimer = null, evHudTimer = null, evEnded = 0;
+    const TACO_SRC = 'png/event/taco_rain.webp?v=1';
 
     const seenKey = () => 'schoolExamsLiveGrants_' + (localStorage.getItem('schoolExamsSavedUser') || '');
     function seenIds() { try { return JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch (e) { return []; } }
@@ -5896,6 +5954,66 @@ setCatalogMode('rec');
         try { saveGameToServer(); } catch (e) {}
         markSeen(picked); ack(picked);
     }
+    /* ---- live events (Taco Rain): falling props + countdown HUD ---- */
+    function evFmt(sec) {
+        sec = Math.max(0, Math.round(sec));
+        return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    }
+    function spawnTaco() {
+        if (document.querySelectorAll('.taco-fall').length > 44) return;
+        const img = document.createElement('img');
+        img.className = 'taco-fall';
+        img.alt = '';
+        img.src = TACO_SRC;
+        img.style.left = (2 + Math.random() * 94) + 'vw';
+        img.style.width = (44 + Math.random() * 34).toFixed(0) + 'px';
+        const dur = 4.5 + Math.random() * 3.5;
+        img.style.animationDuration = dur.toFixed(2) + 's';
+        img.style.setProperty('--spin', (Math.random() * 900 - 450).toFixed(0) + 'deg');
+        img.style.setProperty('--drift', (Math.random() * 180 - 90).toFixed(0) + 'px');
+        img.addEventListener('error', () => img.remove());
+        document.body.appendChild(img);
+        setTimeout(() => img.remove(), dur * 1000 + 600);
+    }
+    function stopTacoRain(markEnded) {
+        if (markEnded && evId) evEnded = evId;
+        if (evTimer) { clearInterval(evTimer); evTimer = null; }
+        if (evHudTimer) { clearInterval(evHudTimer); evHudTimer = null; }
+        document.querySelectorAll('.taco-fall').forEach(el => el.remove());
+        const hud = document.getElementById('eventHud');
+        if (hud) hud.classList.remove('show');
+        evId = 0; evUntil = 0;
+    }
+    function startTacoRain(ev) {
+        if (evTimer && evId === ev.id) return;
+        stopTacoRain(false);
+        evId = ev.id; evUntil = ev.until * 1000;
+        const hud = document.getElementById('eventHud');
+        if (hud) {
+            document.getElementById('eventHudIcon').textContent = '🌮';
+            document.getElementById('eventHudName').textContent = ev.text || 'Taco Rain';
+            hud.classList.add('show');
+        }
+        const tick = () => {
+            const left = Math.max(0, (evUntil - Date.now()) / 1000);
+            const el = document.getElementById('eventHudLeft');
+            if (el) el.textContent = evFmt(left);
+            if (left <= 0) stopTacoRain(true);
+        };
+        tick();
+        evHudTimer = setInterval(tick, 1000);
+        evTimer = setInterval(spawnTaco, 380);
+        for (let i = 0; i < 7; i++) setTimeout(spawnTaco, i * 110);
+        try { showToast('🌮 Taco Rain started — ' + evFmt((evUntil - Date.now()) / 1000) + ' left!'); } catch (e) {}
+    }
+    function liveEventHandle(ev) {
+        if (ev && ev.type === 'taco_rain' && ev.until * 1000 > Date.now() && ev.id !== evEnded) {
+            startTacoRain(ev);
+        } else if (evId) {
+            stopTacoRain(true);
+        }
+    }
+
     async function poll() {
         if (busy) return;
         busy = true;
@@ -5910,6 +6028,7 @@ setCatalogMode('rec');
                 window.SX_LIVE_ONLINE = j.online;
                 if (j.grants && j.grants.length) applyGrants(j.grants);
                 serverBanner(j.banner || null);
+                liveEventHandle(j.event || null);
             }
         } catch (e) {} finally { busy = false; }
     }
