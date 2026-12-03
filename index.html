@@ -5452,6 +5452,11 @@ setCatalogMode('rec');
     <div class="apHint">Events run on every screen — including players inside a game — and stop by themselves when the countdown ends.</div>
     <div id="apEventNow"></div>
 
+    <div class="apSection">🔄 Site version</div>
+    <button class="apBtn go" onclick="apForceRefresh()">Refresh every open page</button>
+    <div class="apHint">Pushes a new version token. Every open portal reloads within ~8 seconds — players who are inside a game reload the moment they leave it.</div>
+    <div id="apVersionNow"></div>
+
     <div class="apSection">🎁 Instant reward — all online</div>
     <div class="apLine">
       <select class="apSelect" id="apLiveRewardType" onchange="apLiveToggleReward()">
@@ -5814,7 +5819,7 @@ setCatalogMode('rec');
 
         const feed = document.getElementById('apLiveFeed');
         feed.innerHTML = (r.feed && r.feed.length) ? r.feed.map(f => {
-            const icon = f.kind === 'banner' ? '📢' : (f.kind === 'reward' ? '🎁' : (f.kind === 'event' ? '🎪' : '•'));
+            const icon = f.kind === 'banner' ? '📢' : (f.kind === 'reward' ? '🎁' : (f.kind === 'event' ? '🎪' : (f.kind === 'version' ? '✨' : '•')));
             return '<div class="apFeedRow"><span>' + icon + '</span><span class="ft">' + esc(f.text) + '</span>' +
                 '<span class="fw">' + esc(f.by || '—') + ' · ' + apFeedTime(f.created_at) + '</span></div>';
         }).join('') : '<div class="apEmpty">Nothing yet</div>';
@@ -5829,6 +5834,15 @@ setCatalogMode('rec');
               '<span class="tag admin">' + fmtSpan(Math.max(0, ev.until - r.server_ts)) + '</span>' +
               '<button class="apBtn danger" onclick="apStopEvent()">Stop</button></div>' + evStats
             : '<div class="apEmpty">No event running</div>';
+
+        const verEl = document.getElementById('apVersionNow');
+        if (verEl) {
+            const age = r.ver_at ? Math.max(0, r.server_ts - r.ver_at) : 0;
+            verEl.innerHTML = r.ver
+                ? '<div class="apHint" style="margin:4px 0 0">Current token: <b>r' + esc(String(r.ver)) + '</b>' +
+                  (r.ver_at ? ' · pushed ' + (age < 90 ? age + 's' : Math.round(age / 60) + 'm') + ' ago' : '') + '</div>'
+                : '<div class="apEmpty">No version token yet</div>';
+        }
     };
 
     window.apBroadcast = async function () {
@@ -5853,6 +5867,13 @@ setCatalogMode('rec');
         const r = await api('live_event_start', { etype: type, minutes: minutes });
         msg('apMsgLive', r.message || (r.success ? 'Event started' : 'Failed'), r.success);
         if (r.success) apLoadLive();
+    };
+
+    window.apForceRefresh = async function () {
+        if (!confirm('Force EVERY open page to reload now?')) return;
+        const r = await api('site_version_bump');
+        msg('apMsgLive', r.message || (r.success ? 'Pushed' : 'Failed'), r.success);
+        apLoadLive();
     };
 
     window.apStopEvent = async function () {
@@ -6260,6 +6281,39 @@ setCatalogMode('rec');
         }
     }
 
+    /* ---- site version: admin pushes a reload to every open page ---- */
+    const VER_KEY = 'sxSiteVer';
+    let siteReloadPending = '', siteReloading = false, siteVerToast = false;
+    function siteVerSeen() { try { return localStorage.getItem(VER_KEY) || ''; } catch (e) { return ''; } }
+    function doSiteReload(v) {
+        try { localStorage.setItem(VER_KEY, String(v)); } catch (e) {}
+        try { location.replace(location.pathname + '?r=' + encodeURIComponent(String(v))); }
+        catch (e) { location.reload(); }
+    }
+    function siteReloadWhenOut() {
+        if (!siteReloading) return;
+        const ov = document.getElementById('gameOverlay');
+        if (ov && ov.classList.contains('open')) { setTimeout(siteReloadWhenOut, 3000); return; }
+        bannerShow('✨ New version — refreshing…', 'Admin', 4000);
+        setTimeout(() => doSiteReload(siteReloadPending), 1200);
+    }
+    function checkSiteVersion(v) {
+        if (!v) return;
+        v = String(v);
+        const seen = siteVerSeen();
+        if (!seen) { try { localStorage.setItem(VER_KEY, v); } catch (e) {} return; }   // 首次访问只记录，不刷新
+        if (seen === v || siteReloading) return;
+        siteReloadPending = v; siteReloading = true;
+        const ov = document.getElementById('gameOverlay');
+        if (ov && ov.classList.contains('open')) {
+            if (!siteVerToast) { siteVerToast = true; try { showToast('✨ New version is ready — it will reload when you close the game'); } catch (e) {} }
+            setTimeout(siteReloadWhenOut, 3000);
+            return;
+        }
+        bannerShow('✨ New version — refreshing…', 'Admin', 4000);
+        setTimeout(() => doSiteReload(v), 1200);
+    }
+
     async function poll() {
         if (busy) return;
         busy = true;
@@ -6275,6 +6329,7 @@ setCatalogMode('rec');
                 if (j.grants && j.grants.length) applyGrants(j.grants);
                 serverBanner(j.banner || null);
                 liveEventHandle(j.event || null);
+                if (j.ver) checkSiteVersion(j.ver);
             }
         } catch (e) {} finally { busy = false; }
     }

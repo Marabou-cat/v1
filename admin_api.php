@@ -78,6 +78,23 @@ function touch_live($pdo) {
     $done = true;
 }
 function live_portal_path() { return sys_get_temp_dir() . '/sx_portal_v1.json'; }
+/* 站点版本令牌：admin 点一下就让所有开着的页面重新加载（客户端在 8s 心跳里对比） */
+function site_version_path() { return sys_get_temp_dir() . '/sx_site_version.json'; }
+function site_version_info() {
+    $f = site_version_path();
+    $d = is_file($f) ? (json_decode(@file_get_contents($f) ?: '{}', true) ?: []) : [];
+    $v = (string)($d['v'] ?? '');
+    return ['v' => $v === '' ? '0' : $v, 'at' => (int)($d['at'] ?? 0)];
+}
+function site_version_bump() {
+    $f = site_version_path();
+    $now = time();
+    $v = (string)$now;
+    $tmp = $f . '.' . getmypid() . '.tmp';
+    if (@file_put_contents($tmp, json_encode(['v' => $v, 'at' => $now])) !== false) @rename($tmp, $f);
+    else @unlink($tmp);
+    return ['v' => $v, 'at' => $now];
+}
 function live_read_map($f) { return is_file($f) ? (json_decode(@file_get_contents($f) ?: '{}', true) ?: []) : []; }
 
 /* 门户心跳：和游戏心跳同一套「flock + tmp/rename」写法，读的人永远看不到半个文件 */
@@ -205,9 +222,10 @@ if ($action === 'portal_ping') {
             unset($g);
         } catch (Exception $e) { $grants = []; }
     }
+    $ver = site_version_info();
     echo json_encode(['success' => true, 'online' => $st['sessions'], 'players' => count($st['players']),
                       'banner' => live_active_banner($pdo), 'event' => live_active_event($pdo),
-                      'grants' => $grants, 'server_ts' => time()]);
+                      'grants' => $grants, 'ver' => $ver['v'], 'server_ts' => time()]);
     exit;
 }
 
@@ -263,8 +281,10 @@ if ($action === 'live_state') {
         }
         $ev_stats = ['caught' => $caught, 'coins' => $paid, 'players' => $who];
     }
+    $ver = site_version_info();
     echo json_encode(['success' => true, 'online' => $pstat, 'games' => $games,
                       'banner' => live_active_banner($pdo), 'event' => $evNow, 'event_stats' => $ev_stats,
+                      'ver' => $ver['v'], 'ver_at' => $ver['at'],
                       'feed' => $feed, 'pending_grants' => $pending, 'server_ts' => $now]);
     exit;
 }
@@ -324,6 +344,20 @@ if ($action === 'live_event_stop') {
     $st = $pdo->prepare("UPDATE live_feed SET until = ? WHERE kind = 'event' AND until > ?");
     $st->execute([time(), time()]);
     echo json_encode(['success' => true, 'stopped' => $st->rowCount(), 'message' => 'Event stopped.']);
+    exit;
+}
+
+/* ---------------- SITE VERSION: 一键让所有打开的页面重新加载 ---------------- */
+if ($action === 'site_version_bump') {
+    $need();
+    touch_live($pdo);
+    $ver = site_version_bump();
+    try {
+        $st = $pdo->prepare("INSERT INTO live_feed (kind, text, sender, created_at, until, extra) VALUES ('version', ?, ?, ?, 0, '')");
+        $st->execute(['✨ New site version pushed', $me, $ver['at']]);
+    } catch (Exception $e) {}
+    echo json_encode(['success' => true, 'version' => $ver['v'],
+                      'message' => 'Pushed — every open page reloads within ~8 seconds.']);
     exit;
 }
 
