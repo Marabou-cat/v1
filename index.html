@@ -6033,7 +6033,7 @@ setCatalogMode('rec');
         } catch (e) {} finally { busy = false; }
     }
     poll();
-    setInterval(poll, 12000);
+    setInterval(poll, 8000);   // 8s：公告/活动/奖励的到达延迟上限
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); });
     window.SX_LIVE = { poll: poll };
 })();
