@@ -2711,7 +2711,8 @@ function petSellPrice(uid, petInfo) {
 function rollPetTrait() {
     const r = Math.random();
     if (r < PET_TRAIT_RATE.golden) return 'golden';
-    if (r < PET_TRAIT_RATE.golden + PET_TRAIT_RATE.taco) return 'taco';
+    // 🌮 Taco 词条只在 Taco Rain 活动进行中才可能摇到（由活动代码维护这个全局标记）
+    if (window.SX_TACO_EVENT && r < PET_TRAIT_RATE.golden + PET_TRAIT_RATE.taco) return 'taco';
     return '';
 }
 function makePetUid(baseId, trait) {
@@ -3124,7 +3125,7 @@ setInterval(() => {
 function renderPetShop() {
     const container = document.getElementById('petShopContainer');
     container.innerHTML = `<div class="pet-warning-box"><strong>⚠️ Shop Rules:</strong> The shop is for buying only! You can own multiple of the same pet to level them up individually. Equip them in your 🎒 Inventory.</div>
-        <div class="trait-legend"><b>Pet traits</b> <span>⭐ Golden · 5% · coins ×2 · sells ×2</span> <span>🌮 Taco · 30% · coins ×1.25</span> <span>Rolled when a pet is adopted — the icon shows in its top-left corner.</span></div>`;
+        <div class="trait-legend"><b>Pet traits</b> <span>⭐ Golden · 5% · coins ×2 · sells ×2</span> <span>🌮 Taco · 30% during Taco Rain · coins ×1.25</span> <span>Rolled when a pet is adopted — the icon shows in its top-left corner.</span></div>`;
     
     PET_SHOP.forEach(pet => {
         const card = document.createElement('div'); card.className = `shop-item`;
@@ -6318,6 +6319,7 @@ setCatalogMode('rec');
     }
     function stopTacoRain(markEnded) {
         if (markEnded && evId) evEnded = evId;
+        window.SX_TACO_EVENT = false;
         if (evTimer) { clearInterval(evTimer); evTimer = null; }
         if (evHudTimer) { clearInterval(evHudTimer); evHudTimer = null; }
         if (tacoFlush) { clearTimeout(tacoFlush); tacoFlush = null; }
@@ -6335,6 +6337,7 @@ setCatalogMode('rec');
         if (evTimer && evId === ev.id) return;
         stopTacoRain(false);
         evId = ev.id; evUntil = ev.until * 1000;
+        window.SX_TACO_EVENT = true;      // 活动期间宠物才有机会带 🌮 词条
         tacoPending = 0; tacoCaught = 0; tacoEarned = 0; tacoCap = 0; tacoWarned = false;
         const hud = document.getElementById('eventHud');
         if (hud) {

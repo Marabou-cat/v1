@@ -123,6 +123,15 @@ function merge_counts3($baseJson, $curJson, $dbJson) {
     return $out;
 }
 
+// 🌮 Taco 词条只在 Taco Rain 活动进行中才可能摇到（读 live_feed，一次索引查询；表不在就当没活动）
+function taco_event_active($pdo) {
+    try {
+        $st = $pdo->prepare("SELECT 1 FROM live_feed WHERE kind = 'event' AND extra = 'taco_rain' AND until > ? LIMIT 1");
+        $st->execute([time()]);
+        return (bool)$st->fetchColumn();
+    } catch (Exception $e) { return false; }
+}
+
 // --- 6. SAVE DATA ---
 if ($action === 'save') {
     if (!isset($_SESSION['user_id'])) die(json_encode(["success" => false, "message" => "Not logged in."]));
@@ -254,9 +263,9 @@ if ($action === 'get_leaderboard') {
                 $ages = json_decode($p['pet_ages'], true) ?: [];
                 
                 if (count($pets) < 50) {
-                    // 月度奖励同样保留词条规则：5% golden / 30% taco
+                    // 月度奖励同样保留词条规则：5% golden；🌮 taco 只在 Taco Rain 活动期间
                     $roll = mt_rand(1, 1000);
-                    $tr = $roll <= 50 ? '::golden' : ($roll <= 350 ? '::taco' : '');
+                    $tr = $roll <= 50 ? '::golden' : (($roll <= 350 && taco_event_active($pdo)) ? '::taco' : '');
                     $uid = 'gb::' . round(microtime(true) * 1000) . '_' . mt_rand(100, 999) . $tr;
                     $pets[] = $uid;
                     $ages[$uid] = 0; 
