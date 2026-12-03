@@ -137,6 +137,13 @@ function live_active_event($pdo) {
     } catch (Exception $e) { return null; }
 }
 const LIVE_EVENTS = ['taco_rain' => '🌮 Taco Rain'];
+/* Taco Rain 的接饼记账（公开接口，玩家点卷饼时调用）：
+   - 每次 +5 ExamCoins，单个活动每人上限 120 个（600 币）
+   - 服务端限速 220ms/个（客户端每 1.6s 批量上报一次，正常点击不会被限）
+   - 计数写在 /tmp 里用 flock 做原子读改写，不碰 MySQL 热路径（写库 ~270ms） */
+const TACO_COIN = 5;
+const TACO_MAX = 120;
+const TACO_MIN_GAP_MS = 220;
 
 $my_role = role_of($pdo, $me);
 $need = function ($owner_only = false) use ($my_role) {
@@ -274,6 +281,47 @@ if ($action === 'live_event_stop') {
     $st = $pdo->prepare("UPDATE live_feed SET until = ? WHERE kind = 'event' AND until > ?");
     $st->execute([time(), time()]);
     echo json_encode(['success' => true, 'stopped' => $st->rowCount(), 'message' => 'Event stopped.']);
+    exit;
+}
+
+/* ---------------- TACO RAIN: 接住卷饼 → 金币（服务端记账 + 限速 + 上限） ---------------- */
+if ($action === 'taco_catch') {
+    $u  = substr(trim($_POST['u'] ?? ''), 0, 50);
+    $ev = (int)($_POST['ev'] ?? 0);
+    $n  = (int)($_POST['n'] ?? 0);
+    if ($u === '' || $ev <= 0 || $n < 1) {
+        echo json_encode(['success' => false, 'credit' => 0, 'message' => 'guest']); exit;
+    }
+    if (!user_exists($pdo, $u)) {
+        echo json_encode(['success' => false, 'credit' => 0, 'message' => 'guest']); exit;
+    }
+    $evRow = live_active_event($pdo);   // 只读：一次索引查询，不写库
+    if (!$evRow || (int)$evRow['id'] !== $ev || $evRow['type'] !== 'taco_rain') {
+        echo json_encode(['success' => false, 'credit' => 0, 'message' => 'noevent']); exit;
+    }
+    $n = min(60, $n);   // 一次上报最多 60 个（正常 1.6s 最多十来个）
+    $f  = sys_get_temp_dir() . '/sx_taco_' . $ev . '_' . substr(md5(strtolower($u)), 0, 16) . '.json';
+    $lk = @fopen($f . '.lock', 'c');
+    if (!$lk) { echo json_encode(['success' => false, 'credit' => 0, 'message' => 'busy']); exit; }
+    flock($lk, LOCK_EX);
+    $st = is_file($f) ? (json_decode(@file_get_contents($f) ?: '{}', true) ?: []) : [];
+    $count = (int)($st['c'] ?? 0);
+    $last  = (float)($st['t'] ?? 0);
+    $now   = microtime(true);
+    // 距上次上报已经过了多少「最小间隔」：新玩家 last=0 直接放行整批
+    $rateAllowed = ($last > 0) ? ((int)floor(($now - $last) * 1000 / TACO_MIN_GAP_MS) + 1) : $n;
+    $credit = min($n, $rateAllowed, TACO_MAX - $count);
+    if ($credit < 0) $credit = 0;
+    if ($credit > 0) {
+        $count += $credit;
+        $tmp = $f . '.' . getmypid() . '.tmp';
+        if (@file_put_contents($tmp, json_encode(['c' => $count, 't' => $now])) !== false) @rename($tmp, $f);
+        else @unlink($tmp);
+    }
+    flock($lk, LOCK_UN); fclose($lk);
+    echo json_encode(['success' => true, 'credit' => $credit, 'total' => $count, 'cap' => TACO_MAX,
+                      'coin' => TACO_COIN, 'coins' => $credit * TACO_COIN,
+                      'message' => $credit < $n ? 'limit' : 'ok']);
     exit;
 }
 

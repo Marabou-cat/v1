@@ -601,10 +601,20 @@ body.game-open #adminFab,body.game-open #adminPanel{display:none!important}
   box-shadow:0 12px 34px -16px rgba(0,0,0,.95);pointer-events:none}
 #eventHud.show{display:inline-flex}
 #eventHud b{color:#ffb347;font-variant-numeric:tabular-nums}
-.taco-fall{position:fixed;top:-96px;z-index:99990;pointer-events:none;user-select:none;
+#eventHud .evScore{color:#8ef0a6;font-variant-numeric:tabular-nums}
+.taco-fall{position:fixed;top:-96px;z-index:99990;pointer-events:auto;cursor:pointer;user-select:none;
   filter:drop-shadow(0 8px 12px rgba(0,0,0,.45));
   animation-name:tacoFall;animation-timing-function:linear;animation-fill-mode:forwards}
 .taco-fall.emoji{font-size:44px;line-height:1}
+.taco-fall.caught{animation-play-state:paused;opacity:0;transform:scale(1.55) rotate(0deg);
+  transition:transform .22s ease-out,opacity .22s ease-out}
+.taco-pop{position:fixed;z-index:99991;pointer-events:none;font-size:15px;font-weight:900;color:#ffd76a;
+  text-shadow:0 2px 6px rgba(0,0,0,.8);animation:tacoPop .95s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes tacoPop{
+  0%{transform:translate(-50%,-50%) scale(.7);opacity:0}
+  22%{transform:translate(-50%,-70%) scale(1.15);opacity:1}
+  100%{transform:translate(-50%,-190%) scale(1);opacity:0}
+}
 @keyframes tacoFall{
   0%{transform:translate3d(0,-10vh,0) rotate(0deg)}
   100%{transform:translate3d(var(--drift,0px),112vh,0) rotate(var(--spin,360deg))}
@@ -1320,6 +1330,7 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
 <!-- live event HUD (e.g. Taco Rain) -->
 <div id="eventHud" role="status" aria-live="polite">
   <span id="eventHudIcon">🌮</span><span id="eventHudName">Taco Rain</span><b id="eventHudLeft">0:00</b>
+  <span class="evScore" id="eventHudScore" hidden></span>
 </div>
 
 <!-- equipped cursor (shop reward) -->
@@ -2576,16 +2587,37 @@ setInterval(() => { if (!_sxLbTimer) loadLiveBoard(); }, 30000);
 
 // PET TRAITS (词条) — rolled when a pet is obtained.
 // The trait lives in the pet uid: "base::ts_rand::trait", so it persists through the existing
-// owned_pets JSON without any schema change, and old uids (no 3rd part) simply have no trait.
+// owned_pets JSON without any schema change; pets saved before traits existed get a stable
+// hash-derived trait (same pet → same trait forever).
 const PET_TRAITS = {
-    golden: { name: 'Golden', icon: '⭐', coinMul: 2,   short: 'Coins ×2',   desc: 'Coin output ×2' },
-    taco:   { name: 'Taco',   icon: '🌮', coinMul: 1,   feedMul: 0.5, short: 'Feed −50%', desc: 'Feed cost −50%' }
+    golden: { name: 'Golden', icon: '⭐', coinMul: 2,   sellMul: 2, short: 'Coins ×2',   desc: 'Coin output ×2 · sells for double' },
+    taco:   { name: 'Taco',   icon: '🌮', coinMul: 1,   sellMul: 1, feedMul: 0.5, short: 'Feed −50%', desc: 'Feed cost −50%' }
 };
 const PET_TRAIT_RATE = { golden: 0.05, taco: 0.08 };
-function petTraitOf(uid) { const p = String(uid || '').split('::'); return (p.length > 2 && PET_TRAITS[p[2]]) ? p[2] : ''; }
+// 老 uid（只有 base::ts_rand 两段）没有词条段 → 用稳定哈希补掷一次，
+// 同一只宠物永远得到同一个结果，不需要数据库迁移也不会每次刷新变。
+function petTraitHash(s) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+}
+function petTraitOf(uid) {
+    const p = String(uid || '').split('::');
+    if (p.length > 2 && PET_TRAITS[p[2]]) return p[2];
+    if (p.length === 2) {
+        const r = petTraitHash(uid) % 1000;
+        if (r < PET_TRAIT_RATE.golden * 1000) return 'golden';
+        if (r < (PET_TRAIT_RATE.golden + PET_TRAIT_RATE.taco) * 1000) return 'taco';
+    }
+    return '';
+}
 function petTraitInfo(uid) { return PET_TRAITS[petTraitOf(uid)] || null; }
 function petCoinMul(uid) { const t = petTraitInfo(uid); return (t && t.coinMul) ? t.coinMul : 1; }
 function petFeedMul(uid) { const t = petTraitInfo(uid); return (t && t.feedMul) ? t.feedMul : 1; }
+function petSellMul(uid) { const t = petTraitInfo(uid); return (t && t.sellMul) ? t.sellMul : 1; }
+function petSellPrice(uid, petInfo) {
+    return Math.floor((petInfo.baseCoin * 4) * petSellMul(uid));
+}
 function rollPetTrait() {
     const r = Math.random();
     if (r < PET_TRAIT_RATE.golden) return 'golden';
@@ -3746,7 +3778,7 @@ function confirmSale() {
     selectedForSale.forEach(id => {
         if (id.includes('::')) { 
             const baseId = id.split('::')[0]; const petInfo = PET_SHOP.find(p => p.id === baseId);
-            if (petInfo) { totalReward += (petInfo.baseCoin * 4); gameState.owned_pets = gameState.owned_pets.filter(p => p !== id); delete gameState.pet_ages[id]; itemsSold++; }
+            if (petInfo) { totalReward += petSellPrice(id, petInfo); gameState.owned_pets = gameState.owned_pets.filter(p => p !== id); delete gameState.pet_ages[id]; itemsSold++; }
         } else { 
             const curInfo = CURSORS.find(c => c.id === id);
             if (curInfo) { const reward = curInfo.baseCoin || 1; totalReward += (reward * 4); const index = gameState.owned_cursors.indexOf(id); if (index > -1) { gameState.owned_cursors.splice(index, 1); itemsSold++; } }
@@ -3830,7 +3862,7 @@ function renderInventory() {
                 
                 if (isSellMode) {
                     if (isEquipped) { btnHTML = `<button class="shop-btn" disabled style="background: #555;">Equipped (Locked)</button>`; } 
-                    else { const isSelected = selectedForSale.includes(petUid); if (isSelected) cardStyle = `border-color: #e74c3c; box-shadow: 0 0 15px rgba(231, 76, 60, 0.6);`; btnHTML = `<button class="shop-btn ${isSelected ? 'equipped' : 'buy'}" onclick="toggleSelectSale('${petUid}')">${isSelected ? 'Selected ✅' : 'Select to Sell'}</button>`; }
+                    else { const isSelected = selectedForSale.includes(petUid); if (isSelected) cardStyle = `border-color: #e74c3c; box-shadow: 0 0 15px rgba(231, 76, 60, 0.6);`; btnHTML = `<button class="shop-btn ${isSelected ? 'equipped' : 'buy'}" onclick="toggleSelectSale('${petUid}')">${isSelected ? 'Selected ✅' : 'Select to Sell'} · ${petSellPrice(petUid, pet).toLocaleString()} 🪙</button>`; }
                 } else { btnHTML = isEquipped ? `<button class="shop-btn equipped">Equipped ✓</button>` : `<button class="shop-btn equip" onclick="equipPet('${petUid}')" style="background:#3ba55c">Equip</button>`; }
                     
                 petContainer.innerHTML += `
@@ -5882,6 +5914,8 @@ setCatalogMode('rec');
     let hideT = null, lastId = 0, busy = false, flashUntil = 0, activeUntil = 0;
     let evId = 0, evUntil = 0, evTimer = null, evHudTimer = null, evEnded = 0;
     const TACO_SRC = 'png/event/taco_rain.webp?v=1';
+    const TACO_COIN = 5;   // 每个卷饼的币数（服务端 taco_catch 返回的 coin 为准）
+    let tacoPending = 0, tacoCaught = 0, tacoEarned = 0, tacoCap = 0, tacoFlush = null, tacoSave = null, tacoWarned = false;
 
     const seenKey = () => 'schoolExamsLiveGrants_' + (localStorage.getItem('schoolExamsSavedUser') || '');
     function seenIds() { try { return JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch (e) { return []; } }
@@ -5972,28 +6006,105 @@ setCatalogMode('rec');
         img.style.setProperty('--spin', (Math.random() * 900 - 450).toFixed(0) + 'deg');
         img.style.setProperty('--drift', (Math.random() * 180 - 90).toFixed(0) + 'px');
         img.addEventListener('error', () => img.remove());
+        img.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); tacoCatch(img, e); });
         document.body.appendChild(img);
         setTimeout(() => img.remove(), dur * 1000 + 600);
+    }
+    /* ---- catching a taco: 立刻有反馈，币数由服务端 taco_catch 记账后进本地 ---- */
+    function tacoHudScore() {
+        const el = document.getElementById('eventHudScore');
+        const hud = document.getElementById('eventHud');
+        if (!el) return;
+        if (!hud || !hud.classList.contains('show')) return;   // 活动已结束/未开始时不写
+        const u = localStorage.getItem('schoolExamsSavedUser');
+        el.hidden = false;
+        if (!u || !isLoggedIn) { el.textContent = '· sign in to collect'; return; }
+        el.textContent = '· 🌮 ' + tacoCaught + (tacoCap ? '/' + tacoCap : '') + ' · +' + tacoEarned + ' 🪙';
+    }
+    function tacoFloat(x, y, txt) {
+        const d = document.createElement('div');
+        d.className = 'taco-pop';
+        d.textContent = txt;
+        d.style.left = Math.round(x) + 'px';
+        d.style.top = Math.round(y) + 'px';
+        document.body.appendChild(d);
+        setTimeout(() => d.remove(), 1000);
+    }
+    function tacoQueueSave() {
+        if (tacoSave) return;
+        tacoSave = setTimeout(() => { tacoSave = null; try { saveGameToServer(); } catch (e) {} }, 12000);
+    }
+    function tacoCatch(img, ev) {
+        if (!img || img.dataset.caught) return;
+        img.dataset.caught = '1';
+        const r = img.getBoundingClientRect();
+        img.classList.add('caught');
+        tacoFloat((ev && ev.clientX) || (r.left + r.width / 2), (ev && ev.clientY) || (r.top + 24), '+' + TACO_COIN + ' 🪙');
+        setTimeout(() => img.remove(), 260);
+        const u = localStorage.getItem('schoolExamsSavedUser');
+        if (!isLoggedIn || !gameState || !u) {
+            if (!tacoWarned) { tacoWarned = true; try { showToast('🌮 Sign in to collect the coins from Taco Rain'); } catch (e) {} }
+            tacoHudScore();
+            return;
+        }
+        tacoPending++;
+        tacoHudScore();
+        if (!tacoFlush) tacoFlush = setTimeout(tacoFlushCatches, 1600);
+    }
+    async function tacoFlushCatches() {
+        tacoFlush = null;
+        if (!tacoPending || !evId) return;
+        const n = tacoPending; tacoPending = 0;
+        const fd = new FormData();
+        fd.append('action', 'taco_catch');
+        fd.append('u', localStorage.getItem('schoolExamsSavedUser') || '');
+        fd.append('ev', evId);
+        fd.append('n', n);
+        let j = null;
+        try { const res = await fetch('admin_api.php', { method: 'POST', body: fd }); j = await res.json(); } catch (e) {}
+        if (!j || !j.success) { tacoHudScore(); return; }
+        const credit = parseInt(j.credit, 10) || 0;
+        const coin = parseInt(j.coin, 10) || TACO_COIN;
+        tacoCaught = (parseInt(j.total, 10) || tacoCaught + credit);
+        tacoCap = parseInt(j.cap, 10) || tacoCap;
+        if (credit > 0 && gameState) {
+            tacoEarned += credit * coin;
+            gameState.coins += credit * coin;
+            try { updateStatsUI(); } catch (e) {}
+            tacoQueueSave();
+        }
+        if (credit < n) {
+            try { showToast('🌮 Taco limit reached — ' + tacoCap + ' per event'); } catch (e) {}
+        }
+        tacoHudScore();
     }
     function stopTacoRain(markEnded) {
         if (markEnded && evId) evEnded = evId;
         if (evTimer) { clearInterval(evTimer); evTimer = null; }
         if (evHudTimer) { clearInterval(evHudTimer); evHudTimer = null; }
+        if (tacoFlush) { clearTimeout(tacoFlush); tacoFlush = null; }
+        if (tacoPending) tacoFlushCatches();      // 结束前把已接住的记账
         document.querySelectorAll('.taco-fall').forEach(el => el.remove());
         const hud = document.getElementById('eventHud');
         if (hud) hud.classList.remove('show');
+        const sc = document.getElementById('eventHudScore');
+        if (sc) { sc.hidden = true; sc.textContent = ''; }
+        if (tacoSave) { clearTimeout(tacoSave); tacoSave = null; }
+        if (tacoEarned > 0 && isLoggedIn) { try { saveGameToServer(); } catch (e) {} }
         evId = 0; evUntil = 0;
     }
     function startTacoRain(ev) {
         if (evTimer && evId === ev.id) return;
         stopTacoRain(false);
         evId = ev.id; evUntil = ev.until * 1000;
+        tacoPending = 0; tacoCaught = 0; tacoEarned = 0; tacoCap = 0; tacoWarned = false;
         const hud = document.getElementById('eventHud');
         if (hud) {
             document.getElementById('eventHudIcon').textContent = '🌮';
             document.getElementById('eventHudName').textContent = ev.text || 'Taco Rain';
             hud.classList.add('show');
         }
+        tacoHudScore();
         const tick = () => {
             const left = Math.max(0, (evUntil - Date.now()) / 1000);
             const el = document.getElementById('eventHudLeft');
@@ -6004,7 +6115,9 @@ setCatalogMode('rec');
         evHudTimer = setInterval(tick, 1000);
         evTimer = setInterval(spawnTaco, 380);
         for (let i = 0; i < 7; i++) setTimeout(spawnTaco, i * 110);
-        try { showToast('🌮 Taco Rain started — ' + evFmt((evUntil - Date.now()) / 1000) + ' left!'); } catch (e) {}
+        try {
+            showToast('🌮 Taco Rain started — tap the tacos to collect ' + TACO_COIN + ' 🪙 each! ' + evFmt((evUntil - Date.now()) / 1000) + ' left');
+        } catch (e) {}
     }
     function liveEventHandle(ev) {
         if (ev && ev.type === 'taco_rain' && ev.until * 1000 > Date.now() && ev.id !== evEnded) {
