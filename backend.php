@@ -123,6 +123,15 @@ function merge_counts3($baseJson, $curJson, $dbJson) {
     return $out;
 }
 
+// 🍪 姜饼词条只在 Gingerbread buff（打碎姜饼后的 60 秒）期间才可能摇到
+function gingerbread_event_active($pdo) {
+    try {
+        $st = $pdo->prepare("SELECT 1 FROM live_feed WHERE kind = 'event' AND extra = 'gingerbread' AND until > ? LIMIT 1");
+        $st->execute([time()]);
+        return (bool)$st->fetchColumn();
+    } catch (Exception $e) { return false; }
+}
+
 // 🌮 Taco 词条只在 Taco Rain 活动进行中才可能摇到（读 live_feed，一次索引查询；表不在就当没活动）
 function taco_event_active($pdo) {
     try {
@@ -174,7 +183,11 @@ if ($action === 'save') {
     if (is_array($dbRow)) {
         foreach ($merge_cols as $c) {
             if (!isset($post[$c]) || !isset($post['base_' . $c])) continue;
-            $m = merge_counts3((string)$post['base_' . $c], (string)$post[$c], (string)($dbRow[$c] ?? '[]'));
+            $baseJ = (string)$post['base_' . $c];
+            $dbV   = (string)($dbRow[$c] ?? '[]');
+            // 旧客户端 / base 为空但库里已经有东西：按「并集」处理，绝不把客户端列表当成新增再叠一遍
+            if (trim($baseJ) === '' || trim($baseJ) === '[]' || trim($baseJ) === 'null') $baseJ = $dbV;
+            $m = merge_counts3($baseJ, (string)$post[$c], $dbV);
             if ($m !== null) {
                 $post[$c] = json_encode($m);
                 $merged_out[$c] = $m;
@@ -265,7 +278,9 @@ if ($action === 'get_leaderboard') {
                 if (count($pets) < 50) {
                     // 月度奖励同样保留词条规则：5% golden；🌮 taco 只在 Taco Rain 活动期间
                     $roll = mt_rand(1, 1000);
-                    $tr = $roll <= 50 ? '::golden' : (($roll <= 350 && taco_event_active($pdo)) ? '::taco' : '');
+                    $tr = $roll <= 50 ? '::golden'
+                        : (($roll <= 350 && taco_event_active($pdo)) ? '::taco'
+                        : (($roll <= 100 && gingerbread_event_active($pdo)) ? '::gingerbread' : ''));
                     $uid = 'gb::' . round(microtime(true) * 1000) . '_' . mt_rand(100, 999) . $tr;
                     $pets[] = $uid;
                     $ages[$uid] = 0; 

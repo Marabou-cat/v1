@@ -15,6 +15,15 @@ try {
     die(json_encode(["success" => false, "message" => "Database connection failed."]));
 }
 
+// 🍪 姜饼词条只在 Gingerbread buff（打碎姜饼后的 60 秒）期间才可能摇到
+function gingerbread_event_active($pdo) {
+    try {
+        $st = $pdo->prepare("SELECT 1 FROM live_feed WHERE kind = 'event' AND extra = 'gingerbread' AND until > ? LIMIT 1");
+        $st->execute([time()]);
+        return (bool)$st->fetchColumn();
+    } catch (Exception $e) { return false; }
+}
+
 // 🌮 Taco 词条只在 Taco Rain 活动进行中才可能摇到（读 live_feed，一次索引查询；表不在就当没活动）
 function taco_event_active($pdo) {
     try {
@@ -173,12 +182,16 @@ if ($action === 'claim') {
             // 词条 trait：5% golden（金币 ×2）/ 30% taco（金币 ×1.25），与前端 makePetUid 同一规则；
             // trait 存在 uid 的第三段，owned_pets JSON 原样保存，无需改表。
             $roll = mt_rand(1, 1000);
-            $trait = $roll <= 50 ? '::golden' : (($roll <= 350 && taco_event_active($pdo)) ? '::taco' : '');
+            $trait = $roll <= 50 ? '::golden'
+                   : (($roll <= 350 && taco_event_active($pdo)) ? '::taco'
+                   : (($roll <= 100 && gingerbread_event_active($pdo)) ? '::gingerbread' : ''));
             $uid = $baseId . '::' . round(microtime(true) * 1000) . '_' . mt_rand(10, 99) . $trait;
             
             $owned_pets[] = $uid;
             $pet_ages[$uid] = 0;
-            $trait_label = $trait === '::golden' ? ' ⭐ Golden (coins ×2)' : ($trait === '::taco' ? ' 🌮 Taco (coins ×1.25)' : '');
+            $trait_label = $trait === '::golden' ? ' ⭐ Golden (coins ×2)'
+                         : ($trait === '::taco' ? ' 🌮 Taco (coins ×1.25)'
+                         : ($trait === '::gingerbread' ? ' 🍪 Gingerbread (+1.5%/level)' : ''));
             $response_message = "🐾 You adopted the " . ($mail['reward_name'] ?: "New Pet") . $trait_label . "!";
         }
 

@@ -1050,12 +1050,15 @@ html[data-theme="light"] .overlay.modal{background:rgba(60,50,40,.34)}
 }
 .pet-trait-badge.golden{border-color:rgba(255,215,0,.75);box-shadow:0 0 14px -2px rgba(255,215,0,.55)}
 .pet-trait-badge.taco{border-color:rgba(255,179,71,.8);box-shadow:0 0 14px -2px rgba(255,179,71,.5)}
+.pet-trait-badge.gingerbread{border-color:rgba(217,145,91,.85);box-shadow:0 0 14px -2px rgba(217,145,91,.55)}
 .pet-trait-tag{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:900;letter-spacing:.08em;
   text-transform:uppercase;padding:2px 7px;border-radius:100px;margin-top:2px}
 .pet-trait-tag.golden{color:#ffd700;background:rgba(255,215,0,.12);border:1px solid rgba(255,215,0,.5)}
 .pet-trait-tag.taco{color:#ffb347;background:rgba(255,179,71,.12);border:1px solid rgba(255,179,71,.5)}
+.pet-trait-tag.gingerbread{color:#e3a06b;background:rgba(217,145,91,.14);border:1px solid rgba(217,145,91,.55)}
 .shop-item.golden{border-color:rgba(255,215,0,.65);box-shadow:0 0 0 1px rgba(255,215,0,.35) inset,0 18px 40px -28px rgba(255,215,0,.8)}
 .shop-item.taco{border-color:rgba(255,179,71,.6)}
+.shop-item.gingerbread{border-color:rgba(217,145,91,.6)}
 .trait-legend{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
   padding:10px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--line);
   font-size:11.5px;font-weight:700;color:var(--ink-2)}
@@ -1094,6 +1097,25 @@ html[data-theme="light"] .overlay.modal{background:rgba(60,50,40,.34)}
   text-shadow:0 2px 6px rgba(0,0,0,.85);animation:tacoPop .95s cubic-bezier(.2,.7,.3,1) forwards}
 @media(max-width:520px){#beltWrap{height:120px}#beltBand{height:64px}.belt-item{width:54px;height:54px;margin-top:-34px}
   .belt-item .bl{font-size:9px;bottom:-13px}}
+
+/* ---------- giant gingerbread boss (gingerbread_raid) ---------- */
+#gbBoss{position:fixed;inset:0;z-index:99989;display:none;align-items:center;justify-content:center;pointer-events:none}
+#gbBoss.show{display:flex}
+#gbBoss .gbCard{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 24px;border-radius:26px;
+  background:radial-gradient(120% 100% at 50% 0%,rgba(255,196,120,.18),rgba(12,10,14,.88));
+  border:1px solid rgba(255,196,120,.42);box-shadow:0 34px 90px -44px #000}
+#gbBoss .gbName{font-size:14px;font-weight:900;color:#ffd8a8;letter-spacing:.04em}
+#gbBoss .gbImg{width:min(44vw,290px);pointer-events:auto;cursor:pointer;user-select:none;
+  filter:drop-shadow(0 22px 36px rgba(0,0,0,.6));transition:transform .1s ease-out}
+#gbBoss .gbImg.shake{animation:gbShake .24s ease-in-out}
+#gbBoss .gbImg.dead{transform:scale(1.55) rotate(6deg);opacity:0;transition:transform .5s ease-out,opacity .5s}
+@keyframes gbShake{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-7px) rotate(-2deg)}75%{transform:translateX(7px) rotate(2deg)}}
+#gbBoss .gbHp{display:flex;gap:6px}
+#gbBoss .gbHp i{width:26px;height:8px;border-radius:4px;background:#3a2a20;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+#gbBoss .gbHp i.on{background:linear-gradient(180deg,#ffcf7a,#ff9f43)}
+#gbBoss .gbHint{font-size:12px;font-weight:800;color:#ffb98a}
+.overlay.open ~ #gbBoss{display:none}
+@media(max-width:520px){#gbBoss .gbImg{width:min(64vw,230px)}#gbBoss .gbCard{padding:14px 16px}}
 
 /* inventory chrome */
 .inv-actions{display:flex;gap:9px;justify-content:center;padding:14px 18px 0}
@@ -2230,13 +2252,17 @@ async function saveGameToServer() {
     try {
         const res = await fetch('backend.php', { method: 'POST', body: formData });
         const j = await res.json();
-        if (j && j.merged) {
+        if (j && j.success) {
             // 服务端把「别的页面刚给的东西」并回来了：采用它的结果
-            if (Array.isArray(j.merged.owned_pets)) { gameState.owned_pets = j.merged.owned_pets; stateBase.pets = JSON.stringify(j.merged.owned_pets); }
-            if (Array.isArray(j.merged.owned_cursors)) { gameState.owned_cursors = j.merged.owned_cursors; stateBase.cursors = JSON.stringify(j.merged.owned_cursors); }
-            if (Array.isArray(j.merged.owned_items)) { gameState.owned_items = j.merged.owned_items; stateBase.items = JSON.stringify(j.merged.owned_items); }
-            try { updateStatsUI(); } catch (e) {}
-        } else if (j && j.success) {
+            // 注意 j.merged 是对象；空数组也会是真值，别用它当判断条件（否则 base 不更新，
+            // 下一次存档会把 delta 再加一遍 → 宠物被复制）
+            if (j.merged && !Array.isArray(j.merged)) {
+                if (Array.isArray(j.merged.owned_pets)) gameState.owned_pets = j.merged.owned_pets;
+                if (Array.isArray(j.merged.owned_cursors)) gameState.owned_cursors = j.merged.owned_cursors;
+                if (Array.isArray(j.merged.owned_items)) gameState.owned_items = j.merged.owned_items;
+                try { updateStatsUI(); } catch (e) {}
+            }
+            // 每次成功存档后，base 必须刷新成「现在已经存进去的内容」
             stateBase.pets = JSON.stringify(gameState.owned_pets);
             stateBase.cursors = JSON.stringify(gameState.owned_cursors);
             stateBase.items = JSON.stringify(gameState.owned_items);
@@ -2680,10 +2706,10 @@ setInterval(() => { if (!_sxLbTimer) loadLiveBoard(); }, 30000);
 // hash-derived trait (same pet → same trait forever).
 const PET_TRAITS = {
     golden: { name: 'Golden', icon: '⭐', coinMul: 2,    sellMul: 2, short: 'Coins ×2',    desc: 'Coin output ×2 · sells for double' },
-    taco:   { name: 'Taco',   icon: '🌮', coinMul: 1.25, sellMul: 1, feedMul: 0.5, short: 'Coins ×1.25', desc: 'Coin output ×1.25 · feed −50%' }
+    taco:   { name: 'Taco',   icon: '🌮', coinMul: 1.25, sellMul: 1, feedMul: 0.5, short: 'Coins ×1.25', desc: 'Coin output ×1.25 · feed −50%' },
+    gingerbread: { name: 'Gingerbread', icon: '🍪', coinMul: 1, sellMul: 1, levelMul: 0.015, short: '+1.5%/level', desc: 'Each level +1.5% coins (instead of +2 flat)' }
 };
 // 掷骰：先判 golden（严格 5%），再判 taco（30%）
-const PET_TRAIT_RATE = { golden: 0.05, taco: 0.30 };
 // 老 uid（只有 base::ts_rand 两段）没有词条段 → 用稳定哈希补掷一次，
 // 同一只宠物永远得到同一个结果，不需要数据库迁移也不会每次刷新变。
 function petTraitHash(s) {
@@ -2708,12 +2734,22 @@ function petSellMul(uid) { const t = petTraitInfo(uid); return (t && t.sellMul) 
 function petSellPrice(uid, petInfo) {
     return Math.floor((petInfo.baseCoin * 4) * petSellMul(uid));
 }
+const PET_TRAIT_RATE = { golden: 0.05, taco: 0.30, gingerbread: 0.10 };
 function rollPetTrait() {
     const r = Math.random();
     if (r < PET_TRAIT_RATE.golden) return 'golden';
-    // 🌮 Taco 词条只在 Taco Rain 活动进行中才可能摇到（由活动代码维护这个全局标记）
+    // 活动词条：只有对应活动进行中才可能摇到（由活动代码维护全局标记）
     if (window.SX_TACO_EVENT && r < PET_TRAIT_RATE.golden + PET_TRAIT_RATE.taco) return 'taco';
+    if (window.SX_GINGERBREAD_EVENT && r < PET_TRAIT_RATE.golden + PET_TRAIT_RATE.gingerbread) return 'gingerbread';
     return '';
+}
+// 产出：普通宠物每级 +2 金币；🍪 姜饼词条改成每级 +1.5% 基础产出
+function petYieldOf(uid, baseCoin, level) {
+    const t = petTraitOf(uid);
+    const base = (t === 'gingerbread')
+        ? (baseCoin * (1 + (level * PET_TRAITS.gingerbread.levelMul)))
+        : (baseCoin + (level * 2));
+    return base * petCoinMul(uid);
 }
 function makePetUid(baseId, trait) {
     const t = (trait === undefined) ? rollPetTrait() : trait;
@@ -3091,8 +3127,8 @@ setInterval(() => {
         if (gameState.playtime > 0 && gameState.playtime % coinInterval === 0) {
             if (petInfo) {
                 const level = Math.floor(gameState.pet_ages[gameState.active_pet] / 600) + 1; 
-                // trait 词条：golden 让这只宠物产出的金币翻一整倍
-                let petYield = (petInfo.baseCoin + (level * 2)) * petCoinMul(gameState.active_pet);
+                // 词条：golden ×2 / taco ×1.25 / gingerbread 每级 +1.5%
+                let petYield = petYieldOf(gameState.active_pet, petInfo.baseCoin, level);
 
                 // Check if they have the yield boost ability equipped!
                 if (gameState.equipped_gamer_card) {
@@ -3125,7 +3161,7 @@ setInterval(() => {
 function renderPetShop() {
     const container = document.getElementById('petShopContainer');
     container.innerHTML = `<div class="pet-warning-box"><strong>⚠️ Shop Rules:</strong> The shop is for buying only! You can own multiple of the same pet to level them up individually. Equip them in your 🎒 Inventory.</div>
-        <div class="trait-legend"><b>Pet traits</b> <span>⭐ Golden · 5% · coins ×2 · sells ×2</span> <span>🌮 Taco · 30% during Taco Rain · coins ×1.25</span> <span>Rolled when a pet is adopted — the icon shows in its top-left corner.</span></div>`;
+        <div class="trait-legend"><b>Pet traits</b> <span>⭐ Golden · 5% · coins ×2 · sells ×2</span> <span>🌮 Taco · 30% during Taco Rain · coins ×1.25</span> <span>🍪 Gingerbread · 10% during Gingerbread Time · +1.5%/level</span> <span>Rolled when a pet is adopted — the icon shows in its top-left corner.</span></div>`;
     
     PET_SHOP.forEach(pet => {
         const card = document.createElement('div'); card.className = `shop-item`;
@@ -3208,7 +3244,7 @@ function updateCompanionUI() {
         const level = Math.floor((gameState.pet_ages[gameState.active_pet] || 0) / 600) + 1; 
         const feedCost = Math.round((50 + ((level - 1) * 25)) * petFeedMul(gameState.active_pet)); 
         
-        let petYield = (petInfo.baseCoin + (level * 2)) * petCoinMul(gameState.active_pet);
+        let petYield = petYieldOf(gameState.active_pet, petInfo.baseCoin, level);
         let displayInterval = "2m";
 
         if (gameState.equipped_gamer_card) {
@@ -4011,7 +4047,7 @@ function renderInventory() {
             if (pet) {
                 const traitId = petTraitOf(petUid);
                 const isEquipped = gameState.active_pet === petUid; const level = Math.floor((gameState.pet_ages[petUid] || 0) / 600) + 1;
-                const reward = Math.floor((pet.baseCoin + (level * 2)) * petCoinMul(petUid));
+                const reward = Math.floor(petYieldOf(petUid, pet.baseCoin, level));
                 let btnHTML = ''; let cardStyle = pet.color ? `border-color:${pet.color};` : '';
                 
                 if (isSellMode) {
@@ -5527,6 +5563,7 @@ setCatalogMode('rec');
       <select class="apSelect" id="apEventType">
         <option value="taco_rain">🌮 Taco Rain — tacos fall from the sky</option>
         <option value="gift_belt">🎁 Present Conveyor — presents ride a belt across the screen</option>
+        <option value="gingerbread_raid">🍪 Gingerbread Raid — summon a giant cookie; smash him for a 1-minute gingerbread-pet buff</option>
       </select>
       <input class="apInput" id="apEventMinutes" type="number" min="1" max="180" step="1" value="5"
              inputmode="numeric" style="flex:0 0 88px" title="Duration in minutes">
@@ -6245,7 +6282,7 @@ setCatalogMode('rec');
             const p = PET_SHOP.find(x => x.id === pid.split('::')[0]);
             if (!p || typeof p.baseCoin !== 'number') return 0;
             const level = Math.floor((gameState.pet_ages[pid] || 0) / 600) + 1;
-            return Math.floor((p.baseCoin + level * 2) * petCoinMul(pid));
+            return Math.floor(petYieldOf(pid, p.baseCoin, level));
         } catch (e) { return 0; }
     }
     function tacoApplyRewards(list, pops) {
@@ -6516,12 +6553,135 @@ setCatalogMode('rec');
         beltEvId = 0; beltUntil = 0;
     }
 
+    /* ================= GIANT GINGERBREAD (gingerbread_raid) ================= */
+    const GB_HP = 5;                 // 要打几下才倒下
+    let gbEvId = 0, gbUntil = 0, gbHp = 0, gbBusy = false, gbRaidT = null;
+    let gbBuffId = 0, gbBuffUntil = 0, gbBuffT = null;
+
+    function gbPips() {
+        const box = document.getElementById('gbHp');
+        if (!box) return;
+        let h = '';
+        for (let i = 0; i < GB_HP; i++) h += '<i class="' + (i < gbHp ? 'on' : '') + '"></i>';
+        box.innerHTML = h;
+    }
+    function gbRaidTick() {
+        const left = Math.max(0, (gbUntil - Date.now()) / 1000);
+        const el = document.getElementById('eventHudLeft');
+        if (el) el.textContent = evFmt(left);
+        if (left <= 0) gbHideBoss();
+    }
+    function gbShowBoss(ev) {
+        if (gbEvId === ev.id && document.getElementById('gbBoss').classList.contains('show')) return;
+        gbEvId = ev.id; gbUntil = ev.until * 1000; gbHp = GB_HP;
+        const img = document.getElementById('gbImg');
+        img.classList.remove('dead');
+        gbPips();
+        document.getElementById('gbHint').textContent = 'Tap him to smash — ' + GB_HP + ' hits';
+        document.getElementById('gbBoss').classList.add('show');
+        const hud = document.getElementById('eventHud');
+        if (hud) {
+            document.getElementById('eventHudIcon').textContent = '🍪';
+            document.getElementById('eventHudName').textContent = ev.text || 'Gingerbread Raid';
+            hud.classList.add('show');
+        }
+        const sc = document.getElementById('eventHudScore');
+        if (sc) { sc.hidden = false; sc.textContent = '· tap the cookie'; }
+        gbRaidTick();
+        if (!gbRaidT) gbRaidT = setInterval(gbRaidTick, 500);
+        try { showToast('🍪 A giant gingerbread appeared — tap him ' + GB_HP + ' times to smash him!'); } catch (e) {}
+    }
+    function gbHideBoss() {
+        if (gbRaidT) { clearInterval(gbRaidT); gbRaidT = null; }
+        const el = document.getElementById('gbBoss');
+        if (el) el.classList.remove('show');
+        const img = document.getElementById('gbImg');
+        if (img) img.classList.remove('dead');
+        gbEvId = 0; gbHp = 0;
+    }
+    async function gbFinish() {
+        if (gbBusy) return;
+        gbBusy = true;
+        const ev = gbEvId;
+        const img = document.getElementById('gbImg');
+        img.classList.add('dead');
+        document.getElementById('gbHint').textContent = 'SMASHED!';
+        try {
+            const fd = new FormData();
+            fd.append('action', 'gingerbread_smash');
+            fd.append('u', localStorage.getItem('schoolExamsSavedUser') || '');
+            fd.append('ev', ev);
+            const res = await fetch('admin_api.php', { method: 'POST', body: fd });
+            const j = await res.json();
+            if (j && j.success) {
+                try { showToast('🍪 Smashed! Every pet adopted in the next 60s can roll the 🍪 Gingerbread trait'); } catch (e) {}
+            } else {
+                try { showToast('Someone already smashed him'); } catch (e) {}
+            }
+        } catch (e) {}
+        setTimeout(gbHideBoss, 700);
+        gbBusy = false;
+        try { window.SX_LIVE.poll(); } catch (e) {}
+    }
+    function gbHit(e) {
+        if (!gbEvId || gbHp <= 0) return;
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        const img = document.getElementById('gbImg');
+        gbHp--; gbPips();
+        img.classList.remove('shake');
+        void img.offsetWidth;
+        img.classList.add('shake');
+        if (gbHp <= 0) gbFinish();
+    }
+    // 姜饼的 DOM 在脚本之后才出现在 body 末尾，所以用事件委托绑定点击
+    document.addEventListener('pointerdown', function (e) {
+        const t = e.target;
+        if (t && t.closest && t.closest('#gbImg')) gbHit(e);
+    }, true);
+
+    /* 1 分钟姜饼 buff */
+    function startGbBuff(ev) {
+        if (gbBuffId === ev.id) return;
+        stopGbBuff(false);
+        gbBuffId = ev.id; gbBuffUntil = ev.until * 1000;
+        window.SX_GINGERBREAD_EVENT = true;
+        const hud = document.getElementById('eventHud');
+        if (hud) {
+            document.getElementById('eventHudIcon').textContent = '🍪';
+            document.getElementById('eventHudName').textContent = ev.text || 'Gingerbread Time';
+            hud.classList.add('show');
+        }
+        const sc = document.getElementById('eventHudScore');
+        if (sc) { sc.hidden = false; sc.textContent = '· pets roll 🍪 10%'; }
+        const tick = function () {
+            const left = Math.max(0, (gbBuffUntil - Date.now()) / 1000);
+            const el = document.getElementById('eventHudLeft');
+            if (el) el.textContent = evFmt(left);
+            if (left <= 0) stopGbBuff(true);
+        };
+        tick();
+        gbBuffT = setInterval(tick, 500);
+        try { showToast('🍪 Gingerbread time — 10% of pets adopted in the next minute get the 🍪 trait'); } catch (e) {}
+    }
+    function stopGbBuff(markEnded) {
+        window.SX_GINGERBREAD_EVENT = false;
+        if (gbBuffT) { clearInterval(gbBuffT); gbBuffT = null; }
+        const hud = document.getElementById('eventHud');
+        if (hud) hud.classList.remove('show');
+        const sc = document.getElementById('eventHudScore');
+        if (sc) { sc.hidden = true; sc.textContent = ''; }
+        gbBuffId = 0; gbBuffUntil = 0;
+    }
+
     function liveEventHandle(ev) {
-        const live = ev && ev.until * 1000 > Date.now() && ev.id !== evEnded && ev.id !== beltEnded;
-        if (live && ev.type === 'taco_rain') { stopBelt(false); startTacoRain(ev); return; }
-        if (live && ev.type === 'gift_belt') { if (evId) stopTacoRain(true); startBelt(ev); return; }
-        if (evId) stopTacoRain(true);
-        if (beltEvId) stopBelt(true);
+        const live = !!(ev && ev.until * 1000 > Date.now());
+        const type = live ? ev.type : '';
+        const id = live ? ev.id : 0;
+
+        if (type === 'taco_rain') { if (id !== evEnded) startTacoRain(ev); } else if (evId) stopTacoRain(true);
+        if (type === 'gift_belt') { if (id !== beltEnded) startBelt(ev); } else if (beltEvId) stopBelt(true);
+        if (type === 'gingerbread_raid') gbShowBoss(ev); else if (gbEvId) gbHideBoss();
+        if (type === 'gingerbread') startGbBuff(ev); else if (gbBuffId) stopGbBuff(true);
     }
 
     /* ---- site version: admin pushes a reload to every open page ---- */
@@ -6583,6 +6743,16 @@ setCatalogMode('rec');
         tacoState: function () { return { caught: tacoCaught, pending: tacoPending, earned: tacoEarned, cap: tacoCap, event: evId }; } };
 })();
 </script>
+<!-- giant gingerbread boss (gingerbread_raid event) -->
+<div id="gbBoss" aria-hidden="true">
+  <div class="gbCard">
+    <div class="gbName">🍪 GIANT GINGERBREAD</div>
+    <img class="gbImg" id="gbImg" src="png/gb/gingerbread_boss.webp?v=1" alt="">
+    <div class="gbHp" id="gbHp"></div>
+    <div class="gbHint" id="gbHint">Tap him to smash — 5 hits</div>
+  </div>
+</div>
+
 <!-- present conveyor (gift_belt event): items ride the belt left → right -->
 <div id="beltWrap" aria-hidden="true">
   <div id="beltBand"></div>

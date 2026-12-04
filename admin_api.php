@@ -153,7 +153,9 @@ function live_active_event($pdo) {
                 'by' => $r['sender'], 'created_at' => (int)$r['created_at'], 'until' => (int)$r['until']];
     } catch (Exception $e) { return null; }
 }
-const LIVE_EVENTS = ['taco_rain' => '🌮 Taco Rain', 'gift_belt' => '🎁 Present Conveyor'];
+const LIVE_EVENTS = ['taco_rain' => '🌮 Taco Rain', 'gift_belt' => '🎁 Present Conveyor',
+                     'gingerbread_raid' => '🍪 Gingerbread Raid'];
+const GINGERBREAD_BUFF_SECONDS = 60;   // 打碎姜饼后开启的 buff 时长
 /* Present Conveyor：服务端掷骰发「传送带上会出现什么」，客户端负责动画。
    圣诞礼物（纯摆设）/ Polar Bear 3% / Ice Shard pointer 2% / Penguin King 0.9% / Present Ghost 0.1%
    注意：3+2+0.9+0.1 = 6%，所以礼物实际是 94%（你给的 95% 加总会到 101%）。
@@ -389,6 +391,34 @@ if ($action === 'site_version_bump') {
     } catch (Exception $e) {}
     echo json_encode(['success' => true, 'version' => $ver['v'],
                       'message' => 'Pushed — every open page reloads within ~8 seconds.']);
+    exit;
+}
+
+/* ---------------- GINGERBREAD RAID: 打碎巨型姜饼 → 60 秒姜饼词条 buff ---------------- */
+if ($action === 'gingerbread_smash') {
+    $u  = substr(trim($_POST['u'] ?? ''), 0, 50);
+    $ev = (int)($_POST['ev'] ?? 0);
+    if ($u === '' || $ev <= 0 || !user_exists($pdo, $u)) {
+        echo json_encode(['success' => false, 'message' => 'guest']); exit;
+    }
+    $cur = live_active_event($pdo);
+    if (!$cur || (int)$cur['id'] !== $ev || $cur['type'] !== 'gingerbread_raid') {
+        echo json_encode(['success' => false, 'message' => 'noevent']); exit;
+    }
+    $now = time();
+    // 原子抢：只有一个人能把「还在跑的 boss」收掉，避免两个人同时打碎开出两条 buff
+    $upd = $pdo->prepare("UPDATE live_feed SET until = ? WHERE id = ? AND extra = 'gingerbread_raid' AND until > ?");
+    $upd->execute([$now, $ev, $now]);
+    if ($upd->rowCount() !== 1) {
+        echo json_encode(['success' => false, 'message' => 'already']); exit;
+    }
+    $until = $now + GINGERBREAD_BUFF_SECONDS;
+    $st = $pdo->prepare("INSERT INTO live_feed (kind, text, sender, created_at, until, extra)
+                         VALUES ('event', '🍪 Gingerbread Time', ?, ?, ?, 'gingerbread')");
+    $st->execute([$u, $now, $until]);
+    echo json_encode(['success' => true, 'by' => $u, 'id' => (int)$pdo->lastInsertId(), 'until' => $until,
+                      'seconds' => GINGERBREAD_BUFF_SECONDS,
+                      'message' => 'Smashed! Gingerbread pets for ' . GINGERBREAD_BUFF_SECONDS . 's']);
     exit;
 }
 
