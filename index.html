@@ -1099,6 +1099,18 @@ html[data-theme="light"] .overlay.modal{background:rgba(60,50,40,.34)}
 @media(max-width:520px){#beltWrap{height:120px}#beltBand{height:64px}.belt-item{width:54px;height:54px;margin-top:-34px}
   .belt-item .bl{font-size:9px;bottom:-13px}}
 
+/* ---------- admin quick info: 4-second strip at the very top ---------- */
+#quickNotice{position:fixed;left:0;right:0;top:0;z-index:100000;pointer-events:none;
+  padding-top:env(safe-area-inset-top);
+  transform:translateY(-140%);transition:transform .32s cubic-bezier(.2,.85,.25,1)}
+#quickNotice.show{transform:translateY(0)}
+#quickNotice .qnInner{width:100%;text-align:center;font-size:13.5px;font-weight:900;line-height:1.35;
+  color:#241505;background:linear-gradient(90deg,#ffd76a,#ffc14d 40%,#ffb347);
+  border-radius:0 0 16px 16px;padding:12px 18px;
+  box-shadow:0 18px 40px -18px rgba(0,0,0,.8),inset 0 -1px 0 rgba(0,0,0,.15)}
+#quickNotice .qnInner b{font-weight:900}
+@media(max-width:520px){#quickNotice .qnInner{font-size:12.5px;padding:10px 14px}}
+
 /* ---------- giant gingerbread boss (gingerbread_raid) ---------- */
 #gbBoss{position:fixed;inset:0;z-index:99989;display:none;align-items:center;justify-content:center;pointer-events:none}
 #gbBoss.show{display:flex}
@@ -5571,6 +5583,14 @@ setCatalogMode('rec');
     <div class="apHint">Events run on every screen — including players inside a game — and stop by themselves when the countdown ends. Several events can run at the same time (e.g. Taco Rain + Gingerbread).</div>
     <div id="apEventNow"></div>
 
+    <div class="apSection">📢 Quick info — 4 seconds at the top of every screen</div>
+    <div class="apLine">
+      <input class="apInput" id="apNoticeText" maxlength="160" placeholder="e.g. Taco Rain is live — grab the tacos!">
+    </div>
+    <button class="apBtn go" onclick="apSendNotice()">📢 Show for 4 seconds</button>
+    <div class="apHint">Gold strip pinned to the very top of every open page (also while a game is running). Disappears after 4 seconds on its own.</div>
+    <div id="apNoticeNow"></div>
+
     <div class="apSection">🔄 Site version</div>
     <button class="apBtn go" onclick="apForceRefresh()">Refresh every open page</button>
     <div class="apHint">Pushes a new version token. Every open portal reloads within ~8 seconds — players who are inside a game reload the moment they leave it.</div>
@@ -5959,6 +5979,15 @@ setCatalogMode('rec');
                    (statTxt ? '<div class="apHint" style="margin:2px 0 8px">' + statTxt + '</div>' : '');
         }).join('') : '<div class="apEmpty">No event running</div>';
 
+        const nEl = document.getElementById('apNoticeNow');
+        if (nEl) {
+            const n = r.notice;
+            nEl.innerHTML = (n && n.text)
+                ? '<div class="apHint" style="margin:2px 0 0">Last: <b>' + esc(n.text) + '</b> · ' +
+                  (n.age < 90 ? n.age + 's ago' : Math.round(n.age / 60) + 'm ago') + '</div>'
+                : '<div class="apEmpty">No quick info sent yet</div>';
+        }
+
         const verEl = document.getElementById('apVersionNow');
         if (verEl) {
             const age = r.ver_at ? Math.max(0, r.server_ts - r.ver_at) : 0;
@@ -5976,6 +6005,15 @@ setCatalogMode('rec');
         const r = await api('live_broadcast', { text: text, seconds: seconds });
         msg('apMsgLive', r.message || (r.success ? 'Sent' : 'Failed'), r.success);
         if (r.success) { document.getElementById('apBannerText').value = ''; apLoadLive(); }
+    };
+
+    window.apSendNotice = async function () {
+        const box = document.getElementById('apNoticeText');
+        const text = box.value.trim();
+        if (!text) return msg('apMsgLive', 'Write the quick info first', false);
+        const r = await api('live_notice', { text: text });
+        msg('apMsgLive', r.message || (r.success ? 'Shown for 4s' : 'Failed'), r.success);
+        if (r.success) { box.value = ''; apLoadLive(); }
     };
 
     window.apStopBanner = async function () {
@@ -6669,6 +6707,32 @@ setCatalogMode('rec');
         gbBuffId = 0; gbBuffUntil = 0;
     }
 
+    /* ---- 管理员快速信息：顶部金色横幅，4 秒自动收起（不打断游戏） ---- */
+    let noticeSeen = '';
+    try { noticeSeen = localStorage.getItem('sxNoticeSeen') || ''; } catch (e) {}
+    let noticeTimer = null;
+    function showQuickNotice(text) {
+        const box = document.getElementById('quickNotice');
+        const inner = document.getElementById('quickNoticeText');
+        if (!box || !inner) return;
+        inner.textContent = '📢 ' + text;
+        box.classList.add('show');
+        if (noticeTimer) clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(function () {
+            box.classList.remove('show');
+            noticeTimer = null;
+        }, 4000);
+    }
+    function handleNotice(n) {
+        if (!n || !n.id || n.id === noticeSeen) return;
+        noticeSeen = n.id;
+        try { localStorage.setItem('sxNoticeSeen', n.id); } catch (e) {}
+        // 页面刚打开时不去弹 30 秒前的旧通知
+        const age = (Date.now() / 1000) - (Number(n.at) || 0);
+        if (age < 30) showQuickNotice(n.text || '');
+    }
+    window.SX_QUICK_NOTICE = showQuickNotice;
+
     function liveEventHandle(list) {
         const evs = Array.isArray(list) ? list : (list ? [list] : []);
         const byType = {};
@@ -6736,6 +6800,7 @@ setCatalogMode('rec');
                 if (j.grants && j.grants.length) applyGrants(j.grants);
                 serverBanner(j.banner || null);
                 liveEventHandle(j.events || j.event || null);
+                handleNotice(j.notice);
                 if (j.ver) checkSiteVersion(j.ver);
             }
         } catch (e) {} finally { busy = false; }
@@ -6747,6 +6812,9 @@ setCatalogMode('rec');
         tacoState: function () { return { caught: tacoCaught, pending: tacoPending, earned: tacoEarned, cap: tacoCap, event: evId }; } };
 })();
 </script>
+<!-- admin quick info (4 seconds, top of screen) -->
+<div id="quickNotice" aria-live="polite"><div class="qnInner" id="quickNoticeText"></div></div>
+
 <!-- giant gingerbread boss (gingerbread_raid event) -->
 <div id="gbBoss" aria-hidden="true">
   <div class="gbCard">

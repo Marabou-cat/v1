@@ -268,7 +268,7 @@ if ($action === 'portal_ping') {
     $evs = live_active_events($pdo);
     echo json_encode(['success' => true, 'online' => $st['sessions'], 'players' => count($st['players']),
                       'banner' => live_active_banner($pdo), 'event' => $evs ? $evs[0] : null,
-                      'events' => $evs,
+                      'events' => $evs, 'notice' => live_notice_info(),
                       'grants' => $grants, 'ver' => $ver['v'], 'server_ts' => time()]);
     exit;
 }
@@ -343,7 +343,7 @@ if ($action === 'live_state') {
     $ver = site_version_info();
     echo json_encode(['success' => true, 'online' => $pstat, 'games' => $games,
                       'banner' => live_active_banner($pdo), 'event' => $evAll ? $evAll[0] : null,
-                      'events' => $evAll, 'event_stats' => $evStats,
+                      'events' => $evAll, 'event_stats' => $evStats, 'notice' => live_notice_info(),
                       'ver' => $ver['v'], 'ver_at' => $ver['at'],
                       'feed' => $feed, 'pending_grants' => $pending, 'server_ts' => $now]);
     exit;
@@ -431,6 +431,31 @@ if ($action === 'site_version_bump') {
     } catch (Exception $e) {}
     echo json_encode(['success' => true, 'version' => $ver['v'],
                       'message' => 'Pushed — every open page reloads within ~8 seconds.']);
+    exit;
+}
+
+/* ---------------- 管理员快速信息：顶部金色横幅，客户端只显示 4 秒 ---------------- */
+function live_notice_info() {
+    $f = sys_get_temp_dir() . '/sx_notice.json';
+    if (!is_file($f)) return null;
+    $d = json_decode(@file_get_contents($f) ?: '', true);
+    if (!is_array($d) || empty($d['id'])) return null;
+    $age = time() - (int)($d['at'] ?? 0);
+    if ($age > 600) return null;          // 10 分钟前的旧通知不再下发
+    return ['id' => (string)$d['id'], 'text' => (string)($d['text'] ?? ''), 'at' => (int)($d['at'] ?? 0), 'age' => $age];
+}
+if ($action === 'live_notice') {
+    $need();
+    touch_live($pdo);
+    $text = trim((string)($_POST['text'] ?? ''));
+    if ($text === '') { echo json_encode(['success' => false, 'message' => 'Write the quick info first.']); exit; }
+    if (function_exists('mb_substr')) $text = mb_substr($text, 0, 160); else $text = substr($text, 0, 160);
+    $id = time() . '-' . mt_rand(1000, 9999);
+    $now = time();
+    @file_put_contents(sys_get_temp_dir() . '/sx_notice.json',
+        json_encode(['id' => $id, 'text' => $text, 'at' => $now, 'by' => $me], JSON_UNESCAPED_UNICODE), LOCK_EX);
+    echo json_encode(['success' => true, 'id' => $id, 'at' => $now,
+                      'message' => 'Quick info sent — every open screen shows it for 4 seconds.']);
     exit;
 }
 
