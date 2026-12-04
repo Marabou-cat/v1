@@ -141,17 +141,34 @@ function live_active_banner($pdo) {
                 'created_at' => (int)$r['created_at'], 'until' => (int)$r['until']];
     } catch (Exception $e) { return null; }
 }
-/* 正在进行的活动事件（同一时间只保留一个：event id 存在 extra 列） */
-function live_active_event($pdo) {
+/* 正在进行的活动事件（可以多个同时跑：每种类型各一条，extra 列存类型） */
+function live_active_events($pdo) {
     try {
         $st = $pdo->prepare("SELECT id, text, sender, created_at, until, extra FROM live_feed
-            WHERE kind = 'event' AND until > ? ORDER BY id DESC LIMIT 1");
+            WHERE kind = 'event' AND until > ? ORDER BY id DESC");
         $st->execute([time()]);
-        $r = $st->fetch(PDO::FETCH_ASSOC);
-        if (!$r) return null;
-        return ['id' => (int)$r['id'], 'type' => $r['extra'], 'text' => $r['text'],
-                'by' => $r['sender'], 'created_at' => (int)$r['created_at'], 'until' => (int)$r['until']];
-    } catch (Exception $e) { return null; }
+        $out = []; $seen = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $t = (string)$r['extra'];
+            if (isset($seen[$t])) continue;          // 同类型只保留最新的那条
+            $seen[$t] = 1;
+            $out[] = ['id' => (int)$r['id'], 'type' => $t, 'text' => $r['text'], 'by' => $r['sender'],
+                      'created_at' => (int)$r['created_at'], 'until' => (int)$r['until']];
+        }
+        return $out;
+    } catch (Exception $e) { return []; }
+}
+/* 最新的那一条（兼容老调用点 / 老客户端） */
+function live_active_event($pdo) {
+    $all = live_active_events($pdo);
+    return $all ? $all[0] : null;
+}
+/* 指定 id + 类型是否正在跑（活动可以重叠，所以按 id 精确匹配） */
+function live_event_by_id($pdo, $id, $type) {
+    foreach (live_active_events($pdo) as $e) {
+        if ((int)$e['id'] === (int)$id && $e['type'] === $type) return $e;
+    }
+    return null;
 }
 const LIVE_EVENTS = ['taco_rain' => '🌮 Taco Rain', 'gift_belt' => '🎁 Present Conveyor',
                      'gingerbread_raid' => '🍪 Gingerbread Raid'];
@@ -248,8 +265,10 @@ if ($action === 'portal_ping') {
         } catch (Exception $e) { $grants = []; }
     }
     $ver = site_version_info();
+    $evs = live_active_events($pdo);
     echo json_encode(['success' => true, 'online' => $st['sessions'], 'players' => count($st['players']),
-                      'banner' => live_active_banner($pdo), 'event' => live_active_event($pdo),
+                      'banner' => live_active_banner($pdo), 'event' => $evs ? $evs[0] : null,
+                      'events' => $evs,
                       'grants' => $grants, 'ver' => $ver['v'], 'server_ts' => time()]);
     exit;
 }
@@ -294,29 +313,37 @@ if ($action === 'live_state') {
     }
     $pending = 0;
     try { $pending = (int)$pdo->query("SELECT COUNT(*) FROM live_grants WHERE acked = 0")->fetchColumn(); } catch (Exception $e) {}
-    // 当前活动被接住的卷饼统计（/tmp 计数文件，活动 id 前缀；几毫秒，不查库）
-    $evNow = live_active_event($pdo);
-    $ev_stats = null;
-    if ($evNow && $evNow['type'] === 'taco_rain') {
-        $caught = 0; $paid = 0; $who = 0;
-        foreach (glob(sys_get_temp_dir() . '/sx_taco_' . (int)$evNow['id'] . '_*.json') ?: [] as $fp) {
-            $d = json_decode(@file_get_contents($fp) ?: '{}', true) ?: [];
-            $c = (int)($d['c'] ?? 0);
-            if ($c > 0) { $caught += $c; $paid += (int)($d['g'] ?? 0); $who++; }
+    // 每个在跑的活动单独统计（/tmp 计数文件，活动 id 前缀；几毫秒，不查库）
+    $evAll = live_active_events($pdo);
+    $evStats = [];
+    foreach ($evAll as $e) {
+        $id = (int)$e['id'];
+        if ($e['type'] === 'taco_rain') {
+            $caught = 0; $paid = 0; $who = 0;
+            foreach (glob(sys_get_temp_dir() . '/sx_taco_' . $id . '_*.json') ?: [] as $fp) {
+                $d = json_decode(@file_get_contents($fp) ?: '{}', true) ?: [];
+                $c = (int)($d['c'] ?? 0);
+                if ($c > 0) { $caught += $c; $paid += (int)($d['g'] ?? 0); $who++; }
+            }
+            $evStats[$id] = ['kind' => 'taco', 'caught' => $caught, 'coins' => $paid, 'players' => $who];
+        } elseif ($e['type'] === 'gift_belt') {
+            $rolled = 0; $who = 0;
+            foreach (glob(sys_get_temp_dir() . '/sx_belt_' . $id . '_*.json') ?: [] as $fp) {
+                $d = json_decode(@file_get_contents($fp) ?: '{}', true) ?: [];
+                $c = (int)($d['c'] ?? 0);
+                if ($c > 0) { $rolled += $c; $who++; }
+            }
+            $evStats[$id] = ['kind' => 'belt', 'caught' => $rolled, 'coins' => 0, 'players' => $who];
+        } elseif ($e['type'] === 'gingerbread_raid') {
+            $evStats[$id] = ['kind' => 'raid', 'caught' => 0, 'coins' => 0, 'players' => 0];
+        } elseif ($e['type'] === 'gingerbread') {
+            $evStats[$id] = ['kind' => 'buff', 'caught' => 0, 'coins' => 0, 'players' => 0];
         }
-        $ev_stats = ['kind' => 'taco', 'caught' => $caught, 'coins' => $paid, 'players' => $who];
-    } elseif ($evNow && $evNow['type'] === 'gift_belt') {
-        $rolled = 0; $who = 0;
-        foreach (glob(sys_get_temp_dir() . '/sx_belt_' . (int)$evNow['id'] . '_*.json') ?: [] as $fp) {
-            $d = json_decode(@file_get_contents($fp) ?: '{}', true) ?: [];
-            $c = (int)($d['c'] ?? 0);
-            if ($c > 0) { $rolled += $c; $who++; }
-        }
-        $ev_stats = ['kind' => 'belt', 'caught' => $rolled, 'coins' => 0, 'players' => $who];
     }
     $ver = site_version_info();
     echo json_encode(['success' => true, 'online' => $pstat, 'games' => $games,
-                      'banner' => live_active_banner($pdo), 'event' => $evNow, 'event_stats' => $ev_stats,
+                      'banner' => live_active_banner($pdo), 'event' => $evAll ? $evAll[0] : null,
+                      'events' => $evAll, 'event_stats' => $evStats,
                       'ver' => $ver['v'], 'ver_at' => $ver['at'],
                       'feed' => $feed, 'pending_grants' => $pending, 'server_ts' => $now]);
     exit;
@@ -360,8 +387,13 @@ if ($action === 'live_event_start') {
     if ($minutes > 180) $minutes = 180;
     $seconds = (int)round($minutes * 60);
     $now = time();
-    // 一次只跑一个活动：先把还在跑的结束掉
-    $pdo->prepare("UPDATE live_feed SET until = ? WHERE kind = 'event' AND until > ?")->execute([$now, $now]);
+    // 活动可以重叠（例如 Taco Rain 跑着的同时打姜饼），但同一种类型不能同时开两个
+    foreach (live_active_events($pdo) as $e) {
+        if ($e['type'] === $type) {
+            echo json_encode(['success' => false, 'message' => LIVE_EVENTS[$type] . ' is already running — stop it first.']);
+            exit;
+        }
+    }
     $st = $pdo->prepare("INSERT INTO live_feed (kind, text, sender, created_at, until, extra)
                          VALUES ('event', ?, ?, ?, ?, ?)");
     $st->execute([LIVE_EVENTS[$type], $me, $now, $now + $seconds, $type]);
@@ -374,9 +406,17 @@ if ($action === 'live_event_start') {
 if ($action === 'live_event_stop') {
     $need();
     touch_live($pdo);
-    $st = $pdo->prepare("UPDATE live_feed SET until = ? WHERE kind = 'event' AND until > ?");
-    $st->execute([time(), time()]);
-    echo json_encode(['success' => true, 'stopped' => $st->rowCount(), 'message' => 'Event stopped.']);
+    $etype = trim((string)($_POST['etype'] ?? ''));
+    if ($etype !== '') {
+        // 只停这一类（活动可重叠，面板上每个活动一个 Stop）
+        $st = $pdo->prepare("UPDATE live_feed SET until = ? WHERE kind = 'event' AND extra = ? AND until > ?");
+        $st->execute([time(), $etype, time()]);
+    } else {
+        $st = $pdo->prepare("UPDATE live_feed SET until = ? WHERE kind = 'event' AND until > ?");
+        $st->execute([time(), time()]);
+    }
+    echo json_encode(['success' => true, 'stopped' => $st->rowCount(),
+                      'message' => $etype !== '' ? 'Event stopped.' : 'All events stopped.']);
     exit;
 }
 
@@ -401,10 +441,8 @@ if ($action === 'gingerbread_smash') {
     if ($u === '' || $ev <= 0 || !user_exists($pdo, $u)) {
         echo json_encode(['success' => false, 'message' => 'guest']); exit;
     }
-    $cur = live_active_event($pdo);
-    if (!$cur || (int)$cur['id'] !== $ev || $cur['type'] !== 'gingerbread_raid') {
-        echo json_encode(['success' => false, 'message' => 'noevent']); exit;
-    }
+    $cur = live_event_by_id($pdo, $ev, 'gingerbread_raid');
+    if (!$cur) { echo json_encode(['success' => false, 'message' => 'noevent']); exit; }
     $now = time();
     // 原子抢：只有一个人能把「还在跑的 boss」收掉，避免两个人同时打碎开出两条 buff
     $upd = $pdo->prepare("UPDATE live_feed SET until = ? WHERE id = ? AND extra = 'gingerbread_raid' AND until > ?");
@@ -430,10 +468,8 @@ if ($action === 'belt_roll') {
     if ($u === '' || $ev <= 0 || $n < 1 || !user_exists($pdo, $u)) {
         echo json_encode(['success' => false, 'items' => [], 'message' => 'guest']); exit;
     }
-    $evRow = live_active_event($pdo);
-    if (!$evRow || (int)$evRow['id'] !== $ev || $evRow['type'] !== 'gift_belt') {
-        echo json_encode(['success' => false, 'items' => [], 'message' => 'noevent']); exit;
-    }
+    $evRow = live_event_by_id($pdo, $ev, 'gift_belt');
+    if (!$evRow) { echo json_encode(['success' => false, 'items' => [], 'message' => 'noevent']); exit; }
     $n = min(12, $n);
     $f  = sys_get_temp_dir() . '/sx_belt_' . $ev . '_' . substr(md5(strtolower($u)), 0, 16) . '.json';
     $lk = @fopen($f . '.lock', 'c');
@@ -476,10 +512,8 @@ if ($action === 'taco_catch') {
     if (!user_exists($pdo, $u)) {
         echo json_encode(['success' => false, 'credit' => 0, 'message' => 'guest']); exit;
     }
-    $evRow = live_active_event($pdo);   // 只读：一次索引查询，不写库
-    if (!$evRow || (int)$evRow['id'] !== $ev || $evRow['type'] !== 'taco_rain') {
-        echo json_encode(['success' => false, 'credit' => 0, 'message' => 'noevent']); exit;
-    }
+    $evRow = live_event_by_id($pdo, $ev, 'taco_rain');   // 只读：一次索引查询，不写库
+    if (!$evRow) { echo json_encode(['success' => false, 'credit' => 0, 'message' => 'noevent']); exit; }
     $n = min(60, $n);   // 一次上报最多 60 个（正常 1.6s 最多十来个）
     $py = (int)($_POST['py'] ?? 0);
     if ($py < 0) $py = 0;

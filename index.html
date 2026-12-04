@@ -596,12 +596,13 @@ body.game-open #adminFab,body.game-open #adminPanel{display:none!important}
 
 /* ---------- live events: HUD + falling props ---------- */
 #eventHud{position:fixed;right:14px;top:calc(58px + env(safe-area-inset-top));z-index:99995;display:none;
-  align-items:center;gap:8px;padding:8px 13px;border-radius:100px;background:rgba(18,18,26,.92);
-  border:1px solid rgba(255,179,71,.55);color:#ffd9a8;font:inherit;font-size:12px;font-weight:850;
-  box-shadow:0 12px 34px -16px rgba(0,0,0,.95);pointer-events:none}
-#eventHud.show{display:inline-flex}
-#eventHud b{color:#ffb347;font-variant-numeric:tabular-nums}
-#eventHud .evScore{color:#8ef0a6;font-variant-numeric:tabular-nums}
+  flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+#eventHud.show{display:flex}
+.evRow{display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border-radius:100px;
+  background:rgba(18,18,26,.92);border:1px solid rgba(255,179,71,.55);color:#ffd9a8;
+  font:inherit;font-size:12px;font-weight:850;box-shadow:0 12px 34px -16px rgba(0,0,0,.95)}
+.evRow b{color:#ffb347;font-variant-numeric:tabular-nums}
+.evRow .evScore{color:#8ef0a6;font-variant-numeric:tabular-nums}
 .taco-fall{position:fixed;top:-96px;z-index:99990;pointer-events:auto;cursor:pointer;user-select:none;
   filter:drop-shadow(0 8px 12px rgba(0,0,0,.45));
   animation-name:tacoFall;animation-timing-function:linear;animation-fill-mode:forwards}
@@ -1391,10 +1392,7 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
 </div>
 
 <!-- live event HUD (e.g. Taco Rain) -->
-<div id="eventHud" role="status" aria-live="polite">
-  <span id="eventHudIcon">🌮</span><span id="eventHudName">Taco Rain</span><b id="eventHudLeft">0:00</b>
-  <span class="evScore" id="eventHudScore" hidden></span>
-</div>
+<div id="eventHud" role="status" aria-live="polite"></div>
 
 <!-- Golden Taco: pick a pet to turn Golden -->
 <div class="overlay modal" id="gtPick">
@@ -2738,9 +2736,10 @@ const PET_TRAIT_RATE = { golden: 0.05, taco: 0.30, gingerbread: 0.10 };
 function rollPetTrait() {
     const r = Math.random();
     if (r < PET_TRAIT_RATE.golden) return 'golden';
-    // 活动词条：只有对应活动进行中才可能摇到（由活动代码维护全局标记）
-    if (window.SX_TACO_EVENT && r < PET_TRAIT_RATE.golden + PET_TRAIT_RATE.taco) return 'taco';
-    if (window.SX_GINGERBREAD_EVENT && r < PET_TRAIT_RATE.golden + PET_TRAIT_RATE.gingerbread) return 'gingerbread';
+    // 活动词条：只有对应活动进行中才可能摇到；两个活动同时跑时区间互不重叠，各算各的
+    let lo = PET_TRAIT_RATE.golden;
+    if (window.SX_TACO_EVENT) { if (r < lo + PET_TRAIT_RATE.taco) return 'taco'; lo += PET_TRAIT_RATE.taco; }
+    if (window.SX_GINGERBREAD_EVENT) { if (r < lo + PET_TRAIT_RATE.gingerbread) return 'gingerbread'; lo += PET_TRAIT_RATE.gingerbread; }
     return '';
 }
 // 产出：普通宠物每级 +2 金币；🍪 姜饼词条改成每级 +1.5% 基础产出
@@ -5569,7 +5568,7 @@ setCatalogMode('rec');
              inputmode="numeric" style="flex:0 0 88px" title="Duration in minutes">
     </div>
     <button class="apBtn go" onclick="apStartEvent()">Start event (minutes)</button>
-    <div class="apHint">Events run on every screen — including players inside a game — and stop by themselves when the countdown ends.</div>
+    <div class="apHint">Events run on every screen — including players inside a game — and stop by themselves when the countdown ends. Several events can run at the same time (e.g. Taco Rain + Gingerbread).</div>
     <div id="apEventNow"></div>
 
     <div class="apSection">🔄 Site version</div>
@@ -5944,18 +5943,21 @@ setCatalogMode('rec');
                 '<span class="fw">' + esc(f.by || '—') + ' · ' + apFeedTime(f.created_at) + '</span></div>';
         }).join('') : '<div class="apEmpty">Nothing yet</div>';
 
-        const ev = r.event;
-        const evStats = (ev && r.event_stats)
-            ? '<div class="apHint" style="margin:4px 0 0">' + (r.event_stats.kind === 'belt'
-                ? '🎁 ' + Number(r.event_stats.caught).toLocaleString() + ' presents rolled · ' + r.event_stats.players + ' player(s)'
-                : '🌮 ' + r.event_stats.caught + ' caught · 🪙 ' + Number(r.event_stats.coins).toLocaleString() +
-                  ' paid · ' + r.event_stats.players + ' player(s)') + '</div>'
-            : '';
-        document.getElementById('apEventNow').innerHTML = ev
-            ? '<div class="apRow"><span class="nm">' + esc(ev.text) + '</span>' +
-              '<span class="tag admin">' + fmtSpan(Math.max(0, ev.until - r.server_ts)) + '</span>' +
-              '<button class="apBtn danger" onclick="apStopEvent()">Stop</button></div>' + evStats
-            : '<div class="apEmpty">No event running</div>';
+        // 活动可以重叠：这里有可能是多行，每行一个 Stop（只停自己那一类）
+        const evList = Array.isArray(r.events) ? r.events : (r.event ? [r.event] : []);
+        const evStatMap = r.event_stats || {};
+        document.getElementById('apEventNow').innerHTML = evList.length ? evList.map(function (ev) {
+            const st = evStatMap[ev.id] || evStatMap[String(ev.id)] || null;
+            let statTxt = '';
+            if (st && st.kind === 'taco') statTxt = '🌮 ' + st.caught + ' caught · 🪙 ' + Number(st.coins).toLocaleString() + ' paid · ' + st.players + ' player(s)';
+            else if (st && st.kind === 'belt') statTxt = '🎁 ' + Number(st.caught).toLocaleString() + ' presents rolled · ' + st.players + ' player(s)';
+            else if (st && st.kind === 'buff') statTxt = '🍪 pets adopted now roll the gingerbread trait (10%)';
+            else if (st && st.kind === 'raid') statTxt = '🍪 waiting to be smashed';
+            return '<div class="apRow"><span class="nm">' + esc(ev.text) + '</span>' +
+                   '<span class="tag admin">' + fmtSpan(Math.max(0, ev.until - r.server_ts)) + '</span>' +
+                   '<button class="apBtn danger" onclick="apStopEvent(\'' + String(ev.type).replace(/[^a-z_]/g, '') + '\')">Stop</button></div>' +
+                   (statTxt ? '<div class="apHint" style="margin:2px 0 8px">' + statTxt + '</div>' : '');
+        }).join('') : '<div class="apEmpty">No event running</div>';
 
         const verEl = document.getElementById('apVersionNow');
         if (verEl) {
@@ -5998,8 +6000,8 @@ setCatalogMode('rec');
         apLoadLive();
     };
 
-    window.apStopEvent = async function () {
-        const r = await api('live_event_stop');
+    window.apStopEvent = async function (etype) {
+        const r = await api('live_event_stop', etype ? { etype: etype } : {});
         msg('apMsgLive', r.message || (r.success ? 'Event stopped' : 'Failed'), r.success);
         apLoadLive();
     };
@@ -6230,16 +6232,49 @@ setCatalogMode('rec');
         document.body.appendChild(img);
         setTimeout(() => img.remove(), dur * 1000 + 600);
     }
+    /* ---- 活动 HUD：可以同时挂多个活动（每个活动一行） ---- */
+    const HUD = (function () {
+        const rows = {};
+        function box() { return document.getElementById('eventHud'); }
+        function ensure(key) {
+            if (rows[key]) return rows[key];
+            const el = document.createElement('div');
+            el.className = 'evRow';
+            el.innerHTML = '<span class="ic"></span><span class="nm"></span><b class="lf">0:00</b><span class="evScore" hidden></span>';
+            box().appendChild(el);
+            rows[key] = { el: el, ic: el.querySelector('.ic'), nm: el.querySelector('.nm'),
+                          lf: el.querySelector('.lf'), sc: el.querySelector('.evScore') };
+            return rows[key];
+        }
+        return {
+            show: function (key, icon, name, score) {
+                const b = box(); if (!b) return;
+                const r = ensure(key);
+                // 事件标题本身就带 emoji（"🌮 Taco Rain"），别显示两遍
+                const dupIcon = String(name).trim().indexOf(String(icon)) === 0;
+                r.ic.textContent = dupIcon ? '' : icon;
+                r.nm.textContent = name;
+                if (score !== undefined) { r.sc.hidden = (score === null); r.sc.textContent = score || ''; }
+                b.classList.add('show');
+            },
+            left: function (key, txt) { if (rows[key]) rows[key].lf.textContent = txt; },
+            score: function (key, txt) { const r = rows[key]; if (r) { r.sc.hidden = (txt === null); r.sc.textContent = txt || ''; } },
+            hide: function (key) {
+                const r = rows[key]; if (!r) return;
+                try { r.el.remove(); } catch (e) {}
+                delete rows[key];
+                const b = box();
+                if (b && !Object.keys(rows).length) b.classList.remove('show');
+            }
+        };
+    })();
+
     /* ---- catching a taco: 立刻有反馈，币数由服务端 taco_catch 记账后进本地 ---- */
     function tacoHudScore() {
-        const el = document.getElementById('eventHudScore');
-        const hud = document.getElementById('eventHud');
-        if (!el) return;
-        if (!hud || !hud.classList.contains('show')) return;   // 活动已结束/未开始时不写
+        if (!evId) return;
         const u = localStorage.getItem('schoolExamsSavedUser');
-        el.hidden = false;
-        if (!u || !isLoggedIn) { el.textContent = '· sign in to collect'; return; }
-        el.textContent = '· 🌮 ' + tacoCaught + (tacoCap ? '/' + tacoCap : '') + ' · +' + tacoEarned + ' 🪙';
+        if (!u || !isLoggedIn) { HUD.score('taco', '· sign in to collect'); return; }
+        HUD.score('taco', '· 🌮 ' + tacoCaught + (tacoCap ? '/' + tacoCap : '') + ' · +' + tacoEarned + ' 🪙');
     }
     function tacoFloat(x, y, txt) {
         const d = document.createElement('div');
@@ -6362,10 +6397,7 @@ setCatalogMode('rec');
         if (tacoFlush) { clearTimeout(tacoFlush); tacoFlush = null; }
         if (tacoPending) tacoFlushCatches();      // 结束前把已接住的记账
         document.querySelectorAll('.taco-fall').forEach(el => el.remove());
-        const hud = document.getElementById('eventHud');
-        if (hud) hud.classList.remove('show');
-        const sc = document.getElementById('eventHudScore');
-        if (sc) { sc.hidden = true; sc.textContent = ''; }
+        HUD.hide('taco');
         if (tacoSave) { clearTimeout(tacoSave); tacoSave = null; }
         if (tacoEarned > 0 && isLoggedIn) { try { saveGameToServer(); } catch (e) {} }
         evId = 0; evUntil = 0;
@@ -6376,17 +6408,11 @@ setCatalogMode('rec');
         evId = ev.id; evUntil = ev.until * 1000;
         window.SX_TACO_EVENT = true;      // 活动期间宠物才有机会带 🌮 词条
         tacoPending = 0; tacoCaught = 0; tacoEarned = 0; tacoCap = 0; tacoWarned = false;
-        const hud = document.getElementById('eventHud');
-        if (hud) {
-            document.getElementById('eventHudIcon').textContent = '🌮';
-            document.getElementById('eventHudName').textContent = ev.text || 'Taco Rain';
-            hud.classList.add('show');
-        }
+        HUD.show('taco', '🌮', ev.text || 'Taco Rain');
         tacoHudScore();
         const tick = () => {
             const left = Math.max(0, (evUntil - Date.now()) / 1000);
-            const el = document.getElementById('eventHudLeft');
-            if (el) el.textContent = evFmt(left);
+            HUD.left('taco', evFmt(left));
             if (left <= 0) stopTacoRain(true);
         };
         tick();
@@ -6410,13 +6436,10 @@ setCatalogMode('rec');
     let beltSpawnT = null, beltRaf = null, beltHudT = null, beltAsk = false;
 
     function beltHud() {
-        const el = document.getElementById('eventHudScore');
-        const hud = document.getElementById('eventHud');
-        if (!el || !hud || !hud.classList.contains('show')) return;
+        if (!beltEvId) return;
         const u = localStorage.getItem('schoolExamsSavedUser');
-        el.hidden = false;
-        if (!u || !isLoggedIn) { el.textContent = '· sign in to collect'; return; }
-        el.textContent = '· ' + beltGot + ' collected';
+        if (!u || !isLoggedIn) { HUD.score('belt', '· sign in to collect'); return; }
+        HUD.score('belt', '· ' + beltGot + ' collected');
     }
     async function beltAskMore(n) {
         if (beltAsk || !beltEvId) return;
@@ -6515,20 +6538,14 @@ setCatalogMode('rec');
         beltEvId = ev.id; beltUntil = ev.until * 1000;
         beltQueue = []; beltNodes = []; beltRolled = 0; beltCap = 0; beltGot = 0; beltLoopFrame.last = 0;
         document.getElementById('beltWrap').classList.add('show');
-        const hud = document.getElementById('eventHud');
-        if (hud) {
-            document.getElementById('eventHudIcon').textContent = '🎁';
-            document.getElementById('eventHudName').textContent = ev.text || 'Present Conveyor';
-            hud.classList.add('show');
-        }
+        HUD.show('belt', '🎁', ev.text || 'Present Conveyor');
         beltAskMore(10);
         beltHud();
         beltSpawnT = setInterval(beltSpawn, 950);
         beltRaf = requestAnimationFrame(beltLoopFrame);
         const tick = function () {
             const left = Math.max(0, (beltUntil - Date.now()) / 1000);
-            const el = document.getElementById('eventHudLeft');
-            if (el) el.textContent = evFmt(left);
+            HUD.left('belt', evFmt(left));
             if (left <= 0) stopBelt(true);
         };
         tick();
@@ -6546,10 +6563,7 @@ setCatalogMode('rec');
         const wrap = document.getElementById('beltWrap');
         if (wrap) wrap.classList.remove('show');
         try { document.getElementById('beltItems').innerHTML = ''; } catch (e) {}
-        const hud = document.getElementById('eventHud');
-        if (hud) hud.classList.remove('show');
-        const sc = document.getElementById('eventHudScore');
-        if (sc) { sc.hidden = true; sc.textContent = ''; }
+        HUD.hide('belt');
         beltEvId = 0; beltUntil = 0;
     }
 
@@ -6567,8 +6581,7 @@ setCatalogMode('rec');
     }
     function gbRaidTick() {
         const left = Math.max(0, (gbUntil - Date.now()) / 1000);
-        const el = document.getElementById('eventHudLeft');
-        if (el) el.textContent = evFmt(left);
+        HUD.left('gb', evFmt(left));
         if (left <= 0) gbHideBoss();
     }
     function gbShowBoss(ev) {
@@ -6579,14 +6592,7 @@ setCatalogMode('rec');
         gbPips();
         document.getElementById('gbHint').textContent = 'Tap him to smash — ' + GB_HP + ' hits';
         document.getElementById('gbBoss').classList.add('show');
-        const hud = document.getElementById('eventHud');
-        if (hud) {
-            document.getElementById('eventHudIcon').textContent = '🍪';
-            document.getElementById('eventHudName').textContent = ev.text || 'Gingerbread Raid';
-            hud.classList.add('show');
-        }
-        const sc = document.getElementById('eventHudScore');
-        if (sc) { sc.hidden = false; sc.textContent = '· tap the cookie'; }
+        HUD.show('gb', '🍪', ev.text || 'Gingerbread Raid', '· tap the cookie');
         gbRaidTick();
         if (!gbRaidT) gbRaidT = setInterval(gbRaidTick, 500);
         try { showToast('🍪 A giant gingerbread appeared — tap him ' + GB_HP + ' times to smash him!'); } catch (e) {}
@@ -6597,6 +6603,7 @@ setCatalogMode('rec');
         if (el) el.classList.remove('show');
         const img = document.getElementById('gbImg');
         if (img) img.classList.remove('dead');
+        HUD.hide('gb');
         gbEvId = 0; gbHp = 0;
     }
     async function gbFinish() {
@@ -6645,18 +6652,10 @@ setCatalogMode('rec');
         stopGbBuff(false);
         gbBuffId = ev.id; gbBuffUntil = ev.until * 1000;
         window.SX_GINGERBREAD_EVENT = true;
-        const hud = document.getElementById('eventHud');
-        if (hud) {
-            document.getElementById('eventHudIcon').textContent = '🍪';
-            document.getElementById('eventHudName').textContent = ev.text || 'Gingerbread Time';
-            hud.classList.add('show');
-        }
-        const sc = document.getElementById('eventHudScore');
-        if (sc) { sc.hidden = false; sc.textContent = '· pets roll 🍪 10%'; }
+        HUD.show('gbbuff', '🍪', ev.text || 'Gingerbread Time', '· pets roll 🍪 10%');
         const tick = function () {
             const left = Math.max(0, (gbBuffUntil - Date.now()) / 1000);
-            const el = document.getElementById('eventHudLeft');
-            if (el) el.textContent = evFmt(left);
+            HUD.left('gbbuff', evFmt(left));
             if (left <= 0) stopGbBuff(true);
         };
         tick();
@@ -6666,22 +6665,27 @@ setCatalogMode('rec');
     function stopGbBuff(markEnded) {
         window.SX_GINGERBREAD_EVENT = false;
         if (gbBuffT) { clearInterval(gbBuffT); gbBuffT = null; }
-        const hud = document.getElementById('eventHud');
-        if (hud) hud.classList.remove('show');
-        const sc = document.getElementById('eventHudScore');
-        if (sc) { sc.hidden = true; sc.textContent = ''; }
+        HUD.hide('gbbuff');
         gbBuffId = 0; gbBuffUntil = 0;
     }
 
-    function liveEventHandle(ev) {
-        const live = !!(ev && ev.until * 1000 > Date.now());
-        const type = live ? ev.type : '';
-        const id = live ? ev.id : 0;
+    function liveEventHandle(list) {
+        const evs = Array.isArray(list) ? list : (list ? [list] : []);
+        const byType = {};
+        evs.forEach(function (e) {
+            if (e && e.until * 1000 > Date.now() && !byType[e.type]) byType[e.type] = e;   // 活动可以重叠
+        });
+        if (byType.taco_rain) { if (byType.taco_rain.id !== evEnded) startTacoRain(byType.taco_rain); }
+        else if (evId) stopTacoRain(true);
 
-        if (type === 'taco_rain') { if (id !== evEnded) startTacoRain(ev); } else if (evId) stopTacoRain(true);
-        if (type === 'gift_belt') { if (id !== beltEnded) startBelt(ev); } else if (beltEvId) stopBelt(true);
-        if (type === 'gingerbread_raid') gbShowBoss(ev); else if (gbEvId) gbHideBoss();
-        if (type === 'gingerbread') startGbBuff(ev); else if (gbBuffId) stopGbBuff(true);
+        if (byType.gift_belt) { if (byType.gift_belt.id !== beltEnded) startBelt(byType.gift_belt); }
+        else if (beltEvId) stopBelt(true);
+
+        if (byType.gingerbread_raid) gbShowBoss(byType.gingerbread_raid);
+        else if (gbEvId) gbHideBoss();
+
+        if (byType.gingerbread) startGbBuff(byType.gingerbread);
+        else if (gbBuffId) stopGbBuff(true);
     }
 
     /* ---- site version: admin pushes a reload to every open page ---- */
@@ -6731,7 +6735,7 @@ setCatalogMode('rec');
                 window.SX_LIVE_ONLINE = j.online;
                 if (j.grants && j.grants.length) applyGrants(j.grants);
                 serverBanner(j.banner || null);
-                liveEventHandle(j.event || null);
+                liveEventHandle(j.events || j.event || null);
                 if (j.ver) checkSiteVersion(j.ver);
             }
         } catch (e) {} finally { busy = false; }
