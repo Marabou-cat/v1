@@ -57,7 +57,7 @@ foreach ($users as $user) {
     // 3. Save the fixed data back to the database
     if ($changed) {
         $upd = $pdo->prepare("UPDATE users SET owned_pets = ?, pet_ages = ?, active_pet = ? WHERE id = ?");
-        $upd->execute([json_encode(array_values($new_pets)), json_encode($ages), $active, $user['id']]);
+        $upd->execute([json_encode(array_values($new_pets)), json_encode((object)$ages), $active, $user['id']]);
         $accounts_fixed++;
     }
 }

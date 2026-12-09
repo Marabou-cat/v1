@@ -19,6 +19,9 @@ try {
     die(json_encode(["success" => false, "message" => "Database connection failed."]));
 }
 
+require_once __DIR__ . '/ban_gate.php';
+sx_ban_exit($pdo);
+
 if (!isset($_SESSION['user_id'])) die(json_encode(["success" => false, "message" => "Not logged in."]));
 
 $action = $_POST['action'] ?? '';
@@ -273,7 +276,7 @@ if ($action === 'open') {
 
         // Save everything back to the database
         $stmt = $pdo->prepare("UPDATE users SET owned_chests = ?, $inv_column = ?, pet_ages = ? WHERE id = ?");
-        $stmt->execute([json_encode($chests), json_encode(array_values($inventory)), json_encode($pet_ages), $user_id]);
+        $stmt->execute([json_encode($chests), json_encode(array_values($inventory)), json_encode((object)$pet_ages), $user_id]);
         
         $pdo->commit();
         

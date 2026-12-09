@@ -60,7 +60,7 @@ if ($last_reward_month !== $current_month) {
                     $ages[$uid] = 0; 
                     
                     $upd = $pdo->prepare("UPDATE users SET owned_pets = ?, pet_ages = ? WHERE id = ?");
-                    $upd->execute([json_encode(array_values($pets)), json_encode($ages), $p['id']]);
+                    $upd->execute([json_encode(array_values($pets)), json_encode((object)$ages), $p['id']]);
                 }
             }
         }

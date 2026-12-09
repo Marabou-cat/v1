@@ -503,6 +503,15 @@ function dismissOutroCutscene() {
     loadArenaConfiguration();
 }
 
+/* server maps must be plain objects: JSON.parse('[]') is an Array and
+   JSON.stringify(Array-with-named-props) === '[]' -> pet levels vanish on save */
+function mapState(v) {
+    let p = v;
+    if (typeof v === 'string') { try { p = JSON.parse(v || '{}'); } catch (e) { return {}; } }
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return {};
+    return p;
+}
+
 function safeParse(input, fallback) {
     if (!input) return fallback;
     if (typeof input === 'object') return input;
@@ -601,7 +610,7 @@ async function loadArenaConfiguration() {
                 equipped_cursor: serverData.equipped_cursor || 'def', active_pet: serverData.active_pet || '',
                 prestige_level: parseInt(serverData.prestige_level) || 0, boost_end: parseInt(serverData.boost_end) || 0, boost_cd: parseInt(serverData.boost_cd) || 0,
                 event_tasks: safeParse(serverData.event_tasks, []), owned_cursors: safeParse(serverData.owned_cursors, ["def"]),
-                owned_pets: safeParse(serverData.owned_pets, []), pet_ages: safeParse(serverData.pet_ages, {}),
+                owned_pets: safeParse(serverData.owned_pets, []), pet_ages: mapState(serverData.pet_ages),
                 owned_items: safeParse(serverData.owned_items, []), game_stats: safeParse(serverData.game_stats, {})
             };
         } else { throw new Error(); }
@@ -690,7 +699,7 @@ async function claimMilestoneReward(rpTarget) {
             if ((freshStats.battle_points || 0) < rpTarget) { alert("Discrepancy validation error!"); return; }
 
             gameState.coins = parseInt(res.data.coins) || 0; gameState.gems = parseInt(res.data.gems) || 0;
-            gameState.owned_pets = safeParse(res.data.owned_pets, []); gameState.pet_ages = safeParse(res.data.pet_ages, {});
+            gameState.owned_pets = safeParse(res.data.owned_pets, []); gameState.pet_ages = mapState(res.data.pet_ages);
             gameState.game_stats = freshStats; if (!gameState.game_stats.claimed_battle_milestones) gameState.game_stats.claimed_battle_milestones = [];
 
             if (rewardBlueprint.type === "currency") {
@@ -1228,10 +1237,10 @@ async function saveStateDataPacket() {
     formData.append('equipped_cursor', gameState.equipped_cursor || "def");
     formData.append('owned_pets', JSON.stringify(gameState.owned_pets || []));
     formData.append('active_pet', gameState.active_pet || "");
-    formData.append('pet_ages', JSON.stringify(gameState.pet_ages || {}));
+    formData.append('pet_ages', JSON.stringify(mapState(gameState.pet_ages)));
     formData.append('prestige_level', gameState.prestige_level || 0);
     formData.append('owned_items', JSON.stringify(gameState.owned_items || []));
-    formData.append('game_stats', JSON.stringify(gameState.game_stats));
+    formData.append('game_stats', JSON.stringify(mapState(gameState.game_stats)));
     try { await fetch(BACKEND_URL, { method: 'POST', body: formData }); } catch(e){}
 }
 

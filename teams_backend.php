@@ -15,6 +15,9 @@ try {
     die(json_encode(["success" => false, "message" => "Database connection failed."]));
 }
 
+require_once __DIR__ . '/ban_gate.php';
+sx_ban_exit($pdo);
+
 if (!isset($_SESSION['user_id'])) die(json_encode(["success" => false, "message" => "Not logged in."]));
 $user_id = $_SESSION['user_id'];
 $action = $_POST['action'] ?? '';
@@ -60,7 +63,7 @@ if ($last_reward_month !== $current_month) {
                     $ages[$uid] = 0; 
                     
                     $upd = $pdo->prepare("UPDATE users SET owned_pets = ?, pet_ages = ? WHERE id = ?");
-                    $upd->execute([json_encode(array_values($pets)), json_encode($ages), $p['id']]);
+                    $upd->execute([json_encode(array_values($pets)), json_encode((object)$ages), $p['id']]);
                 }
             }
         }

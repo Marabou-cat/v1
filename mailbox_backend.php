@@ -33,6 +33,9 @@ function taco_event_active($pdo) {
     } catch (Exception $e) { return false; }
 }
 
+require_once __DIR__ . '/ban_gate.php';
+sx_ban_exit($pdo);
+
 if (!isset($_SESSION['user_id'])) die(json_encode(["success" => false, "message" => "Not logged in."]));
 
 $action = $_POST['action'] ?? '';
@@ -200,7 +203,7 @@ if ($action === 'claim') {
 
         // Save everything back to the database
         $stmt = $pdo->prepare("UPDATE users SET coins = ?, gems = ?, claimed_mail = ?, owned_pets = ?, pet_ages = ? WHERE id = ?");
-        $stmt->execute([$new_coins, $new_gems, json_encode($claimed), json_encode($owned_pets), json_encode($pet_ages), $user_id]);
+        $stmt->execute([$new_coins, $new_gems, json_encode($claimed), json_encode($owned_pets), json_encode((object)$pet_ages), $user_id]);
 
         $pdo->commit();
         echo json_encode([

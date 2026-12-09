@@ -15,6 +15,9 @@ try {
     die(json_encode(["success" => false, "message" => "Database connection failed."]));
 }
 
+require_once __DIR__ . '/ban_gate.php';
+sx_ban_exit($pdo);
+
 if (!isset($_SESSION['user_id'])) die(json_encode(["success" => false, "message" => "Not logged in."]));
 $user_id = $_SESSION['user_id'];
 $action = $_POST['action'] ?? '';
@@ -239,9 +242,15 @@ if ($action === 'evolve') {
         if ((int)$user[$currency] < $cost) throw new Exception("Not enough $currency!");
         $new_balance = (int)$user[$currency] - $cost;
         
-        // 5. Execute Mutation
+        // 5. Execute Mutation — 词条（⭐golden / 🌮taco / 🍪gingerbread / 🌈rainbow）跟着宠物走
         $owned_pets = array_filter($owned_pets, function($p) use ($uid) { return $p !== $uid; });
-        $new_uid = $evo_data['target_id'] . '::' . round(microtime(true) * 1000) . '_' . mt_rand(100, 999);
+        $trait = '';
+        $uid_parts = explode('::', (string)$uid);
+        if (isset($uid_parts[2]) && in_array($uid_parts[2], ['golden', 'taco', 'gingerbread', 'rainbow'], true)) {
+            $trait = $uid_parts[2];
+        }
+        $new_uid = $evo_data['target_id'] . '::' . round(microtime(true) * 1000) . '_' . mt_rand(100, 999)
+                 . ($trait !== '' ? '::' . $trait : '');
         $owned_pets[] = $new_uid;
         
         $pet_ages[$new_uid] = $current_age; 
@@ -252,10 +261,11 @@ if ($action === 'evolve') {
 
         // Save back
         $stmt = $pdo->prepare("UPDATE users SET $currency = ?, owned_pets = ?, pet_ages = ?, active_pet = ?, owned_items = ? WHERE id = ?");
-        $stmt->execute([$new_balance, json_encode(array_values($owned_pets)), json_encode($pet_ages), $active_pet, json_encode(array_values($owned_items)), $user_id]);
+        $stmt->execute([$new_balance, json_encode(array_values($owned_pets)), json_encode((object)$pet_ages), $active_pet, json_encode(array_values($owned_items)), $user_id]);
         
         $pdo->commit();
-        echo json_encode(["success" => true, "new_balance" => $new_balance, "currency" => $currency, "target_name" => $evo_data['target_name']]);
+        echo json_encode(["success" => true, "new_balance" => $new_balance, "currency" => $currency,
+                          "target_name" => $evo_data['target_name'], "trait" => $trait, "new_uid" => $new_uid]);
     } catch (Exception $e) {
         $pdo->rollBack(); echo json_encode(["success" => false, "message" => $e->getMessage()]);
     }
