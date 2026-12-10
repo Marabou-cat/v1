@@ -215,7 +215,6 @@ const RAW_GAMES = [
     "/ug/eccothedolphin/|Ecco the Dolphin|/ug_icons/eccothedolphin.webp?v=1",
     "/ug/edgenotfound/|Edge Not Found|/ug_icons/edgenotfound.webp?v=1",
     "/ug/edgesurf/|Edge Surf|/ug_icons/edgesurf.webp?v=1",
-    "/ug/elasticman/|Elastic Man|#5",
     "/ug/electricbox/|Electric Box|/ug_icons/electricbox.webp?v=1",
     "/ug/electricman2/|Electric Man 2|/ug_icons/electricman2.webp?v=1",
     "/ug/emulatorjs/|Emulator JS|/ug_icons/emulatorjs.webp?v=1",
