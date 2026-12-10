@@ -1767,6 +1767,18 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
   html{scroll-behavior:auto}
   .marquee-track{animation:none}
 }
+/* ---------- landscape hint (phones) ---------- */
+#rotateHint{position:fixed;inset:0;z-index:3600;display:none;place-items:center;
+  background:rgba(6,8,12,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:24px}
+#rotateHint.show{display:grid}
+#rotateHint,#rotateHint *{cursor:auto}
+#rotateHint .rh-card{max-width:320px;text-align:center;background:linear-gradient(170deg,var(--bg-3),var(--bg-2));
+  border:1px solid var(--line-2);border-radius:22px;padding:26px 22px;box-shadow:var(--shadow)}
+#rotateHint .rh-icon{font-size:44px;line-height:1;margin-bottom:10px;animation:rotPulse 1.6s ease-in-out infinite}
+@keyframes rotPulse{0%,100%{transform:rotate(0)}50%{transform:rotate(90deg)}}
+#rotateHint h4{margin:0 0 8px;font-size:17px}
+#rotateHint p{margin:0 0 14px;font-size:13px;color:var(--ink-2);line-height:1.5}
+#rotateHint button{width:100%;margin-top:8px;justify-content:center}
 </style>
 </head>
 <body>
@@ -2114,6 +2126,16 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
     <a href="mailbox/" target="_blank" rel="noopener">Mailbox</a>
   </div>
 </footer>
+
+<div id="rotateHint" role="dialog" aria-label="Rotate your phone">
+  <div class="rh-card">
+    <div class="rh-icon">📱</div>
+    <h4>Best in landscape</h4>
+    <p>This game is drawn for a wide screen — turn your phone sideways to see the whole level and reach the controls.</p>
+    <button class="btn-primary wide" onclick="sxRotateHintClose()">Got it</button>
+    <button class="btn-ghost wide" onclick="sxRotateHintClose(true)">Don't show again</button>
+  </div>
+</div>
 
 <!-- ============ OVERLAYS ============ -->
 <div class="overlay" id="gameOverlay">
@@ -5001,6 +5023,44 @@ function maybeAutoFullscreen() {
     if (fsSupported() && !fsIsOn() && localStorage.getItem(FS_PREF_KEY) === '1') setTimeout(toggleGameFullscreen, 60);
 }
 
+/* ---------- landscape hint ----------
+   Every /ug/ title is authored 16:9. Opened inside the full-bleed iframe on a
+   portrait phone the canvas is stretched (measured: stickman hook canvas
+   780x1688 inside a 390x844 viewport) and the level sits off-screen, which reads
+   as "the game is broken". A one-tap reminder is the only fix that works on
+   iPhone Safari (no element fullscreen, no orientation lock there). */
+function sxIsPortraitPhone() {
+    try { return window.matchMedia('(orientation: portrait)').matches && Math.min(window.innerWidth, window.innerHeight) <= 900; }
+    catch (e) { return false; }
+}
+function sxRotateHintClose(forever) {
+    const el = document.getElementById('rotateHint');
+    if (el) el.classList.remove('show');
+    clearTimeout(window.__sxRotTimer);
+    try {
+        sessionStorage.setItem('sxRotateHint', '1');
+        if (forever) localStorage.setItem('sxRotateHintForever', '1');
+    } catch (e) {}
+}
+function sxMaybeRotateHint() {
+    if (!sxIsPortraitPhone()) return;
+    try {
+        if (localStorage.getItem('sxRotateHintForever') === '1') return;
+        if (sessionStorage.getItem('sxRotateHint') === '1') return;
+    } catch (e) {}
+    clearTimeout(window.__sxRotTimer);
+    window.__sxRotTimer = setTimeout(function () {
+        const overlay = document.getElementById('gameOverlay');
+        if (!overlay || !overlay.classList.contains('open') || !sxIsPortraitPhone()) return;
+        const el = document.getElementById('rotateHint');
+        if (!el) return;
+        el.classList.add('show');
+        window.__sxRotHide = setTimeout(function () { try { sxRotateHintClose(); } catch (e) {} }, 9000);
+    }, 1200);
+}
+window.addEventListener('orientationchange', function () { if (!sxIsPortraitPhone()) sxRotateHintClose(); });
+window.addEventListener('resize', function () { if (!sxIsPortraitPhone()) sxRotateHintClose(); });
+
 function openGame(file, title) {
     const overlay = document.getElementById('gameOverlay'); const frame = document.getElementById('gameFrame');
     hideExitGate();   // 开门状态下重新开游戏（程序化调用）先把存档提示收掉
@@ -5023,9 +5083,11 @@ function openGame(file, title) {
     frame.src = (file.startsWith('http') || file.startsWith('/')) ? file : BASE_URL + file; overlay.classList.add('open'); document.body.style.overflow = "hidden";
     if (window.SC_onGameOpen) { try { SC_onGameOpen(file); } catch (e) { } }
     maybeAutoFullscreen();
+    sxMaybeRotateHint();
 }
 
 function closeGame() {
+    try { sxRotateHintClose(); } catch (e) {}
     const overlay = document.getElementById('gameOverlay'); const frame = document.getElementById('gameFrame');
     if (gameStartTime) {
         let sessionTimeMins = Math.floor((Date.now() - gameStartTime) / 60000); 
