@@ -13,6 +13,20 @@
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 
+/* Identity comes from the portal session (created by backend.php login/register).
+   A username in the request body is never used for authentication. */
+$__sx_action = $_POST['action'] ?? '';
+if (!in_array($__sx_action, ['portal_ping', 'grant_ack'], true) && session_status() === PHP_SESSION_NONE) {
+    $__sx_https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+        || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+    @ini_set('session.gc_maxlifetime', '2592000');
+    session_set_cookie_params([
+        'lifetime' => 2592000, 'path' => '/', 'secure' => $__sx_https,
+        'httponly' => true, 'samesite' => 'Lax',
+    ]);
+    @session_start();
+}
+
 $config_file = __DIR__ . '/config.ini';
 if (!file_exists($config_file)) { echo json_encode(['success' => false, 'message' => 'Config missing.']); exit; }
 $lines = file($config_file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
@@ -29,7 +43,13 @@ const MAX_MAIL_DAYS = 90;      // 全服邮件最长挂 90 天
 const MIN_MAIL_SECONDS = 600;  // 最短 10 分钟（防手滑设成 0 秒）
 
 $action = $_POST['action'] ?? '';
-$me     = trim($_POST['username'] ?? '');
+$me     = trim((string)($_SESSION['username'] ?? ''));   // session only — never trust POST username
+
+// 超过 post_max_size 时 PHP 会把整个 $_POST 丢掉；别让上传静默变成 "Unknown action"
+if ($action === '' && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    echo json_encode(['success' => false, 'message' => 'Upload too large for the server limit (post_max_size).']);
+    exit;
+}
 
 function role_of($pdo, $username) {
     if ($username === '') return null;
@@ -38,15 +58,30 @@ function role_of($pdo, $username) {
         $st = $pdo->prepare("SELECT role FROM admin_roles WHERE username = ? LIMIT 1");
         $st->execute([$username]);
         $r = $st->fetchColumn();
-        return $r === 'owner' ? 'owner' : ($r === 'admin' ? 'admin' : null);
+        if ($r === 'owner') return 'owner';
+        if ($r === 'developer') return 'developer';
+        return $r === 'admin' ? 'admin' : null;
     } catch (Exception $e) { return null; }
 }
-function role_label($role) { return $role === 'owner' ? 'Owner' : ($role === 'admin' ? 'Admin' : ''); }
+function role_label($role) {
+    if ($role === 'owner') return 'Owner';
+    if ($role === 'admin') return 'Admin';
+    return $role === 'developer' ? 'Developer' : '';
+}
 function user_exists($pdo, $username) {
     $st = $pdo->prepare("SELECT 1 FROM users WHERE username = ? LIMIT 1");
     $st->execute([$username]);
     return (bool)$st->fetchColumn();
 }
+function sx_stat_get($pdo, $k, $def = 0) {
+    try {
+        $q = $pdo->prepare("SELECT v FROM site_stats WHERE k = ?");
+        $q->execute([$k]);
+        $v = $q->fetchColumn();
+        return $v === false ? $def : (int)$v;
+    } catch (Exception $e) { return $def; }
+}
+
 function active_ban($pdo, $username) {
     $st = $pdo->prepare("SELECT username, reason, banned_by, banned_at, until FROM player_bans WHERE username = ? AND until > ? LIMIT 1");
     $st->execute([$username, time()]);
@@ -59,6 +94,22 @@ function touch_roles($pdo) {
     $pdo->exec("CREATE TABLE IF NOT EXISTS player_bans (username VARCHAR(50) NOT NULL PRIMARY KEY,
         reason VARCHAR(200) DEFAULT '', banned_by VARCHAR(50) DEFAULT '', banned_at BIGINT DEFAULT 0,
         until BIGINT NOT NULL)");
+    // who did what, so a suspicious unban/demotion leaves a trail
+    $pdo->exec("CREATE TABLE IF NOT EXISTS admin_audit (id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        actor VARCHAR(50) NOT NULL, act VARCHAR(24) NOT NULL, target VARCHAR(200) DEFAULT '',
+        detail VARCHAR(255) DEFAULT '', ts BIGINT NOT NULL, ip VARCHAR(64) DEFAULT '',
+        KEY ts (ts))");
+}
+/* append one line to the admin trail; never let logging break the action */
+function sx_audit($pdo, $actor, $act, $target = '', $detail = '') {
+    try {
+        $st = $pdo->prepare("INSERT INTO admin_audit (actor, act, target, detail, ts, ip) VALUES (?,?,?,?,?,?)");
+        $ip = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '');
+        if (strpos($ip, ',') !== false) { $parts = explode(',', $ip); $ip = trim(end($parts)); }
+        $st->execute([substr((string)$actor, 0, 50), substr((string)$act, 0, 24),
+                      substr((string)$target, 0, 200), substr((string)$detail, 0, 255),
+                      time(), substr($ip, 0, 64)]);
+    } catch (Exception $e) { }
 }
 
 /* ---------------- live: banners, portal presence, instant rewards ---------------- */
@@ -130,6 +181,63 @@ function live_portal_stats($map, $now, $window = 90) {
 function live_online_usernames($window = 90) {
     return live_portal_stats(live_read_map(live_portal_path()), time(), $window)['players'];
 }
+
+/* --- daily unique accounts: everyone who was actually online today ---
+   The first sighting of a user per day costs one INSERT; the temp map keeps
+   every following heartbeat write-free (writes on this box are slow). */
+function sx_seen_path() { return sys_get_temp_dir() . '/sx_seen_' . date('Ymd') . '.json'; }
+function sx_seen_today($pdo, $u) {
+    static $map = null;
+    if ($map === null) {
+        $f = sx_seen_path();
+        $map = is_file($f) ? (json_decode(@file_get_contents($f) ?: '{}', true) ?: []) : [];
+    }
+    if (isset($map[$u])) return;
+    $map[$u] = time();
+    @file_put_contents(sx_seen_path(), json_encode($map), LOCK_EX);
+    try {
+        $st = $pdo->prepare("INSERT IGNORE INTO user_daily (d, username, first_seen) VALUES (?, ?, ?)");
+        $st->execute([date('Y-m-d'), $u, time()]);
+    } catch (Exception $e) {}
+}
+
+/* --- peak concurrent sessions, sampled at most once a minute --- */
+function sx_peak_sample($pdo, $online) {
+    $online = (int)$online;
+    if ($online <= 0) return;
+    $f = sys_get_temp_dir() . '/sx_peak_sample_ts';
+    $last = is_file($f) ? (int)@file_get_contents($f) : 0;
+    if (time() - $last < 60) return;
+    @file_put_contents($f, (string)time(), LOCK_EX);
+    try {
+        $st = $pdo->prepare("INSERT INTO site_daily (d, peak_online, peak_at) VALUES (?, ?, NOW())
+            ON DUPLICATE KEY UPDATE
+              peak_at = IF(VALUES(peak_online) > peak_online, NOW(), peak_at),
+              peak_online = GREATEST(peak_online, VALUES(peak_online))");
+        $st->execute([date('Y-m-d'), $online]);
+    } catch (Exception $e) {}
+}
+
+/* --- tiny JSON POST helper (curl when available) --- */
+function sx_post_json($url, $payload, $timeout = 10) {
+    $body = json_encode($payload);
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_TIMEOUT => $timeout,
+        ]);
+        $res = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return ($res !== false && $code === 200) ? $res : false;
+    }
+    $ctx = stream_context_create(['http' => [
+        'method' => 'POST', 'header' => "Content-Type: application/json\r\n",
+        'content' => $body, 'timeout' => $timeout,
+    ]]);
+    return @file_get_contents($url, false, $ctx);
+}
 function live_active_banner($pdo) {
     try {
         $st = $pdo->prepare("SELECT id, text, sender, created_at, until FROM live_feed
@@ -171,7 +279,10 @@ function live_event_by_id($pdo, $id, $type) {
     return null;
 }
 const LIVE_EVENTS = ['taco_rain' => '🌮 Taco Rain', 'gift_belt' => '🎁 Present Conveyor',
-                     'gingerbread_raid' => '🍪 Gingerbread Raid'];
+                     'gingerbread_raid' => '🍪 Gingerbread Raid',
+                     'treasure_time' => '🎁 Treasure Time',
+                     'wild_rush' => '🐾 Wild Rush',
+                     'thunderstorm' => '⚡ Thunderstorm'];
 const GINGERBREAD_BUFF_SECONDS = 60;   // 打碎姜饼后开启的 buff 时长
 /* Present Conveyor：服务端掷骰发「传送带上会出现什么」，客户端负责动画。
    圣诞礼物（纯摆设）/ Polar Bear 3% / Ice Shard pointer 2% / Penguin King 0.9% / Present Ghost 0.1%
@@ -236,11 +347,29 @@ function taco_roll_one($py) {
 }
 
 $my_role = role_of($pdo, $me);
-$need = function ($owner_only = false) use ($my_role) {
-    if ($owner_only ? ($my_role !== 'owner') : (!$my_role)) {
-        echo json_encode(['success' => false, 'message' => $owner_only
-            ? 'Only the owner (Admin) can do that — other admins cannot add or remove admins.'
-            : 'Admin permission required.']);
+$need = function ($owner_only = false) use ($my_role, $me, $pdo) {
+    if ($me === '') {
+        echo json_encode(['success' => false, 'login_required' => true,
+                          'message' => 'Session expired — please log in again from the portal.']);
+        exit;
+    }
+    if (!$my_role) {
+        echo json_encode(['success' => false, 'message' => 'Admin permission required.']);
+        exit;
+    }
+    /* a banned account must not keep admin powers (owner can never be banned) */
+    if ($my_role !== 'owner') {
+        $b = active_ban($pdo, $me);
+        if ($b) {
+            echo json_encode(['success' => false, 'banned' => true, 'ban' => [
+                'until' => (int)$b['until'], 'reason' => $b['reason'], 'by' => $b['banned_by'],
+                'seconds_left' => max(0, (int)$b['until'] - time()),
+            ]]);
+            exit;
+        }
+    }
+    if ($owner_only && $my_role !== 'owner') {
+        echo json_encode(['success' => false, 'message' => 'Only the owner (Admin) can do that.']);
         exit;
     }
 };
@@ -253,7 +382,10 @@ if ($action === 'portal_ping') {
     $u = substr(trim($_POST['u'] ?? ''), 0, 50);
     if ($u !== '') { try { if (!user_exists($pdo, $u)) $u = ''; } catch (Exception $e) { $u = ''; } }
     $st = live_portal_touch($sid, $u);
+    if ($u !== '') sx_seen_today($pdo, $u);
+    sx_peak_sample($pdo, (int)$st['sessions']);
     $grants = [];
+    if ($u !== '' && active_ban($pdo, $u)) $u = '';   // banned: no presence, no rewards
     if ($u !== '') {
         try {
             $q = $pdo->prepare("SELECT id, gtype, amount, item, item_name FROM live_grants
@@ -269,7 +401,8 @@ if ($action === 'portal_ping') {
     echo json_encode(['success' => true, 'online' => $st['sessions'], 'players' => count($st['players']),
                       'banner' => live_active_banner($pdo), 'event' => $evs ? $evs[0] : null,
                       'events' => $evs, 'notice' => live_notice_info(),
-                      'grants' => $grants, 'ver' => $ver['v'], 'server_ts' => time()]);
+                      'grants' => $grants, 'ver' => $ver['v'], 'server_ts' => time(),
+                      'abuse_at' => sx_stat_get($pdo, 'abuse_at')]);
     exit;
 }
 
@@ -345,7 +478,8 @@ if ($action === 'live_state') {
                       'banner' => live_active_banner($pdo), 'event' => $evAll ? $evAll[0] : null,
                       'events' => $evAll, 'event_stats' => $evStats, 'notice' => live_notice_info(),
                       'ver' => $ver['v'], 'ver_at' => $ver['at'],
-                      'feed' => $feed, 'pending_grants' => $pending, 'server_ts' => $now]);
+                      'feed' => $feed, 'pending_grants' => $pending, 'server_ts' => $now,
+                      'abuse_at' => sx_stat_get($pdo, 'abuse_at')]);
     exit;
 }
 
@@ -463,7 +597,7 @@ if ($action === 'live_notice') {
 if ($action === 'gingerbread_smash') {
     $u  = substr(trim($_POST['u'] ?? ''), 0, 50);
     $ev = (int)($_POST['ev'] ?? 0);
-    if ($u === '' || $ev <= 0 || !user_exists($pdo, $u)) {
+    if ($u === '' || $ev <= 0 || !user_exists($pdo, $u) || active_ban($pdo, $u)) {
         echo json_encode(['success' => false, 'message' => 'guest']); exit;
     }
     $cur = live_event_by_id($pdo, $ev, 'gingerbread_raid');
@@ -490,7 +624,7 @@ if ($action === 'belt_roll') {
     $u  = substr(trim($_POST['u'] ?? ''), 0, 50);
     $ev = (int)($_POST['ev'] ?? 0);
     $n  = (int)($_POST['n'] ?? 0);
-    if ($u === '' || $ev <= 0 || $n < 1 || !user_exists($pdo, $u)) {
+    if ($u === '' || $ev <= 0 || $n < 1 || !user_exists($pdo, $u) || active_ban($pdo, $u)) {
         echo json_encode(['success' => false, 'items' => [], 'message' => 'guest']); exit;
     }
     $evRow = live_event_by_id($pdo, $ev, 'gift_belt');
@@ -534,7 +668,7 @@ if ($action === 'taco_catch') {
     if ($u === '' || $ev <= 0 || $n < 1) {
         echo json_encode(['success' => false, 'credit' => 0, 'message' => 'guest']); exit;
     }
-    if (!user_exists($pdo, $u)) {
+    if (!user_exists($pdo, $u) || active_ban($pdo, $u)) {
         echo json_encode(['success' => false, 'credit' => 0, 'message' => 'guest']); exit;
     }
     $evRow = live_event_by_id($pdo, $ev, 'taco_rain');   // 只读：一次索引查询，不写库
@@ -621,6 +755,8 @@ if ($action === 'live_reward') {
         echo json_encode(['success' => false, 'message' => 'Reward failed: ' . $e->getMessage()]);
         exit;
     }
+    sx_audit($pdo, $me, 'live_reward', 'online x' . count($names),
+             $type . '=' . ($type === 'pet' ? $pet : $amount));
     echo json_encode(['success' => true, 'count' => count($names), 'names' => array_slice($names, 0, 40),
                       'message' => 'Sent ' . ($type === 'pet' ? ($pet_name ?: $pet) : $amount . ' ' . $type)
                                   . ' to ' . count($names) . ' online player' . (count($names) === 1 ? '' : 's') . '.']);
@@ -629,7 +765,14 @@ if ($action === 'live_reward') {
 
 /* ---------------- who am I ---------------- */
 if ($action === 'whoami') {
-    touch_roles($pdo);
+    if ($me === '') {
+        echo json_encode(['success' => false, 'login_required' => true, 'role' => null,
+                          'message' => 'Not logged in.']);
+        exit;
+    }
+    /* no touch_roles() here: whoami runs on every page load (and every 60s poll),
+       and three CREATE TABLE IF NOT EXISTS per call is DDL on the hot path.
+       role_of()/active_ban() already swallow a missing table. */
     $ban = active_ban($pdo, $me);
     echo json_encode([
         'success' => true,
@@ -637,6 +780,8 @@ if ($action === 'whoami') {
         'role' => $my_role,
         'role_label' => role_label($my_role),
         'is_owner' => $my_role === 'owner',
+        'can_add_admins' => $my_role === 'owner',
+        'can_remove_admins' => ($my_role === 'owner' || $my_role === 'developer'),
         'ban' => $ban ? [
             'until' => (int)$ban['until'],
             'reason' => $ban['reason'],
@@ -656,37 +801,56 @@ if ($action === 'admins') {
     $out = [['username' => OWNER, 'role' => 'owner', 'label' => 'Owner', 'added_by' => '—', 'added_at' => 0]];
     foreach ($rows as $r) {
         if ($r['username'] === OWNER) continue;
-        $out[] = ['username' => $r['username'], 'role' => 'admin', 'label' => 'Admin',
+        $role = ($r['role'] === 'developer') ? 'developer' : 'admin';
+        $out[] = ['username' => $r['username'], 'role' => $role, 'label' => role_label($role),
                   'added_by' => $r['added_by'], 'added_at' => (int)$r['added_at']];
     }
-    echo json_encode(['success' => true, 'admins' => $out, 'can_remove' => $my_role === 'owner']);
+    echo json_encode([
+        'success' => true, 'admins' => $out,
+        'my_role' => $my_role,
+        'can_add' => $my_role === 'owner',                              // only the owner adds people
+        'can_remove' => ($my_role === 'owner' || $my_role === 'developer'), // Developers remove admins
+    ]);
     exit;
 }
 
 if ($action === 'add_admin') {
-    // 只有 Owner（账号 Admin）能加管理员；其他 admin 一律拒绝（这是本文件里
-    // 唯一一个「admin 不能做、只有 owner 能做」的写操作，别退化成 $need()）
+    // 只有 Owner（账号 Admin）能加人 / 改头衔；其他 admin、Developer 一律拒绝。
+    // role: admin（默认）或 developer；对已是 developer 的人再 add 一次 role=admin 就是升级为 Admin。
     $need(true);
     touch_roles($pdo);
     $target = trim($_POST['target'] ?? '');
+    $role = (($_POST['role'] ?? 'admin') === 'developer') ? 'developer' : 'admin';
+    $label = role_label($role);
     if ($target === '') { echo json_encode(['success' => false, 'message' => 'Enter a username.']); exit; }
     if (!user_exists($pdo, $target)) { echo json_encode(['success' => false, 'message' => 'No such player.']); exit; }
     if (role_of($pdo, $target) === 'owner') { echo json_encode(['success' => false, 'message' => 'The owner already holds the highest role.']); exit; }
-    $st = $pdo->prepare("INSERT INTO admin_roles (username, role, added_by, added_at) VALUES (?, 'admin', ?, ?)
-                         ON DUPLICATE KEY UPDATE role = 'admin', added_by = VALUES(added_by), added_at = VALUES(added_at)");
-    $st->execute([$target, $me, time()]);
-    echo json_encode(['success' => true, 'message' => $target . ' is now an admin.']);
+    $st = $pdo->prepare("INSERT INTO admin_roles (username, role, added_by, added_at) VALUES (?, ?, ?, ?)
+                         ON DUPLICATE KEY UPDATE role = VALUES(role), added_by = VALUES(added_by), added_at = VALUES(added_at)");
+    $st->execute([$target, $role, $me, time()]);
+    sx_audit($pdo, $me, 'add_admin', $target, 'role=' . $role);
+    echo json_encode(['success' => true, 'role' => $role, 'message' => $target . ' is now ' . ($role === 'admin' ? 'an admin' : 'a Developer') . '.']);
     exit;
 }
 
 if ($action === 'remove_admin') {
-    $need(true); // owner only
+    $need();   // owner or developer (Developers may remove admins, never add them)
+    if (!in_array($my_role, ['owner', 'developer'], true)) {
+        echo json_encode(['success' => false, 'message' => 'Only the owner or a Developer can remove admins.']);
+        exit;
+    }
     touch_roles($pdo);
     $target = trim($_POST['target'] ?? '');
     if ($target === '') { echo json_encode(['success' => false, 'message' => 'Enter a username.']); exit; }
     if ($target === OWNER) { echo json_encode(['success' => false, 'message' => 'The owner cannot be demoted.']); exit; }
+    $trole = role_of($pdo, $target);
+    if ($my_role === 'developer' && $trole !== 'admin') {
+        echo json_encode(['success' => false, 'message' => 'Developers can only remove admins.']);
+        exit;
+    }
     $st = $pdo->prepare("DELETE FROM admin_roles WHERE username = ?");
     $st->execute([$target]);
+    sx_audit($pdo, $me, 'remove_admin', $target, 'removed=' . $st->rowCount() . ' role=' . (string)$trole);
     echo json_encode(['success' => true, 'removed' => $st->rowCount(), 'message' => $target . ' no longer has admin rights.']);
     exit;
 }
@@ -730,6 +894,7 @@ if ($action === 'ban') {
                          ON DUPLICATE KEY UPDATE reason = VALUES(reason), banned_by = VALUES(banned_by),
                          banned_at = VALUES(banned_at), until = VALUES(until)");
     $st->execute([$target, $reason, $me, time(), $until]);
+    sx_audit($pdo, $me, 'ban', $target, 'days=' . round($seconds / 86400, 2) . ' reason=' . $reason);
 
     // 封禁同时把这个人含屏蔽词的消息删掉（封禁理由通常就是这些消息）
     $purged = 0;
@@ -741,7 +906,7 @@ if ($action === 'ban') {
             $del = $pdo->prepare("DELETE FROM sc_messages WHERE id = ?");
             foreach ($sel->fetchAll(PDO::FETCH_ASSOC) as $row) {
                 $txt = function_exists('mb_strtolower') ? mb_strtolower($row['content'], 'UTF-8') : strtolower($row['content']);
-                $norm = ' ' . trim(preg_replace('/[^a-z0-9]+/', ' ', strtr($txt,
+                $norm = ' ' . trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', strtr($txt,
                     ['0' => 'o', '1' => 'i', '3' => 'e', '4' => 'a', '5' => 's', '@' => 'a', '$' => 's', '!' => 'i']))) . ' ';
                 foreach ($words as $w) {
                     if (strpos($norm, ' ' . $w . ' ') !== false) { $del->execute([$row['id']]); $purged++; break; }
@@ -764,7 +929,92 @@ if ($action === 'unban') {
     if ($target === '') { echo json_encode(['success' => false, 'message' => 'Enter a username.']); exit; }
     $st = $pdo->prepare("DELETE FROM player_bans WHERE username = ?");
     $st->execute([$target]);
+    sx_audit($pdo, $me, 'unban', $target, 'removed=' . $st->rowCount());
     echo json_encode(['success' => true, 'removed' => $st->rowCount(), 'message' => $target . ' unbanned.']);
+    exit;
+}
+
+/* recent admin actions — owner/admin only; lets you see who unbanned/demoted whom */
+if ($action === 'audit_list') {
+    $need();
+    touch_roles($pdo);
+    $rows = [];
+    try {
+        foreach ($pdo->query("SELECT actor, act, target, detail, ts, ip FROM admin_audit ORDER BY id DESC LIMIT 120") as $r) {
+            $rows[] = ['actor' => $r['actor'], 'act' => $r['act'], 'target' => $r['target'],
+                       'detail' => $r['detail'], 'ts' => (int)$r['ts'], 'ip' => $r['ip']];
+        }
+    } catch (Exception $e) { }
+    echo json_encode(['success' => true, 'actions' => $rows, 'server_ts' => time()]);
+    exit;
+}
+
+/* ---------------- item ownership overview (admin panel → Items) ----------------
+   Read-only aggregate over every account: how many of each special item exist,
+   how many accounts hold it, and exactly who they are. Tokens count as items. */
+if ($action === 'items_overview') {
+    $need();
+    $items = [];
+    $tok = [
+        'rainbow' => ['total' => 0, 'accounts' => 0, 'owners' => []],
+        'gold'    => ['total' => 0, 'accounts' => 0, 'owners' => []],
+    ];
+    $scanned = 0; $withItems = 0; $ownerCap = 300;
+    $lower = function ($s) { return function_exists('mb_strtolower') ? mb_strtolower($s, 'UTF-8') : strtolower($s); };
+    try {
+        $st = $pdo->query("SELECT username, owned_items, rainbow_tokens, gold_tokens FROM users");
+        foreach ($st as $r) {
+            $scanned++;
+            $u = (string)$r['username'];
+            foreach (['rainbow' => 'rainbow_tokens', 'gold' => 'gold_tokens'] as $tk => $col) {
+                $n = (int)$r[$col];
+                if ($n > 0) {
+                    $tok[$tk]['total'] += $n;
+                    $tok[$tk]['accounts']++;
+                    if (count($tok[$tk]['owners']) < $ownerCap) $tok[$tk]['owners'][] = ['u' => $u, 'n' => $n];
+                }
+            }
+            $arr = json_decode((string)$r['owned_items'], true);
+            if (!is_array($arr) || !$arr) continue;
+            $withItems++;
+            $per = [];
+            foreach ($arr as $it) {
+                if (!is_string($it)) continue;
+                $it = trim($it);
+                if ($it === '') continue;
+                $k = $lower($it);
+                if (!isset($items[$k])) $items[$k] = ['label' => $it, 'labels' => [], 'qty' => 0, 'accounts' => 0, 'owners' => []];
+                $items[$k]['labels'][$it] = ($items[$k]['labels'][$it] ?? 0) + 1;
+                $per[$k] = ($per[$k] ?? 0) + 1;
+            }
+            foreach ($per as $k => $n) {
+                $items[$k]['qty'] += $n;
+                $items[$k]['accounts']++;
+                if (count($items[$k]['owners']) < $ownerCap) $items[$k]['owners'][] = ['u' => $u, 'n' => $n];
+            }
+        }
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => 'Could not read inventories: ' . $e->getMessage()]);
+        exit;
+    }
+    $out = [];
+    foreach ($items as $k => $v) {
+        arsort($v['labels']);
+        $labels = array_keys($v['labels']);
+        $out[] = [
+            'id' => $k,
+            'label' => $labels[0] ?? $v['label'],
+            'variants' => array_slice($labels, 1),
+            'qty' => $v['qty'],
+            'accounts' => $v['accounts'],
+            'owners' => $v['owners'],
+        ];
+    }
+    usort($out, function ($a, $b) { return $b['qty'] <=> $a['qty']; });
+    echo json_encode([
+        'success' => true, 'scanned' => $scanned, 'with_items' => $withItems,
+        'items' => $out, 'tokens' => $tok, 'server_ts' => time(),
+    ]);
     exit;
 }
 
@@ -776,6 +1026,119 @@ if ($action === 'find_player') {
     $st = $pdo->prepare("SELECT username FROM users WHERE username LIKE ? ORDER BY username ASC LIMIT 8");
     $st->execute([$q . '%']);
     echo json_encode(['success' => true, 'players' => $st->fetchAll(PDO::FETCH_COLUMN)]);
+    exit;
+}
+
+
+/* ---------------- account browser (Stats → Browse account) ----------------
+   Read-only deep view of one account: identity, money, pets, chests, bans,
+   recorded IPs + geo, and console-cheat flags. No password hash ever leaves. */
+if ($action === 'account_browse') {
+    $need();
+    $target = trim((string)($_POST['target'] ?? ''));
+    if ($target === '') { echo json_encode(['success' => false, 'message' => 'Enter a username.']); exit; }
+    try {
+        $st = $pdo->prepare("SELECT id, username, coins, gems, playtime, owned_pets, pet_ages, active_pet,
+                owned_cursors, equipped_cursor, owned_items, owned_chests, prestige_level,
+                rainbow_tokens, gold_tokens, sakura_coins, last_online, game_stats, team, profile_pic,
+                email, email_verified, boost_end FROM users WHERE username = ? LIMIT 1");
+        $st->execute([$target]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$row) { echo json_encode(['success' => false, 'message' => 'No such account.']); exit; }
+
+        $ages = json_decode((string)($row['pet_ages'] ?? '{}'), true) ?: [];
+        $pets = json_decode((string)($row['owned_pets'] ?? '[]'), true) ?: [];
+        $curs = json_decode((string)($row['owned_cursors'] ?? '[]'), true) ?: [];
+        $items = json_decode((string)($row['owned_items'] ?? '[]'), true) ?: [];
+        $chestRow = null;
+        try {
+            $q = $pdo->prepare("SELECT stock, games FROM user_chests WHERE username = ? LIMIT 1");
+            $q->execute([$target]);
+            $chestRow = $q->fetch(PDO::FETCH_ASSOC) ?: null;
+        } catch (Exception $e) {}
+        $chest = [
+            'stock' => (int)($chestRow['stock'] ?? 0),
+            'games' => count(json_decode((string)($chestRow['games'] ?? '[]'), true) ?: []),
+        ];
+
+        $ban = null;
+        try {
+            $q = $pdo->prepare("SELECT reason, banned_by, banned_at, until FROM player_bans WHERE username = ? ORDER BY until DESC LIMIT 1");
+            $q->execute([$target]);
+            $b = $q->fetch(PDO::FETCH_ASSOC);
+            if ($b) $ban = ['reason' => $b['reason'], 'by' => $b['banned_by'], 'until' => (int)$b['until'],
+                            'active' => (int)$b['until'] > time(), 'seconds_left' => max(0, (int)$b['until'] - time())];
+        } catch (Exception $e) {}
+        $banHistory = [];
+        $banCount = 0;
+        try {
+            $q = $pdo->prepare("SELECT COUNT(*) FROM admin_audit WHERE target = ? AND act IN ('ban','auto_ban_chat')");
+            $q->execute([$target]);
+            $banCount = (int)$q->fetchColumn();
+            $q = $pdo->prepare("SELECT act, actor, detail, ts FROM admin_audit WHERE target = ? AND act IN ('ban','auto_ban_chat') ORDER BY id DESC LIMIT 12");
+            $q->execute([$target]);
+            foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $h) {
+                $banHistory[] = ['act' => $h['act'], 'by' => $h['actor'], 'detail' => $h['detail'], 'ts' => (int)$h['ts']];
+            }
+        } catch (Exception $e) {}
+
+        $ips = [];
+        try {
+            $q = $pdo->prepare("SELECT ip_address, last_updated FROM user_ips WHERE username = ? ORDER BY last_updated DESC LIMIT 20");
+            $q->execute([$target]);
+            $geoStmt = $pdo->prepare("SELECT country, country_code, region, city, isp FROM ip_geo WHERE ip = ? LIMIT 1");
+            foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $geo = null;
+                try { $geoStmt->execute([$r['ip_address']]); $geo = $geoStmt->fetch(PDO::FETCH_ASSOC) ?: null; } catch (Exception $e) {}
+                $ips[] = ['ip' => $r['ip_address'], 'last' => (int)$r['last_updated'], 'geo' => $geo];
+            }
+        } catch (Exception $e) {}
+
+        $flags = [];
+        try {
+            $q = $pdo->prepare("SELECT detail, ts FROM admin_audit WHERE target = ? AND act = 'coin_spike' ORDER BY id DESC LIMIT 10");
+            $q->execute([$target]);
+            $flags = $q->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {}
+
+        $games = [];
+        $gs = json_decode((string)($row['game_stats'] ?? '{}'), true);
+        if (is_array($gs)) {
+            foreach ($gs as $f => $v) {
+                $sec = is_array($v) ? (int)($v['playtime'] ?? 0) : (int)$v;
+                if ($sec > 0) $games[] = ['f' => (string)$f, 'sec' => $sec];
+            }
+            usort($games, function ($a, $b) { return $b['sec'] <=> $a['sec']; });
+            $games = array_slice($games, 0, 6);
+        }
+
+        $petList = [];
+        foreach ($pets as $pid) {
+            $pid = (string)$pid;
+            $petList[] = ['id' => $pid, 'age' => (int)($ages[$pid] ?? 0)];
+        }
+
+        echo json_encode([
+            'success' => true,
+            'account' => [
+                'id' => (int)$row['id'], 'username' => $row['username'], 'role' => role_of($pdo, $row['username']),
+                'last_online' => (int)$row['last_online'], 'playtime' => (int)$row['playtime'],
+                'prestige' => (int)$row['prestige_level'], 'team' => (string)$row['team'],
+                'email' => (string)$row['email'], 'email_verified' => (int)$row['email_verified'] === 1,
+                'boost_end' => (int)$row['boost_end'],
+            ],
+            'money' => ['coins' => (int)$row['coins'], 'gems' => (int)$row['gems'], 'sakura' => (int)$row['sakura_coins'],
+                        'rainbow' => (int)$row['rainbow_tokens'], 'gold' => (int)$row['gold_tokens']],
+            'pets' => ['count' => count($petList), 'active' => (string)$row['active_pet'], 'list' => $petList, 'cap' => 50],
+            'inventory' => ['cursors' => $curs, 'items' => $items, 'equipped_cursor' => (string)$row['equipped_cursor'],
+                            'owned_chests' => json_decode((string)($row['owned_chests'] ?? '{}'), true) ?: []],
+            'chests' => $chest,
+            'ban' => $ban, 'ban_count' => $banCount, 'ban_history' => $banHistory,
+            'ips' => $ips, 'flags' => $flags, 'games' => $games,
+        ]);
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => 'Could not load that account.']);
+    }
     exit;
 }
 
@@ -844,6 +1207,7 @@ if ($action === 'mail_send') {
     try {
         $st = $pdo->prepare("INSERT INTO global_mail (sender, title, message, reward_type, reward_amount, reward_name, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
         $st->execute([$me, $title, $message, $rtype, $ramount, $rname, $expires]);
+        sx_audit($pdo, $me, 'mail_send', 'ALL', $title . ' · ' . $rtype . ' ' . $ramount);
     } catch (Exception $e) {
         $st = $pdo->prepare("INSERT INTO global_mail (sender, title, message, reward_type, reward_amount, reward_name) VALUES (?, ?, ?, ?, ?, ?)");
         $st->execute([$me, $title, $message, $rtype, $ramount, $rname]);
@@ -852,6 +1216,279 @@ if ($action === 'mail_send') {
     }
     echo json_encode(['success' => true, 'id' => $pdo->lastInsertId(), 'expires_at' => $expires,
                       'message' => 'Sent to all players · disappears in ' . round($seconds / 3600, 1) . 'h.']);
+    exit;
+}
+
+/* ---------------- uploads: PNG/GIF images + hosted HTML pages ---------------- */
+const UPLOAD_DIR   = 'uploads';
+const UPLOAD_IMG_MAX  = 10485760;  // 10 MB
+const UPLOAD_HTML_MAX = 2097152;   // 2 MB
+
+function up_dir() {
+    $d = __DIR__ . '/' . UPLOAD_DIR;
+    if (!is_dir($d)) @mkdir($d, 0777, true);
+    return $d;
+}
+function up_ext_ok($ext) { return in_array($ext, ['png', 'gif', 'html', 'htm'], true); }
+function up_kind($ext) { return ($ext === 'png' || $ext === 'gif') ? 'image' : 'html'; }
+function up_slug($raw, $ext) {
+    $base = preg_replace('/\.[A-Za-z0-9]{1,5}$/', '', (string)$raw);
+    $base = strtolower($base);
+    $base = preg_replace('/[^a-z0-9_-]+/', '-', $base);
+    $base = trim($base, '-_');
+    if ($base === '') $base = 'asset-' . date('Ymd-His');
+    return substr($base, 0, 48) . '.' . $ext;
+}
+function up_unique($dir, $name) {
+    $ext = pathinfo($name, PATHINFO_EXTENSION);
+    $base = pathinfo($name, PATHINFO_FILENAME);
+    $n = $name; $i = 2;
+    while (file_exists($dir . '/' . $n) && $i <= 999) { $n = $base . '-' . $i . '.' . $ext; $i++; }
+    return $n;
+}
+function up_out($dir, $name) {
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    return ['success' => true, 'name' => $name, 'url' => '/uploads/' . rawurlencode($name),
+            'size' => (int)@filesize($dir . '/' . $name), 'kind' => up_kind($ext)];
+}
+
+if ($action === 'assets_list') {
+    $need();
+    $dir = up_dir();
+    $out = [];
+    foreach ((scandir($dir) ?: []) as $f) {
+        if ($f === '.' || $f === '..') continue;
+        $p = $dir . '/' . $f;
+        if (!is_file($p)) continue;
+        $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
+        if (!up_ext_ok($ext)) continue;
+        $out[] = ['name' => $f, 'url' => '/uploads/' . rawurlencode($f),
+                  'size' => (int)@filesize($p), 'mtime' => (int)@filemtime($p), 'kind' => up_kind($ext)];
+    }
+    usort($out, function ($a, $b) { return $b['mtime'] <=> $a['mtime']; });
+    echo json_encode(['success' => true, 'assets' => array_slice($out, 0, 200),
+        'limits' => ['upload_max_filesize' => ini_get('upload_max_filesize'),
+                     'post_max_size' => ini_get('post_max_size')]]);
+    exit;
+}
+
+if ($action === 'asset_upload') {
+    $need();
+    $dir = up_dir();
+    if (!is_dir($dir) || !is_writable($dir)) {
+        echo json_encode(['success' => false, 'message' => 'Upload folder is not writable on the server.']); exit;
+    }
+    $want = trim((string)($_POST['name'] ?? ''));
+
+    // A) HTML pasted into the textarea
+    $code = isset($_POST['html']) ? (string)$_POST['html'] : '';
+    if ($code !== '') {
+        if (strlen($code) > UPLOAD_HTML_MAX) {
+            echo json_encode(['success' => false, 'message' => 'HTML code is too large (max 2 MB).']); exit;
+        }
+        if (stripos($code, '<') === false) {
+            echo json_encode(['success' => false, 'message' => 'That does not look like HTML (no tags found).']); exit;
+        }
+        $name = up_unique($dir, up_slug($want !== '' ? $want : 'page', 'html'));
+        if (@file_put_contents($dir . '/' . $name, $code) === false) {
+            echo json_encode(['success' => false, 'message' => 'Could not write the file.']); exit;
+        }
+        @chmod($dir . '/' . $name, 0644);
+        $o = up_out($dir, $name);
+        $o['message'] = 'Saved ' . $name;
+        echo json_encode($o); exit;
+    }
+
+    // B) uploaded file
+    if (empty($_FILES['file']) || !isset($_FILES['file']['error'])) {
+        echo json_encode(['success' => false, 'message' => 'Choose a PNG, GIF or HTML file first.']); exit;
+    }
+    $f = $_FILES['file'];
+    $err = (int)$f['error'];
+    if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
+        echo json_encode(['success' => false, 'message' => 'File is larger than the server allows (upload_max_filesize).']); exit;
+    }
+    if ($err === UPLOAD_ERR_NO_FILE) {
+        echo json_encode(['success' => false, 'message' => 'No file received.']); exit;
+    }
+    if ($err !== UPLOAD_ERR_OK) {
+        echo json_encode(['success' => false, 'message' => 'Upload failed (error ' . $err . ').']); exit;
+    }
+    $orig = (string)($f['name'] ?? '');
+    $ext  = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
+    if (!up_ext_ok($ext)) {
+        echo json_encode(['success' => false, 'message' => 'Only PNG, GIF or HTML files are allowed.']); exit;
+    }
+    $isImg = ($ext === 'png' || $ext === 'gif');
+    $size  = (int)$f['size'];
+    if ($size <= 0) { echo json_encode(['success' => false, 'message' => 'That file looks empty.']); exit; }
+    if ($size > ($isImg ? UPLOAD_IMG_MAX : UPLOAD_HTML_MAX)) {
+        echo json_encode(['success' => false, 'message' => $isImg ? 'Image is too large (max 10 MB).' : 'HTML file is too large (max 2 MB).']); exit;
+    }
+    if (!is_uploaded_file($f['tmp_name'])) {
+        echo json_encode(['success' => false, 'message' => 'Upload could not be verified.']); exit;
+    }
+    $data = @file_get_contents($f['tmp_name']);
+    if ($data === false || strlen($data) === 0) {
+        echo json_encode(['success' => false, 'message' => 'Could not read the uploaded file.']); exit;
+    }
+    if ($ext === 'png' && substr($data, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+        echo json_encode(['success' => false, 'message' => 'That file is not a valid PNG.']); exit;
+    }
+    if ($ext === 'gif' && substr($data, 0, 6) !== 'GIF87a' && substr($data, 0, 6) !== 'GIF89a') {
+        echo json_encode(['success' => false, 'message' => 'That file is not a valid GIF.']); exit;
+    }
+    if (!$isImg && stripos($data, '<') === false) {
+        echo json_encode(['success' => false, 'message' => 'That does not look like HTML.']); exit;
+    }
+    $saveExt = ($ext === 'htm') ? 'html' : $ext;
+    $name = up_unique($dir, up_slug($want !== '' ? $want : $orig, $saveExt));
+    if (!@move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) {
+        echo json_encode(['success' => false, 'message' => 'Could not save the upload.']); exit;
+    }
+    @chmod($dir . '/' . $name, 0644);
+    $o = up_out($dir, $name);
+    $o['message'] = 'Uploaded ' . $name;
+    echo json_encode($o); exit;
+}
+
+if ($action === 'asset_delete') {
+    $need();
+    $name = basename((string)($_POST['name'] ?? ''));
+    if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/', $name)) {
+        echo json_encode(['success' => false, 'message' => 'Invalid file name.']); exit;
+    }
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    if (!up_ext_ok($ext)) {
+        echo json_encode(['success' => false, 'message' => 'Invalid file type.']); exit;
+    }
+    $p = up_dir() . '/' . $name;
+    if (!is_file($p)) { echo json_encode(['success' => false, 'message' => 'File not found.']); exit; }
+    if (!@unlink($p)) { echo json_encode(['success' => false, 'message' => 'Could not delete the file.']); exit; }
+    echo json_encode(['success' => true, 'message' => 'Deleted ' . $name]); exit;
+}
+
+/* ---------------- ADMIN ABUSE EVENT COUNTDOWN ---------------- */
+if ($action === 'abuse_set') {
+    $need();
+    $ts = (int)($_POST['ts'] ?? 0);
+    if ($ts < 0) $ts = 0;
+    try {
+        $st = $pdo->prepare("INSERT INTO site_stats (k, v) VALUES ('abuse_at', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)");
+        $st->execute([$ts]);
+        echo json_encode(['success' => true, 'abuse_at' => $ts]);
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => 'Could not save the countdown.']);
+    }
+    exit;
+}
+
+/* ---------------- STATS: accounts + IP locations ---------------- */
+if ($action === 'insights') {
+    $need();
+    $today    = date('Y-m-d');
+    $dayStart = strtotime('today');
+
+    $totalUsers = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
+
+    $todayOnline = 0;
+    try {
+        $q = $pdo->prepare("SELECT COUNT(*) FROM user_daily WHERE d = ?");
+        $q->execute([$today]);
+        $todayOnline = (int)$q->fetchColumn();
+    } catch (Exception $e) {}
+
+    $todaySaved = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE last_online >= " . ($dayStart * 1000))->fetchColumn();
+
+    $peak = ['peak_online' => 0, 'peak_ts' => null];
+    try {
+        $q = $pdo->prepare("SELECT peak_online, UNIX_TIMESTAMP(peak_at) AS peak_ts FROM site_daily WHERE d = ?");
+        $q->execute([$today]);
+        $r = $q->fetch(PDO::FETCH_ASSOC);
+        if ($r) $peak = $r;
+    } catch (Exception $e) {}
+
+    $nowStats = live_portal_stats(live_read_map(live_portal_path()), time(), 90);
+
+    $geo = [];
+    try {
+        foreach ($pdo->query("SELECT ip, country, country_code, region, city, isp FROM ip_geo") as $g) $geo[$g['ip']] = $g;
+    } catch (Exception $e) {}
+
+    // group in PHP: GROUP_CONCAT would truncate the big shared-IP lists
+    $byIp = [];
+    foreach ($pdo->query("SELECT username, ip_address, last_updated FROM user_ips ORDER BY username") as $r) {
+        $ip = (string)$r['ip_address'];
+        if (!isset($byIp[$ip])) $byIp[$ip] = ['ip' => $ip, 'accounts' => 0, 'last_seen' => 0, 'usernames' => []];
+        $byIp[$ip]['accounts']++;
+        $byIp[$ip]['last_seen'] = max($byIp[$ip]['last_seen'], (int)$r['last_updated']);
+        $byIp[$ip]['usernames'][] = (string)$r['username'];
+    }
+    $ips = [];
+    $missing = 0;
+    foreach ($byIp as $ip => $x) {
+        $public = (bool)filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+        if ($public && !isset($geo[$ip])) $missing++;
+        $x['public'] = $public;
+        $x['geo'] = $geo[$ip] ?? null;
+        $ips[] = $x;
+    }
+    usort($ips, function ($a, $b) {
+        if ($a['accounts'] !== $b['accounts']) return $b['accounts'] <=> $a['accounts'];
+        return $b['last_seen'] <=> $a['last_seen'];
+    });
+
+    echo json_encode([
+        'success' => true,
+        'stats' => [
+            'total_users'  => $totalUsers,
+            'today_online' => $todayOnline,
+            'today_saved'  => $todaySaved,
+            'peak_today'   => (int)($peak['peak_online'] ?? 0),
+            'peak_ts'      => isset($peak['peak_ts']) ? (int)$peak['peak_ts'] : null,
+            'online_now'   => (int)$nowStats['sessions'],
+            'players_now'  => count($nowStats['players']),
+            'server_ts'    => time(),
+        ],
+        'ips' => $ips,
+        'geo_missing' => $missing,
+    ]);
+    exit;
+}
+
+if ($action === 'geo_refresh') {
+    $need();
+    $list = [];
+    try {
+        $q = $pdo->query("SELECT DISTINCT u.ip_address ip FROM user_ips u
+            LEFT JOIN ip_geo g ON g.ip = u.ip_address WHERE g.ip IS NULL LIMIT 40");
+        foreach ($q as $r) {
+            $ip = (string)$r['ip'];
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) $list[] = $ip;
+        }
+    } catch (Exception $e) {}
+    if (!$list) { echo json_encode(['success' => true, 'updated' => 0, 'requested' => 0]); exit; }
+
+    $res = sx_post_json('http://ip-api.com/batch?fields=status,message,country,countryCode,regionName,city,isp,query', $list, 12);
+    $data = $res === false ? null : json_decode($res, true);
+    if (!is_array($data)) { echo json_encode(['success' => false, 'message' => 'Location service unavailable.']); exit; }
+
+    $up = 0;
+    try {
+        $st = $pdo->prepare("INSERT INTO ip_geo (ip, country, country_code, region, city, isp, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE country=VALUES(country), country_code=VALUES(country_code),
+                region=VALUES(region), city=VALUES(city), isp=VALUES(isp), updated_at=VALUES(updated_at)");
+        foreach ($data as $d) {
+            if (($d['status'] ?? '') !== 'success' || empty($d['query'])) continue;
+            $st->execute([$d['query'], $d['country'] ?? '', $d['countryCode'] ?? '',
+                          $d['regionName'] ?? '', $d['city'] ?? '', $d['isp'] ?? '', time()]);
+            $up++;
+        }
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => 'db']); exit;
+    }
+    echo json_encode(['success' => true, 'updated' => $up, 'requested' => count($list)]);
     exit;
 }
 

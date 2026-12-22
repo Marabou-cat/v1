@@ -604,6 +604,7 @@ body.game-open #adminFab,body.game-open #adminPanel{display:none!important}
   border:1px solid var(--line-2);color:var(--ink-2)}
 .apRow .tag.owner{color:#ffd700;border-color:rgba(255,215,0,.5)}
 .apRow .tag.admin{color:var(--mint);border-color:rgba(111,231,192,.45)}
+.apRow .tag.developer{color:var(--violet);border-color:rgba(169,139,255,.5)}
 /* item ownership overview: one chip per account holding the item */
 .apChips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px;padding:0 2px}
 .apChip{font-size:11px;font-weight:800;padding:4px 9px;border-radius:100px;background:var(--glass);
@@ -8141,7 +8142,11 @@ setCatalogMode('rec');
   <div class="apBody hide" data-panel="admins">
     <div class="apLine" id="apAddRow">
       <input class="apInput" id="apAddName" placeholder="Username (logged in at least once)">
-      <button class="apBtn go" onclick="apAddAdmin()">Make admin</button>
+      <select class="apSelect" id="apAddRole" style="flex:0 0 128px">
+        <option value="admin">Admin</option>
+        <option value="developer">Developer</option>
+      </select>
+      <button class="apBtn go" onclick="apAddAdmin()">Add</button>
     </div>
     <div class="apHint" id="apRemoveHint"></div>
     <div id="apAdminList"></div>
@@ -8284,7 +8289,7 @@ setCatalogMode('rec');
     const ME = (localStorage.getItem('schoolExamsSavedUser') || '').trim();
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
         c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    let AD = { role: null, is_owner: false };
+    let AD = { role: null, is_owner: false, can_add: false, can_remove: false };
 
     async function api(action, data) {
         const fd = new FormData();
@@ -8714,30 +8719,47 @@ setCatalogMode('rec');
         const r = await api('admins');
         const box = document.getElementById('apAdminList');
         if (!r.success) { box.innerHTML = '<div class="apEmpty">' + esc(r.message || 'Failed to load') + '</div>'; return; }
-        AD.can_remove = !!r.can_remove || AD.is_owner;
-        // 只有 Owner（账号 Admin）能加/删管理员；其他 admin 连输入框都看不到
+        // 只有 Owner 能加人；Developer 能删 admin 但不能加
+        AD.can_add = (r.can_add !== undefined) ? !!r.can_add : AD.is_owner;
+        AD.can_remove = (r.can_remove !== undefined) ? !!r.can_remove : AD.is_owner;
         const addRow = document.getElementById('apAddRow');
-        if (addRow) addRow.style.display = AD.is_owner ? '' : 'none';
+        if (addRow) addRow.style.display = AD.can_add ? '' : 'none';
         document.getElementById('apRemoveHint').textContent = AD.is_owner
-            ? 'Only the owner (Admin) can add or remove admins.'
-            : 'Only the owner (Admin) can add or remove admins — you can still review, ban and mail.';
+            ? 'Owner: you can add or remove Admins and Developers.'
+            : (AD.role === 'developer'
+                ? 'Developer: you can remove Admins, but cannot add them.'
+                : 'Only the owner (Admin) can add or remove admins — you can still review, ban and mail.');
         box.innerHTML = r.admins.map(a => {
             const isOwner = a.role === 'owner';
+            const tagCls = isOwner ? 'owner' : (a.role === 'developer' ? 'developer' : 'admin');
+            const canRemove = !isOwner && (AD.is_owner || (AD.role === 'developer' && a.role === 'admin'));
+            const canPromote = AD.is_owner && a.role === 'developer';
             return '<div class="apRow"><span class="nm">' + esc(a.username) + '</span>' +
-                '<span class="tag ' + (isOwner ? 'owner' : 'admin') + '">' + esc(a.label) + '</span>' +
-                (!isOwner && AD.is_owner
+                '<span class="tag ' + tagCls + '">' + esc(a.label) + '</span>' +
+                (canPromote
+                    ? '<button class="apBtn" onclick="apPromoteAdmin(this)" data-n="' + esc(a.username) + '">Make admin</button>'
+                    : '') +
+                (canRemove
                     ? '<button class="apBtn danger" onclick="apRemoveAdmin(this)" data-n="' + esc(a.username) + '">Remove</button>'
                     : '') + '</div>';
         }).join('') || '<div class="apEmpty">No admins yet</div>';
     };
     window.apAddAdmin = async function () {
-        if (!AD.is_owner) { msg('apMsgAdmins', 'Only the owner (Admin) can add admins.', false); return; }
+        if (!AD.can_add && !AD.is_owner) { msg('apMsgAdmins', 'Only the owner (Admin) can add admins.', false); return; }
         const input = document.getElementById('apAddName');
         const name = input.value.trim();
         if (!name) return msg('apMsgAdmins', 'Enter a username', false);
-        const r = await api('add_admin', { target: name });
+        const roleSel = document.getElementById('apAddRole');
+        const role = roleSel ? roleSel.value : 'admin';
+        const r = await api('add_admin', { target: name, role: role });
         msg('apMsgAdmins', r.message || (r.success ? 'Added' : 'Failed'), r.success);
         if (r.success) { input.value = ''; apLoadAdmins(); }
+    };
+    window.apPromoteAdmin = async function (btn) {
+        const name = btn.getAttribute('data-n');
+        const r = await api('add_admin', { target: name, role: 'admin' });
+        msg('apMsgAdmins', r.message || (r.success ? 'Promoted' : 'Failed'), r.success);
+        if (r.success) apLoadAdmins();
     };
     window.apRemoveAdmin = async function (btn) {
         const name = btn.getAttribute('data-n');

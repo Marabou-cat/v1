@@ -40,18 +40,30 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS creator_purchases (
     KEY (game_id), KEY (creator), KEY (buyer)
 )");
 
+require_once __DIR__ . '/ban_gate.php';
+sx_ban_exit($pdo);
+
 $action = $_POST['action'] ?? ($_GET['action'] ?? '');
 $me = $_SESSION['username'] ?? '';
 
 function cg_out($a) { echo json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
-function cg_is_admin($pdo, $u) {
-    if ($u === '') return false;
-    if ($u === 'Admin') return true;
+function cg_role($pdo, $u) {
+    if ($u === '') return null;
+    if ($u === 'Admin') return 'owner';
     try {
         $st = $pdo->prepare("SELECT role FROM admin_roles WHERE username = ? LIMIT 1");
         $st->execute([$u]);
-        return (bool)$st->fetchColumn();
-    } catch (Exception $e) { return false; }
+        $r = $st->fetchColumn();
+        return in_array($r, ['owner', 'admin', 'developer'], true) ? $r : null;
+    } catch (Exception $e) { return null; }
+}
+function cg_is_admin($pdo, $u) {
+    return cg_role($pdo, $u) !== null;
+}
+/* Developers (and the owner) skip the review queue: uploads go live immediately */
+function cg_skips_review($pdo, $u) {
+    $r = cg_role($pdo, $u);
+    return $r === 'owner' || $r === 'developer';
 }
 function cg_require_admin($pdo, $me) {
     if (!cg_is_admin($pdo, $me)) cg_out(['success' => false, 'message' => 'Admin permission required.']);
@@ -222,12 +234,16 @@ if ($action === 'publish') {
     @chmod($abs . '/index.html', 0666);
     if ($img === '' || !preg_match('#^/creator/_assets/[A-Za-z0-9._-]+$#', $img)) $img = '';
 
+    $skip = cg_skips_review($pdo, $me);
+    $status = $skip ? 'live' : 'pending';
     $st = $pdo->prepare("INSERT INTO creator_games (slug, name, img, dir, creator, currencies, buyable, plays, status, created_at)
-                         VALUES (?,?,?,?,?,?,?,0,'pending',?)");
-    $st->execute([$slug, $name, $img, $dirRel, $me, json_encode($cur, JSON_UNESCAPED_UNICODE), $buyable, time()]);
-    cg_out(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'slug' => $slug, 'status' => 'pending',
+                         VALUES (?,?,?,?,?,?,?,0,?,?)");
+    $st->execute([$slug, $name, $img, $dirRel, $me, json_encode($cur, JSON_UNESCAPED_UNICODE), $buyable, $status, time()]);
+    cg_out(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'slug' => $slug, 'status' => $status,
             'url' => '/creator/' . $slug . '/',
-            'message' => 'Submitted for review — an admin will approve it shortly.']);
+            'message' => $skip
+                ? 'Published — your game is live now.'
+                : 'Submitted for review — an admin will approve it shortly.']);
 }
 
 /* ---------------- creator: replace the code of my game ---------------- */
@@ -255,6 +271,23 @@ if ($action === 'update') {
     $abs = __DIR__ . '/' . $g['dir'];
     if (!is_dir($abs)) @mkdir($abs, 0777, true);
     $live = is_file($abs . '/index.html');
+
+    if (cg_skips_review($pdo, $me)) {
+        // Developer / owner: no review queue — swap the live build right away
+        $tmp = $abs . '/index.new';
+        if (@file_put_contents($tmp, $html) === false) cg_out(['success' => false, 'message' => 'Could not write the file.']);
+        @chmod($tmp, 0666);
+        if ($live) @copy($abs . '/index.html', $abs . '/index.html.bak');
+        if (!@rename($tmp, $abs . '/index.html')) cg_out(['success' => false, 'message' => 'Could not swap in the new build.']);
+        @chmod($abs . '/index.html', 0666);
+        $pdo->prepare("UPDATE creator_games SET status = 'live' WHERE id = ?")->execute([$id]);
+        cg_out([
+            'success' => true, 'staged' => false, 'has_live' => true,
+            'status' => 'live', 'bytes' => strlen($html),
+            'vars' => cg_detect_vars($html),
+            'message' => 'Updated — the new build is live now.',
+        ]);
+    }
 
     // STAGED: 新版本先放 index.pending.html，线上版本继续可玩，审核通过才交换
     $tmp = $abs . '/index.pending.new';

@@ -98,20 +98,16 @@ function sc_norm($text) {
     $t = function_exists('mb_strtolower') ? mb_strtolower($text, 'UTF-8') : strtolower($text);
     // 常见替代写法：n1gger / n!gger / n@zi …
     $t = strtr($t, ['0' => 'o', '1' => 'i', '3' => 'e', '4' => 'a', '5' => 's', '@' => 'a', '$' => 's', '!' => 'i']);
-    $t = preg_replace('/[^a-z0-9]+/', ' ', $t);
+    // \p{L} keeps å ä ö, so Swedish words in chat_words.json still match
+    $t = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $t);
+    $t = preg_replace('/\s+/u', ' ', (string)$t);
     return ' ' . trim($t) . ' ';
 }
 function sc_sensitive_hit($text) {
-    static $words = null;
-    if ($words === null) {
-        $words = @include __DIR__ . '/sc_words.php';
-        if (!is_array($words)) $words = [];
-    }
-    $t = sc_norm($text);
-    foreach ($words as $w) {
-        if (strpos($t, ' ' . $w . ' ') !== false) return $w;
-    }
-    return null;
+    return sx_chat_hit($text);   // ['w'=>word,'tier'=>'hard'|'soft'] or null
+}
+function sc_hit_days($hit) {
+    return (isset($hit['tier']) && $hit['tier'] === 'soft') ? (1 / 24) : 1;
 }
 // 封禁时把导致封禁的消息（以及同一人最近 10 分钟的发言）从库里删掉
 function sc_purge_messages($pdo, $username, $word) {
@@ -128,16 +124,20 @@ function sc_purge_messages($pdo, $username, $word) {
     return $n;
 }
 
-function sc_autoban($pdo, $username, $word, $where) {
-    $until = time() + 7 * 86400;
-    $reason = 'Auto-ban: sent blocked word "' . $word . '" in ' . $where . ' — hate speech / slurs are not allowed.';
+function sc_autoban($pdo, $username, $word, $where, $days = 1) {
+    return sx_chat_autoban($username, $word, $where, $days);
+}
+
+require_once __DIR__ . '/chat_guard.php';   // shared word list + auto-ban (soft 1h / hard 1d)
+
+// --- 聊天需要验证邮箱（账号创建不需要） ---
+function sc_email_verified($pdo, $u) {
     try {
-        $pdo->prepare("INSERT INTO player_bans (username, reason, banned_by, banned_at, until) VALUES (?, ?, 'auto-filter', ?, ?)
-                       ON DUPLICATE KEY UPDATE reason = VALUES(reason), banned_by = VALUES(banned_by),
-                       banned_at = VALUES(banned_at), until = VALUES(until)")
-            ->execute([$username, $reason, time(), $until]);
-    } catch (Exception $e) { }
-    return [$until, $reason];
+        $q = $pdo->prepare("SELECT email_verified FROM users WHERE username = ? LIMIT 1");
+        $q->execute([(string)$u]);
+        $v = $q->fetchColumn();
+        return $v === false ? true : ((int)$v === 1);   // unknown name: let the rest of the checks decide
+    } catch (Exception $e) { return true; }
 }
 
 // --- 管理员 / 封禁 ---
@@ -148,7 +148,7 @@ function sc_role($pdo, $u) {
         $st = $pdo->prepare("SELECT role FROM admin_roles WHERE username = ? LIMIT 1");
         $st->execute([$u]);
         $r = $st->fetchColumn();
-        return ($r === 'admin' || $r === 'owner') ? 'admin' : null;
+        return in_array($r, ['admin', 'developer', 'owner'], true) ? 'admin' : null;
     } catch (Exception $e) { return null; }
 }
 // 特殊服务器：SCHOOLEXAMS OFFICIAL(16) / Admins Chat(191)
@@ -308,6 +308,11 @@ if ($action === 'load_channels') {
 }
 
 if ($action === 'send_message') {
+    if (!sc_email_verified($pdo, $username)) {
+        echo json_encode(["success" => false, "verify" => true,
+            "message" => "Verify your email on the portal (profile → email code) before chatting."]);
+        exit;
+    }
     $sc_ban = sc_ban($pdo, $username);
     if ($sc_ban) {
         echo json_encode(["success" => false, "banned" => true,
@@ -330,10 +335,10 @@ if ($action === 'send_message') {
                 } catch (Exception $e) { }
             }
             $where = ($channel_id === 0) ? ('a DM') : ('#' . ($chName !== '' ? $chName : $channel_id));
-            list($until, $reason) = sc_autoban($pdo, $username, $hit, $where);
-            $purged = sc_purge_messages($pdo, $username, $hit);
+            list($until, $reason) = sc_autoban($pdo, $username, $hit['w'], $where, sc_hit_days($hit));
+            $purged = sc_purge_messages($pdo, $username, $hit['w']);
             echo json_encode([
-                'success' => false, 'banned' => true, 'word' => $hit,
+                'success' => false, 'banned' => true, 'word' => $hit['w'], 'tier' => $hit['tier'],
                 'until' => $until, 'deleted' => $purged,
                 'message' => 'You are banned until ' . date('Y-m-d H:i', $until) . '. Reason: ' . $reason
                              . ' Your message was deleted.',
@@ -371,6 +376,11 @@ if ($action === 'send_message') {
 }
 
 if ($action === 'send_poll') {
+    if (!sc_email_verified($pdo, $username)) {
+        echo json_encode(["success" => false, "verify" => true,
+            "message" => "Verify your email on the portal (profile → email code) before chatting."]);
+        exit;
+    }
     $channel_id = (int)$_POST['channel_id'];
     $question = strip_tags($_POST['question'] ?? '');
     $options = json_decode($_POST['options'] ?? '[]');
@@ -389,10 +399,10 @@ if ($action === 'send_poll') {
             $st->execute([(int)$_POST['channel_id']]);
             $chName = (string)$st->fetchColumn();
         } catch (Exception $e) { }
-        list($until, $reason) = sc_autoban($pdo, $username, $hit, '#' . ($chName !== '' ? $chName : (int)$_POST['channel_id']));
-        $purged = sc_purge_messages($pdo, $username, $hit);
+        list($until, $reason) = sc_autoban($pdo, $username, $hit['w'], '#' . ($chName !== '' ? $chName : (int)$_POST['channel_id']), sc_hit_days($hit));
+        $purged = sc_purge_messages($pdo, $username, $hit['w']);
         echo json_encode([
-            'success' => false, 'banned' => true, 'word' => $hit, 'until' => $until, 'deleted' => $purged,
+            'success' => false, 'banned' => true, 'word' => $hit['w'], 'tier' => $hit['tier'], 'until' => $until, 'deleted' => $purged,
             'message' => 'You are banned until ' . date('Y-m-d H:i', $until) . '. Reason: ' . $reason
                          . ' Your message was deleted.',
         ]);
