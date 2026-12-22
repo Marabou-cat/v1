@@ -2179,7 +2179,7 @@ html[data-theme="light"] .more-sidebar{background:rgba(60,50,40,.36)}
 @media(max-width:520px){.gdScene{height:140px}.gdPlots{grid-template-columns:repeat(2,1fr);max-height:40vh}.gdPlot{min-height:96px}}
 </style>
 <!-- SX SKIN: refined controls + typography (sx_skin.css) -->
-<link rel="stylesheet" href="sx_skin.css?v=6">
+<link rel="stylesheet" href="sx_skin.css?v=7">
 </head>
 <body>
 
@@ -7004,6 +7004,42 @@ function cgShuffle(a) {
     return r;
 }
 
+let CG_Q = '', CG_SORT = 'plays';
+function cgSearch(v) { CG_Q = v || ''; cgPaintGrid(); }
+function cgSortBy(v) { CG_SORT = (v === 'new' || v === 'name') ? v : 'plays'; cgPaintGrid(); }
+function cgFiltered() {
+    const q = CG_Q.trim().toLowerCase();
+    let list = CG_GAMES.slice();
+    if (q) list = list.filter(g => (String(g.name) + ' ' + String(g.creator) + ' ' + String(g.slug)).toLowerCase().indexOf(q) >= 0);
+    if (CG_SORT === 'name') list.sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    else if (CG_SORT === 'new') list.sort((x, y) => (y.id || 0) - (x.id || 0));
+    else list.sort((x, y) => ((y.plays || 0) - (x.plays || 0)) || String(x.name).localeCompare(String(y.name)));
+    return list;
+}
+function cgGameHTML(g) {
+    const img = g.img ? '<img src="' + cgEsc(g.img) + '" alt="" loading="lazy">'
+                      : '<span class="cgPh">' + getIconForGame(g.name) + '</span>';
+    const shop = (g.buyable && g.currencies && g.currencies.length)
+        ? '<button class="cgShopBtn" data-shop="' + g.id + '">Shop</button>' : '';
+    return '<div class="cgGame">' + shop +
+        '<button class="cgGameBtn" data-f="' + cgEsc(g.url) + '" data-n="' + cgEsc(g.name) + '" data-id="' + g.id + '" title="' + cgEsc(g.name) + '">' +
+        '<span class="cgGameArt">' + img + '</span>' +
+        '<span class="cgGameMeta"><span class="cgGameName">' + cgEsc(g.name) + '</span>' +
+        '<span class="cgBy">by ' + cgEsc(g.creator) + ' · ' + (g.plays || 0) + ' plays</span></span>' +
+        '</button></div>';
+}
+function cgPaintGrid() {
+    const box = document.getElementById('cgGrid');
+    if (!box) return;
+    const list = cgFiltered();
+    if (!list.length) {
+        const q = CG_Q.trim();
+        box.innerHTML = '<div class="cgNoMatch">' +
+            (q ? 'No creator games match "' + cgEsc(q) + '"' : 'No creator games yet') + '</div>';
+        return;
+    }
+    box.innerHTML = list.map(cgGameHTML).join('');
+}
 function cgRender() {
     const root = document.getElementById('creatorShowcase');
     if (!root) return;
@@ -7012,10 +7048,18 @@ function cgRender() {
     if (tc) tc.textContent = n;
 
     let html = '<div class="cgHead"><div><h3>Creator games</h3>' +
-        '<p>Player-made games · ' + n + ' live · new uploads are reviewed by an admin</p></div>' +
+        '<p>Player-made games · ' + n + ' live</p></div>' +
         '<div class="cgSpacer"></div>' +
+        '<label class="search cgSearch">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
+        '<input id="cgSearchInput" type="text" placeholder="Search creator games" autocomplete="off" value="' + cgEsc(CG_Q) + '" oninput="cgSearch(this.value)"></label>' +
+        '<select class="cgSort" id="cgSortSel" aria-label="Sort creator games" onchange="cgSortBy(this.value)">' +
+        '<option value="plays"' + (CG_SORT === 'plays' ? ' selected' : '') + '>Most played</option>' +
+        '<option value="new"' + (CG_SORT === 'new' ? ' selected' : '') + '>Newest</option>' +
+        '<option value="name"' + (CG_SORT === 'name' ? ' selected' : '') + '>Name A-Z</option>' +
+        '</select>' +
         '<button class="cgUp ghost" id="cgMineBtn" onclick="cgOpenMine()">My games</button>' +
-        '<button class="cgUp" onclick="cgOpenWizard()">＋ Upload game</button></div>';
+        '<button class="cgUp" onclick="cgOpenWizard()">Upload game</button></div>';
 
     if (!n) {
         html += '<div class="cgEmpty"><b>No creator games yet</b>' +
@@ -7025,25 +7069,9 @@ function cgRender() {
         return;
     }
 
-    const shuffled = cgShuffle(CG_GAMES);
-    const heroCount = Math.min(shuffled.length, 4);
-    const heroes = shuffled.slice(0, heroCount);
-    html += '<div class="cgHero">' + heroes.map((g, i) => cgCardHTML(g, i === 0 && n >= 4)).join('') + '</div>';
-
-    // 只有游戏够多才开传送带（少的时候直接不放，避免空转）
-    if (n >= 8) {
-        const rest = shuffled.slice(heroCount);
-        const setHTML = rest.map(cgTileHTML).join('');
-        html += '<div class="cgStripWrap"><div class="recBlockHead"><h3>From creators</h3>' +
-            '<span>hover to pause</span></div>' +
-            '<div class="recStrip"><div class="track" id="cgTrack"></div></div></div>';
-        root.innerHTML = html;
-        const track = document.getElementById('cgTrack');
-        track.innerHTML = setHTML;
-        balanceStrip(track.parentElement, track, setHTML, rest.length);
-    } else {
-        root.innerHTML = html;
-    }
+    html += '<div class="cgGrid" id="cgGrid"></div>';
+    root.innerHTML = html;
+    cgPaintGrid();
 }
 
 async function cgLoad(force) {

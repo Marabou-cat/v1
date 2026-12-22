@@ -339,3 +339,31 @@ html[data-theme="light"] .sidebar-content-box,html[data-theme="light"] .spot-car
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001ms!important;animation-iteration-count:1!important}
 }
+
+/* ---------- creator games tab: searchable, uniform grid (no conveyor) ---------- */
+.cgSearch{flex:0 1 230px;min-width:190px}
+@media(max-width:720px){.cgSearch{flex:1 1 100%}}
+.cgSort{height:44px;border-radius:9px;background:var(--bg-3);border:1px solid var(--line);color:var(--ink);
+  font:inherit;font-size:13px;font-weight:600;padding:0 10px;outline:none}
+.cgSort:focus{border-color:var(--coral)}
+.cgSort option{background:var(--bg-2);color:var(--ink)}
+.cgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px;margin-bottom:18px}
+@media(max-width:430px){.cgGrid{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px}
+  .cgGameMeta{padding:7px 8px 8px}.cgGameName{font-size:11.5px}.cgBy{font-size:9.5px}}
+.cgGame{position:relative;border-radius:10px;border:1px solid var(--line);background:var(--card);overflow:hidden}
+.cgGame:hover{border-color:var(--line-2)}
+.cgGameBtn{display:flex;flex-direction:column;width:100%;padding:0;border:0;background:none;color:inherit;
+  font:inherit;text-align:left;cursor:pointer}
+.cgGameArt{position:relative;display:block;aspect-ratio:1/1;background:rgba(255,255,255,.04);overflow:hidden}
+.cgGameArt img{width:100%;height:100%;object-fit:cover;display:block}
+.cgGameArt .cgPh{position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:700;
+  color:var(--ink-3);letter-spacing:.04em}
+.cgGameMeta{display:flex;flex-direction:column;gap:2px;padding:9px 10px 10px}
+.cgGameName{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cgBy{font-size:10.5px;color:var(--ink-3);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cgNoMatch{grid-column:1/-1;padding:26px 10px;text-align:center;color:var(--ink-3);font-size:13px}
+.cgUp{border-radius:8px;background-image:none;background:var(--coral);color:#180a06;box-shadow:none;font-weight:700}
+.cgUp:hover{transform:none;filter:brightness(1.08)}
+.cgUp.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);filter:none}
+.cgUp.ghost:hover{border-color:var(--line-2);color:var(--ink)}
+.cgShopBtn{border-radius:6px;background:var(--ink);color:var(--bg);background-image:none;box-shadow:none;font-weight:700}
