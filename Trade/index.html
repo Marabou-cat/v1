@@ -1,249 +1,290 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1.0">
-    <title>Live Trade Room - Digital Portal</title>
-    <style>
-        :root {
-            --bg0: #000814; --bg1: #001d3d; --bg2: #003566;
-            --p0: #0077b6; --p1: #90e0ef; --p2: #03045e;
-            --w: #caf0f8; --m: #90e0ef; --d: #48cae4;
-            --line: rgba(144, 224, 239, 0.2);
-            --glass: rgba(0, 29, 61, 0.85);
-            --shadow: 0 12px 40px rgba(0,0,0,0.7);
-            --glow-blue: 0 0 20px rgba(144, 224, 239, 0.4);
-            --glow-green: 0 0 25px rgba(59, 165, 92, 0.6);
-            --glow-red: 0 0 25px rgba(255, 68, 68, 0.6);
-            --r: 20px;
-        }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trade — SchoolExams</title>
+<style>
+  :root{
+    --bg:#0a0b10; --bg2:#0f1117; --panel:#141722; --panel2:#191d2a;
+    --line:#252a3a; --line2:#333a4f; --ink:#f3f5fa; --ink2:#a7aec2; --ink3:#6f7893;
+    --lime:#c9ff4d; --coral:#ff6b4a; --mint:#6fe7c0; --gold:#ffd166; --violet:#b7a4ff;
+    --r:18px; --ease:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  body{min-height:100vh;background:
+    radial-gradient(80% 50% at 15% 0%,rgba(255,107,74,.10),transparent 60%),
+    radial-gradient(70% 45% at 85% 5%,rgba(201,255,77,.08),transparent 60%),var(--bg)}
+  a{color:inherit}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  img{display:block}
+  ::selection{background:var(--coral);color:#180805}
 
-        *, *::before, *::after { box-sizing: border-box; }
+  /* ---------- header ---------- */
+  .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;
+    padding:12px max(14px,env(safe-area-inset-left)) 12px max(14px,env(safe-area-inset-right));
+    background:rgba(10,11,16,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line)}
+  .back{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--panel);
+    display:grid;place-items:center;font-size:16px;flex:0 0 auto;transition:transform .2s var(--ease),border-color .2s}
+  .back:hover{transform:translateY(-1px);border-color:var(--coral)}
+  .ttl{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+  .ttl b{font-size:16px;font-weight:900;letter-spacing:-.01em}
+  .ttl span{font-size:11px;color:var(--ink3);font-weight:700}
+  .spacer{flex:1}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:100px;
+    background:var(--panel);border:1px solid var(--line);font-size:12.5px;font-weight:850;
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pill b{color:var(--mint)}
+  .codechip{display:none;align-items:center;gap:8px;padding:8px 12px;border-radius:100px;
+    background:rgba(201,255,77,.10);border:1px solid rgba(201,255,77,.35);font-weight:900;
+    letter-spacing:.12em;font-size:12.5px;cursor:pointer}
+  .codechip.on{display:inline-flex}
+  .codechip small{letter-spacing:.02em;font-weight:800;color:var(--ink3);font-size:10px}
 
-        body { 
-            font-family: 'Segoe UI', system-ui, sans-serif; 
-            background: var(--bg0); 
-            color: var(--w); 
-            margin: 0; 
-            padding: 0;
-            overflow-x: hidden;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            min-height: 100vh;
-        }
+  .wrap{max-width:1080px;margin:0 auto;padding:18px 14px 90px}
 
-        .bg-grid { 
-            position: fixed; inset: 0; z-index: -1; 
-            background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); 
-            background-size: 40px 40px; 
-        }
+  /* ---------- lobby ---------- */
+  .hero{display:grid;grid-template-columns:1.15fr .85fr;gap:14px}
+  @media(max-width:760px){.hero{grid-template-columns:1fr}}
+  .card{background:linear-gradient(170deg,var(--panel2),var(--panel));border:1px solid var(--line);
+    border-radius:var(--r);padding:18px}
+  .card h2{margin:2px 0 6px;font-size:19px;font-weight:900;letter-spacing:-.02em}
+  .card p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.55}
+  .host{margin-top:14px;width:100%;display:flex;align-items:center;justify-content:center;gap:9px;
+    padding:15px 18px;border-radius:14px;background:linear-gradient(100deg,var(--lime),#e9ffa8);
+    color:#141a05;font-weight:900;font-size:14.5px;transition:transform .2s var(--ease),filter .2s}
+  .host:hover{transform:translateY(-2px);filter:brightness(1.03)}
+  .or{display:flex;align-items:center;gap:10px;color:var(--ink3);font-size:10.5px;font-weight:900;letter-spacing:.16em;margin:14px 0}
+  .or i{flex:1;height:1px;background:var(--line)}
+  .joinRow{display:flex;gap:8px}
+  .input{flex:1;min-width:0;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+    background:#0d0f16;color:var(--ink);font:inherit;font-size:14px;font-weight:800;letter-spacing:.14em;
+    text-transform:uppercase}
+  .input::placeholder{letter-spacing:.04em;text-transform:none;font-weight:700;color:var(--ink3)}
+  .input:focus{outline:0;border-color:var(--lime)}
+  .joinBtn{padding:0 18px;border-radius:12px;background:var(--coral);color:#1a0a05;font-weight:900;font-size:13.5px;
+    transition:transform .2s var(--ease)}
+  .joinBtn:hover{transform:translateY(-1px)}
+  .how{margin-top:12px;display:flex;flex-direction:column;gap:7px}
+  .how div{display:flex;gap:9px;font-size:12px;color:var(--ink2);line-height:1.45}
+  .how b{color:var(--ink);font-weight:850}
 
-        header {
-            width: 100%;
-            padding: 20px 0;
-            background: rgba(0, 29, 61, 0.95);
-            backdrop-filter: blur(10px);
-            border-bottom: 2px solid var(--p0);
-            text-align: center;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-            margin-bottom: 30px;
-        }
+  .invStats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+  .stat{padding:12px;border-radius:14px;background:#0e1017;border:1px solid var(--line);text-align:center}
+  .stat b{display:block;font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+  .stat span{font-size:10px;font-weight:850;letter-spacing:.1em;color:var(--ink3);text-transform:uppercase}
+  .strip{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;min-height:34px}
+  .mini{width:34px;height:34px;border-radius:10px;background:#0d0f16;border:1px solid var(--line);
+    display:grid;place-items:center;font-size:16px;overflow:hidden}
+  .mini img{width:100%;height:100%;object-fit:contain}
+  .muted{font-size:11.5px;color:var(--ink3)}
 
-        header h1 {
-            margin: 0; color: var(--p1); font-size: 32px;
-            letter-spacing: 2px; text-shadow: var(--glow-blue);
-        }
+  /* ---------- board ---------- */
+  .board{display:none;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.board{grid-template-columns:1fr}}
+  .side{display:flex;flex-direction:column;gap:10px;min-height:320px}
+  .sideHead{display:flex;align-items:center;gap:8px}
+  .sideHead b{font-size:13.5px;font-weight:900;letter-spacing:.01em}
+  .sideHead small{font-size:10.5px;font-weight:800;color:var(--ink3)}
+  .badge{margin-left:auto;font-size:9.5px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;
+    padding:4px 9px;border-radius:100px;border:1px solid var(--line2);color:var(--ink2)}
+  .badge.ready{color:#10160a;background:var(--lime);border-color:transparent}
+  .offerBox{flex:1;border:1px dashed var(--line2);border-radius:14px;background:#0c0e14;padding:10px;
+    display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:46vh}
+  .offerBox.empty::after{content:"Nothing offered yet";color:var(--ink3);font-size:11.5px;
+    margin:auto;font-weight:700}
+  .chip{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;
+    background:var(--panel2);border:1px solid var(--line);font-size:12px;font-weight:800}
+  .chip img{width:27px;height:27px;object-fit:contain;flex:0 0 auto}
+  .chip em{font-style:normal;color:var(--ink3);font-size:10px;font-weight:800;margin-left:auto}
+  .chip button{margin-left:auto;color:var(--coral);font-weight:900;font-size:12px;padding:0 2px}
+  .chip.their button{display:none}
+  .gemRow{display:flex;gap:6px;align-items:center}
+  .gemRow input{width:86px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0d0f16;
+    color:var(--ink);font:inherit;font-size:13px;font-weight:800;text-align:center}
+  .gemRow input:focus{outline:0;border-color:var(--mint)}
+  .qbtn{padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel);font-size:11px;font-weight:850}
+  .qbtn:hover{border-color:var(--mint);color:var(--mint)}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{flex:1;min-width:120px;padding:13px 14px;border-radius:12px;font-weight:900;font-size:13px;
+    border:1px solid var(--line);background:var(--panel);transition:transform .2s var(--ease),filter .2s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn.primary{background:linear-gradient(100deg,var(--mint),#b9ffe9);color:#052018;border:0}
+  .btn.ready{background:linear-gradient(100deg,var(--lime),#e9ffa8);color:#141a05;border:0}
+  .btn.danger{color:var(--coral);border-color:rgba(255,107,74,.35);flex:0 0 auto;min-width:0;padding:13px 16px}
+  .status{font-size:12px;font-weight:800;color:var(--ink2);min-height:18px}
+  .status.ok{color:var(--lime)}
+  .status.bad{color:#ff9a86}
 
-        /* --- LOBBY STYLES --- */
-        #lobby {
-            background: var(--glass); border: 2px solid var(--p0); border-radius: var(--r);
-            padding: 40px; width: 90%; max-width: 500px; text-align: center;
-            box-shadow: var(--shadow), var(--glow-blue); margin-top: 50px;
-        }
+  /* ---------- inventory sheet ---------- */
+  .sheet{position:fixed;inset:0;z-index:60;display:none;background:rgba(4,5,8,.78);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:16px 10px;
+    align-items:flex-start;justify-content:center;overflow:auto}
+  .sheet.open{display:flex}
+  .sheetCard{width:min(900px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;
+    background:linear-gradient(175deg,var(--panel2),var(--panel));border:1px solid var(--line2);
+    border-radius:20px;overflow:hidden;box-shadow:0 40px 90px -40px #000}
+  .sheetHead{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .sheetHead b{font-size:15px;font-weight:900}
+  .x{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--panel);
+    display:grid;place-items:center;font-size:14px;margin-left:auto}
+  .tabs{display:flex;gap:6px;padding:10px 14px 0;flex-wrap:wrap}
+  .tab{padding:9px 13px;border-radius:100px;border:1px solid var(--line);background:var(--panel);
+    font-size:12px;font-weight:850;color:var(--ink2)}
+  .tab.active{background:var(--lime);color:#141a05;border-color:transparent}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px;padding:14px;
+    overflow:auto}
+  .item{position:relative;border-radius:14px;border:1px solid var(--line);background:#0d0f16;padding:12px 10px;
+    display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;transition:border-color .2s,transform .2s}
+  .item:hover{transform:translateY(-2px)}
+  .item img{width:60px;height:60px;object-fit:contain}
+  .item .ic{font-size:44px;line-height:1}
+  .item b{font-size:11px;font-weight:850;line-height:1.25}
+  .item small{font-size:9.5px;color:var(--ink3);font-weight:800;letter-spacing:.04em}
+  .item .cnt{position:absolute;top:7px;right:8px;font-size:10px;font-weight:900;color:var(--ink2);
+    background:#1b1f2c;border-radius:100px;padding:2px 7px}
+  .item.off{border-color:rgba(201,255,77,.55);box-shadow:0 0 0 1px rgba(201,255,77,.25) inset}
+  .item.max{opacity:.5}
+  .item .add{margin-top:2px;font-size:10px;font-weight:900;color:var(--mint)}
+  .item.max .add{color:var(--ink3)}
 
-        .input-large {
-            width: 100%; padding: 18px; margin-bottom: 20px; border-radius: 12px;
-            border: 2px solid var(--p2); background: var(--bg0); color: #fff;
-            font-size: 20px; text-align: center; outline: none; transition: 0.3s;
-            font-weight: bold; letter-spacing: 2px; text-transform: uppercase;
-        }
+  .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);z-index:80;
+    padding:12px 18px;border-radius:12px;background:#1b1f2c;border:1px solid var(--line2);
+    color:var(--ink);font-size:12.5px;font-weight:800;opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s var(--ease);max-width:88vw;text-align:center}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .toast.bad{border-color:rgba(255,107,74,.5);color:#ffc4b8}
+  .toast.ok{border-color:rgba(201,255,77,.5);color:#e6ffb8}
 
-        .input-large:focus { border-color: var(--p1); box-shadow: var(--glow-blue); }
-
-        /* --- BUTTON STYLES --- */
-        .btn {
-            padding: 18px 30px; border-radius: 12px; font-size: 18px; font-weight: 900;
-            border: none; cursor: pointer; transition: 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            width: 100%; text-transform: uppercase; letter-spacing: 1px;
-        }
-        .btn:hover { transform: translateY(-3px); }
-        .btn:active { transform: translateY(1px); }
-
-        .btn-blue { background: var(--p0); color: #fff; }
-        .btn-blue:hover { background: var(--p1); color: var(--bg0); box-shadow: var(--glow-blue); }
-        .btn-green { background: #3ba55c; color: #fff; }
-        .btn-green:hover { background: #43b581; box-shadow: var(--glow-green); }
-        .btn-danger { background: #d00000; color: #fff; }
-        .btn-danger:hover { background: #ff0000; box-shadow: var(--glow-red); }
-
-        /* --- TRADE BOARD STYLES --- */
-        .trade-board {
-            display: none; justify-content: center; gap: 40px; width: 95%;
-            max-width: 1200px; flex-wrap: wrap; padding-bottom: 50px;
-        }
-
-        .trade-window {
-            flex: 1; min-width: 350px; background: linear-gradient(135deg, var(--bg1), var(--bg2));
-            border: 3px solid var(--p2); border-radius: var(--r); padding: 25px;
-            display: flex; flex-direction: column; box-shadow: var(--shadow);
-            transition: 0.3s; position: relative; overflow: hidden;
-        }
-
-        .trade-window.ready { border-color: #3ba55c; box-shadow: 0 0 30px rgba(59, 165, 92, 0.4); }
-        .trade-window.ready::after {
-            content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 20px rgba(59, 165, 92, 0.5);
-            pointer-events: none; border-radius: var(--r);
-        }
-
-        .window-header {
-            font-size: 24px; font-weight: 900; text-align: center; padding-bottom: 15px;
-            margin-bottom: 20px; border-bottom: 2px solid var(--line);
-            text-transform: uppercase; letter-spacing: 2px;
-        }
-
-        #myHeader { color: var(--p1); text-shadow: var(--glow-blue); }
-        #theirHeader { color: #ff4444; text-shadow: var(--glow-red); }
-        .trade-window.ready #theirHeader { color: #3ba55c; text-shadow: var(--glow-green); }
-
-        .offer-zone {
-            background: rgba(0,0,0,0.4); border: 2px dashed var(--p0); border-radius: 12px;
-            min-height: 200px; padding: 15px; margin-bottom: 20px; display: flex;
-            flex-direction: column; gap: 10px;
-        }
-
-        .item-card {
-            background: var(--bg0); border: 2px solid var(--p2); padding: 15px 10px;
-            border-radius: 8px; text-align: center; font-weight: bold; font-size: 14px;
-            cursor: pointer; transition: 0.2s; user-select: none;
-        }
-        .offer-zone .item-card { background: var(--p0); border-color: var(--p1); cursor: pointer; }
-        .offer-zone .item-card:hover { background: #d00000; border-color: #ff0000; }
-        #theirOfferList .item-card { background: #800000; border-color: #ff4444; cursor: default; }
-        #theirOfferList .item-card:hover { background: #800000; border-color: #ff4444; }
-
-        .status-badge {
-            background: var(--bg0); padding: 15px; border-radius: 12px; text-align: center;
-            font-weight: bold; font-size: 18px; border: 2px solid var(--line); margin-top: auto;
-        }
-
-        .section-title { font-size: 14px; color: var(--p1); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; font-weight: bold; }
-
-        .gem-input-row { display: flex; gap: 10px; margin-bottom: 20px; }
-        .gem-input {
-            flex: 1; padding: 12px; border-radius: 8px; border: 2px solid var(--p2);
-            background: rgba(0,0,0,0.5); color: #00ffcc; font-size: 16px; font-weight: bold;
-            outline: none; text-align: center;
-        }
-        .gem-input:focus { border-color: #00ffcc; box-shadow: 0 0 10px rgba(0, 255, 204, 0.3); }
-
-        /* --- INVENTORY OVERLAY --- */
-        .overlay { position: fixed; inset: 0; background: var(--bg0); z-index: 2000; display: none; flex-direction: column; }
-        .overlay.open { display: flex; }
-        .overlay-bar { height: 60px; background: var(--bg1); display: flex; align-items: center; padding: 0 20px; border-bottom: 2px solid var(--p0); justify-content: space-between; }
-        .bar-title { font-weight: 900; color: #e67e22; font-size: 16px; letter-spacing: 1px; }
-        .btn-close { background: #d00000; border: none; color: #fff; padding: 8px 16px; border-radius: 8px; font-weight: 900; transition: 0.2s; cursor: pointer;}
-        .btn-close:hover { background: #ff0000; box-shadow: 0 0 10px #ff0000; }
-
-        .inv-tabs { display: flex; justify-content: center; gap: 10px; padding: 20px; background: var(--bg0); border-bottom: 2px solid var(--line); }
-        .inv-tab-btn { background: var(--bg2); color: var(--w); border: 2px solid var(--p2); padding: 10px 20px; border-radius: 20px; font-weight: 900; font-size: 14px; cursor: pointer; transition: 0.3s; }
-        .inv-tab-btn.active { background: var(--p0); border-color: var(--p1); box-shadow: var(--glow-blue); }
-
-        .shop-container { padding: 30px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; max-width: 1000px; margin: 0 auto; width: 100%; }
-        .shop-item { background: var(--bg1); border: 2px solid var(--line); border-radius: 16px; padding: 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; transition: 0.2s; position: relative; }
-        .shop-item.added { border-color: #3ba55c; box-shadow: 0 0 15px rgba(59, 165, 92, 0.4); }
-        .shop-preview { width: 50px; height: 50px; object-fit: contain; margin-bottom: 10px; filter: drop-shadow(0 0 5px rgba(255,255,255,0.5)); }
-        
-        .shop-btn { background: var(--p0); border: none; color: #fff; padding: 8px 15px; border-radius: 10px; font-weight: bold; width: 100%; transition: 0.2s; cursor: pointer; }
-        .shop-btn.buy { background: #3ba55c; }
-        .shop-btn.buy:hover { background: #43b581; }
-        .shop-btn.equipped { background: #d00000; }
-
-        .inventory-badge { position: absolute; top: -10px; right: -10px; background: #ff0055; color: #fff; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; box-shadow: 0 0 10px #ff0055; border: 2px solid var(--bg1); z-index: 10; }
-    </style>
+  /* ---------- flat pass (2026-12): no gradient body, no blur, no lime pills ---------- */
+  :root{--bg:#0e0f12;--bg2:#121317;--panel:#15171b;--panel2:#181a1f;
+    --line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.18);
+    --ink:#e9e8e3;--ink2:#a2a3ad;--ink3:#70727d;--r:10px}
+  body{background:var(--bg)}
+  .top{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .card{background:var(--panel);border-radius:12px}
+  .card h2{letter-spacing:-.01em}
+  .pill{background:var(--panel);border-radius:8px;border-color:var(--line)}
+  .codechip, .joinBtn, .host, .btn, .qbtn, .badge, .mini, .stat, .input,
+  .offerBox, .chip, .gemRow input{border-radius:8px}
+  .host{background:var(--coral);color:#180a06}
+  .host:hover{transform:none;filter:brightness(1.07)}
+  .joinBtn:hover{transform:none}
+  .btn:hover{transform:none}
+  .joinBtn{background:var(--coral);color:#180a06}
+  .input{background:#0b0c0f}
+  .stat{background:var(--panel)}
+  .offerBox{background:#0c0d10;border-radius:10px}
+  .chip{background:var(--panel2)}
+  .btn.primary{background:#3fae86;color:#04170f}
+  .btn.ready{background:#f2f1ed;color:#12141a}
+  .badge.ready{background:#f2f1ed;color:#12141a}
+  .qbtn:hover{border-color:var(--ink2);color:var(--ink)}
+  .codechip{background:rgba(255,255,255,.05);border-color:var(--line);letter-spacing:0}
+  .codechip small{letter-spacing:0}
+  .or{font-size:11.5px;font-weight:600;letter-spacing:0;text-transform:none}
+  .stat span{letter-spacing:0;text-transform:none;font-weight:600}
+  .badge{letter-spacing:0;text-transform:none;font-weight:700}
+  .sheet{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(4,5,8,.74)}
+  .sheetCard{background:var(--bg2);border-radius:12px}
+  .tab{border-radius:8px}
+  .toast{border-radius:10px}
+</style>
 </head>
 <body>
+<header class="top">
+  <a class="back" href="../index.html" title="Back to portal">←</a>
+  <div class="ttl"><b>Trade</b><span>Swap pets, cursors, items and gems</span></div>
+  <div class="spacer"></div>
+  <div class="pill">💎 <b id="gemPill">0</b></div>
+  <div class="codechip" id="codeChip" title="Click to copy"><small>ROOM</small><span id="codeText">—</span></div>
+</header>
 
-    <div class="bg-grid"></div>
-
-    <div id="lobby">
-        <h2 style="color: var(--p1); margin-top: 0;">Initiate Trade Sequence</h2>
-        <button class="btn btn-blue" onclick="createRoom()" style="margin-bottom: 30px;">📡 Host Trade Room</button>
-        
-        <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 30px;">
-            <hr style="flex:1; border-color: var(--line);">
-            <span style="color: var(--line); font-weight: bold;">OR</span>
-            <hr style="flex:1; border-color: var(--line);">
-        </div>
-
-        <input type="text" id="joinCode" class="input-large" placeholder="ENTER ROOM CODE">
-        <button class="btn btn-green" onclick="joinRoom()">🔗 Connect to Room</button>
-        
-        <br><br>
-        <button class="btn btn-danger" onclick="window.location.href='../index.html'" style="margin-top: 20px;">Exit to Portal</button>
+<div class="wrap">
+  <div class="hero" id="lobby">
+    <div class="card">
+      <h2>Start a trade</h2>
+      <p>Both players need to be online. Open a room and send the code, or join a friend's room.</p>
+      <button class="host" onclick="createRoom()">Host a trade room</button>
+      <div class="or"><i></i>or join a room<i></i></div>
+      <div class="joinRow">
+        <input class="input" id="joinCode" maxlength="5" placeholder="Room code" autocomplete="off">
+        <button class="joinBtn" onclick="joinRoom()">Join</button>
+      </div>
+      <div class="how">
+        <div><b>1.</b><span>Pick what you offer. The list below is your real inventory.</span></div>
+        <div><b>2.</b><span>Both press Ready. The swap happens once, on the server.</span></div>
+        <div><b>3.</b><span>Both sides are checked again when the swap runs.</span></div>
+      </div>
     </div>
 
-    <div class="trade-board" id="tradeBoard">
-        <div class="trade-window" id="myWindow">
-            <div class="window-header" id="myHeader">My Transmit</div>
-            
-            <div class="section-title">Items & Gems Offered</div>
-            <div class="offer-zone" id="myOfferList">
-                <div style="color: gray; text-align: center; margin-top: 50px;">Select items from inventory...</div>
-            </div>
-            
-            <button class="btn btn-green" onclick="toggleAccept()" id="acceptBtn" style="margin-bottom: 20px;">Ready to Trade</button>
-            
-            <div class="section-title" style="color: #00ffcc;">Offer Gems (Balance: <span id="myGemBalanceText">0</span> 💎)</div>
-            <div class="gem-input-row">
-                <input type="number" id="gemOfferInput" class="gem-input" placeholder="Amount..." min="1">
-                <button class="btn btn-blue" style="width: auto; padding: 12px 20px; font-size: 14px;" onclick="offerGems()">ADD</button>
-            </div>
+    <div class="card">
+      <h2>Your inventory</h2>
+      <p class="muted">Loaded from your account.</p>
+      <div class="invStats">
+        <div class="stat"><b id="stPets">0</b><span>Pets</span></div>
+        <div class="stat"><b id="stCursors">0</b><span>Cursors</span></div>
+        <div class="stat"><b id="stItems">0</b><span>Items</span></div>
+      </div>
+      <div class="strip" id="invStrip"></div>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn" onclick="openInv('pets')">Open inventory</button>
+      </div>
+    </div>
+  </div>
 
-            <button class="btn btn-blue" style="background: linear-gradient(135deg, #e67e22, #d35400);" onclick="openInventory()">🎒 Select Items to Trade</button>
-        </div>
-
-        <div class="trade-window" id="theirWindow">
-            <div class="window-header" id="theirHeader">Target Receive</div>
-            
-            <div class="section-title">Target Offer</div>
-            <div class="offer-zone" id="theirOfferList">
-                <div style="color: gray; text-align: center; margin-top: 50px;">Awaiting transmission...</div>
-            </div>
-            
-            <div class="status-badge" id="theirStatus">Target Not Ready</div>
-        </div>
+  <div class="board" id="board">
+    <div class="side card">
+      <div class="sideHead"><b>You offer</b><small id="myName"></small>
+        <span class="badge" id="myBadge">not ready</span></div>
+      <div class="offerBox empty" id="myOffer"></div>
+      <div class="gemRow">
+        <input id="gemInput" type="number" min="0" placeholder="Gems">
+        <button class="qbtn" onclick="addGems()">Add</button>
+        <button class="qbtn" onclick="addGems(0.25)">25%</button>
+        <button class="qbtn" onclick="addGems(0.5)">50%</button>
+        <button class="qbtn" onclick="addGems(1)">Max</button>
+      </div>
+      <div class="actions">
+        <button class="btn" onclick="openInv('pets')">Add items</button>
+        <button class="btn" id="readyBtn" onclick="toggleReady()">Ready</button>
+        <button class="btn danger" onclick="leaveRoom()">Leave</button>
+      </div>
+      <div class="status" id="myStatus"></div>
     </div>
 
-    <div class="overlay" id="inventoryOverlay">
-        <div class="overlay-bar">
-            <div class="bar-title" style="color: #e67e22;">🎒 Select Items to Trade</div>
-            <button class="btn-close" onclick="closeInventory()">CLOSE ✕</button>
-        </div>
-        <div class="inv-tabs">
-            <button class="inv-tab-btn active" id="tabBtnPets" onclick="showInvTab('pets')">🐾 My Pets</button>
-            <button class="inv-tab-btn" id="tabBtnCursors" onclick="showInvTab('cursors')">🖱️ My Cursors</button>
-            <button class="inv-tab-btn" id="tabBtnItems" onclick="showInvTab('items')">🎒 My Items</button>
-        </div>
-        
-        <div class="shop-container" id="invPetsContainer"></div>
-        <div class="shop-container" id="invCursorsContainer" style="display: none;"></div>
-        <div class="shop-container" id="invItemsContainer" style="display: none;"></div>
+    <div class="side card">
+      <div class="sideHead"><b>They offer</b><small id="theirName"></small>
+        <span class="badge" id="theirBadge">waiting</span></div>
+      <div class="offerBox empty" id="theirOffer"></div>
+      <div class="status" id="tradeStatus"></div>
     </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="sheetCard">
+    <div class="sheetHead"><b>Your inventory</b>
+      <span class="muted" id="invHint">Tap a card to offer it</span>
+      <button class="x" onclick="closeInv()">✕</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" id="tabPets" onclick="showTab('pets')">Pets</button>
+      <button class="tab" id="tabCursors" onclick="showTab('cursors')">Cursors</button>
+      <button class="tab" id="tabItems" onclick="showTab('items')">Items</button>
+    </div>
+    <div class="grid" id="invGrid"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
 
 <script>
-    // --- MASTER DATABASES (Sync with main portal) ---
-    const PET_SHOP = [
+const PET_SHOP = [
         { id: "doge", name: "Pixel Doge", icon: "🐕", price: 1000, baseCoin: 9 }, 
         { id: "cat", name: "Cyber Kitty", icon: "🐈", price: 3000, baseCoin: 15 },
         { id: "frog", name: "Ninja Frog", icon: "🐸", price: 5000, baseCoin: 25 }, 
@@ -301,394 +342,408 @@
         { id: "usb", name: "USB", src: "../png/usb.png", color: "#ffb7b2" }
     ];
 
-    // --- STATE VARIABLES ---
-    let gameState = null;
-    let currentRoom = null;
-    let myOffer = [];
-    let myGemOffer = 0; 
-    let pollInterval = null;
-    
-    // NEW: Variable to hold the other player's pet ages so we can render them properly
-    let theirPetAges = {};
+/* full pet catalog from the portal: id -> display name + artwork */
+const PORTAL_PETS = [
+  {id:"doge",name:"Pixel Doge",img:""},
+  {id:"cat",name:"Cyber Kitty",img:""},
+  {id:"frog",name:"Ninja Frog",img:""},
+  {id:"mecha_cat",name:"Mecha Cat",img:"png/mc.png"},
+  {id:"dragon",name:"Neon Dragon",img:""},
+  {id:"panda",name:"Ghost Panda",img:""},
+  {id:"kraken",name:"67 Kraken",img:""},
+  {id:"midas",name:"King Midas",img:"png/King.png"},
+  {id:"phoenix",name:"Mythic Phoenix",img:"png/phoenix.png"},
+  {id:"griffin",name:"Flaming Griffin",img:"png/griffin.png"},
+  {id:"aerodactylus",name:"Eruption Aerodactylus",img:"png/aerodactylus.png"},
+  {id:"gb",name:"Gem Beast",img:"png/gb.png"},
+  {id:"hs",name:"Void Hound",img:"png/vh.png"},
+  {id:"gs",name:"Glowing Shadow",img:"png/gs.png"},
+  {id:"lt",name:"Living Treasure",img:"png/lt.png"},
+  {id:"lva",name:"Living Vault",img:"png/lva.png"},
+  {id:"kitsune",name:"Sakura Kitsune",img:"png/kitsune.png"},
+  {id:"blossom",name:"Elder Sakura Blossom",img:"png/blossom.png"},
+  {id:"katanaspirit",name:"Katana Spirit",img:"png/spirit.png"},
+  {id:"bn",name:"Blossom Ninetails",img:"png/blossom_ninetails.png"},
+  {id:"crystal_dragon",name:"Crystal Dragon",img:"png/crystal_dragon.png"},
+  {id:"seed",name:"Mysterious Seed",img:"png/seed.png"},
+  {id:"flytrap",name:"Moonlight Flytrap",img:"png/flytrap.png"},
+  {id:"mboe",name:"Moonlight Beast Of Eclipse",img:"png/mboe.png"},
+  {id:"virus_kitty",name:"Virus Kitty",img:"png/virus_kitty.png"},
+  {id:"artificial_virus",name:"Artificial Virus",img:"png/artificial_virus.png"},
+  {id:"claws_machine",name:"Claws Machine",img:"png/claws_machine.png"},
+  {id:"clawed_plushie",name:"Clawed Plushie",img:"png/clawed_plushie.png"},
+  {id:"digital_minion",name:"Digital Minion",img:"png/digital_minion.png"},
+  {id:"poseidon",name:"Poseidon",img:"png/poseidon.png"},
+  {id:"celebration_monkey",name:"Celebration Monkey",img:"png/celebration_monkey.png"},
+  {id:"reaper",name:"Reaper",img:"png/reaper.png"},
+  {id:"ember_caterpillar",name:"Ember Caterpillar",img:"png/ember_caterpillar.png"},
+  {id:"paint_cat",name:"Paint Cat",img:"png/paint_cat.png"},
+  {id:"dreaming_chick",name:"Dreaming Chick",img:"png/dreaming_chick.png"},
+  {id:"nightmare_rooster",name:"Nightmare Rooster",img:"png/nightmare_rooster.png"},
+  {id:"cat_of_fame",name:"Cat Of Fame",img:"png/cat_of_fame.png"},
+  {id:"overheated_pupa",name:"Overheated Pupa",img:"png/overheated_pupa.png"},
+  {id:"electro_hydra",name:"Electro Hydra",img:"png/hydra.png"},
+  {id:"tornado_storm",name:"Tornado Storm",img:"png/tornado.png"},
+  {id:"xmas_penguin",name:"Snow Penguin",img:"png/xmas/pet_penguin.webp?v=1"},
+  {id:"xmas_reindeer",name:"Tundra Reindeer",img:"png/xmas/pet_reindeer.webp?v=1"},
+  {id:"xmas_festive_reindeer",name:"Festive Reindeer",img:"png/xmas/pet_reindeer_rare.webp?v=1"},
+  {id:"taco_rat",name:"Taco Rat",img:"png/taco/pet_taco_rat.webp?v=2"},
+  {id:"taco_croc",name:"Taco Croc",img:"png/taco/pet_taco_croc_v2.webp"},
+  {id:"polar_bear",name:"Polar Bear",img:"png/belt/pet_polar_bear.webp?v=1"},
+  {id:"penguin_king",name:"Penguin King",img:"png/belt/pet_penguin_king_v2.webp"},
+  {id:"present_ghost",name:"Present Ghost",img:"png/belt/pet_present_ghost_v2.webp"},
+  {id:"taco_pizza_dragon",name:"Taco Pizza Dragon",img:"png/taco/pet_taco_pizza_dragon_v2.webp"},
+  {id:"solid_gold_dragon",name:"Solid Gold Dragon",img:"png/solid_gold_dragon.png"}
+];
 
-    async function api(action, data = {}) {
-        const fd = new FormData();
-        fd.append('action', action);
-        for (let key in data) fd.append(key, data[key]);
-        const res = await fetch('live_trade_backend.php', { method: 'POST', body: fd });
-        return await res.json();
+
+/* cursor catalog from the portal too (art + names for event cursors) */
+const PORTAL_CURSORS = [
+  {id:"def",name:"Default Mouse",img:"png/DefMouse.png"},
+  {id:"m1",name:"Egg Twins",img:"png/Twins.png"},
+  {id:"m2",name:"Gold Ingot",img:"png/Goldingot.png"},
+  {id:"m3",name:"Cheesy Cursor",img:"png/mouse.png"},
+  {id:"m4",name:"Sword Cursor",img:"png/Katana.png"},
+  {id:"m5",name:"Pizza Slice",img:"png/pizza.png"},
+  {id:"m6",name:"Sign Of Greed",img:"png/greed.png"},
+  {id:"dragon",name:"Mythic Dragon",img:"png/Dragon.gif"},
+  {id:"bp1",name:"Silver Apple",img:"png/Apple.png"},
+  {id:"bp2",name:"Robot BOB",img:"png/Robot.png"},
+  {id:"bp3",name:"Silver Statue",img:"png/Statue.png"},
+  {id:"bp4",name:"Midas Sword",img:"png/Midas.png"},
+  {id:"bp5",name:"Golden Flame",img:"png/Flame.png"},
+  {id:"bp6",name:"Royal Gleam",img:"png/Gleam.png"},
+  {id:"prism",name:"Prism Wing",img:"png/Prism.png"},
+  {id:"stick",name:"Stick Of Darkness",img:"png/darkness.png"},
+  {id:"sakura_ribbon",name:"Sakura Ribbon",img:"png/ribbon.png"},
+  {id:"sakura_star",name:"Sakura Star",img:"png/star.png"},
+  {id:"hacked",name:"Hacked Pointer",img:"png/hacked.png"},
+  {id:"usb",name:"USB",img:"png/usb.png"},
+  {id:"xmas_gift",name:"Gift Pointer",img:"png/xmas/cursor_gift.webp?v=1"},
+  {id:"xmas_reindeer_cursor",name:"Reindeer Pointer",img:"png/xmas/cursor_reindeer.webp?v=1"},
+  {id:"taco_mouse",name:"Taco Mouse",img:"png/taco/cursor_taco_mouse.webp?v=2"},
+  {id:"ice_shard",name:"Ice Shard Pointer",img:"png/belt/cursor_ice_shard.webp?v=1"},
+  {id:"burrito_mouse",name:"Burrito Mouse",img:"png/taco/cursor_burrito_mouse.webp?v=2"},
+  {id:"solid_gold",name:"Solid Gold",img:"png/solid_gold_cursor.png"}
+];
+
+const CURSOR_META = {};
+PORTAL_CURSORS.forEach(function (c) { CURSOR_META[c.id] = { name: c.name, src: c.img ? '../' + c.img : '' }; });
+CURSORS.forEach(function (c) {
+  const m = CURSOR_META[c.id] || (CURSOR_META[c.id] = { name: c.name, src: '' });
+  if (!m.name) m.name = c.name;
+  if (!m.src) m.src = c.src;
+});
+
+const PET_META = {};
+PORTAL_PETS.forEach(function (p) { PET_META[p.id] = { name: p.name, img: p.img ? '../' + p.img : '' }; });
+PET_SHOP.forEach(function (p) {
+  const m = PET_META[p.id] || (PET_META[p.id] = { name: p.name, img: '' });
+  if (!m.name) m.name = p.name;
+  m.icon = p.icon;
+});
+function prettyId(id) {
+  return String(id == null ? '' : id).replace(/[_:=-]+/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+}
+
+
+const $ = id => document.getElementById(id);
+let ME = {gems:0, pets:[], cursors:[], items:[], ages:{}, equipped_cursor:'def', active_pet:''};
+let ROOM = null, OFFER = [], GEMS = 0, THEIR_AGES = {}, TAB = 'pets', POLL = null, BUSY = false;
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(msg, kind){
+  const t = $('toast'); t.textContent = msg; t.className = 'toast on ' + (kind||'');
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.className = 'toast ' + (kind||''); }, 3200);
+}
+function petMeta(baseId){ return PET_META[baseId] || null; }
+function cursorMeta(id){ const m = CURSOR_META[id]; return m ? { id: id, name: m.name, src: m.src } : null; }
+function itemIcon(name){ return name === 'Moonstone' ? '🌑' : '📦'; }
+function petIcon(baseId){
+  const m = PET_META[baseId];
+  if (m && m.img) return '<img src="' + esc(m.img) + '" alt="" loading="lazy">';
+  if (m && m.icon) {
+    const ic = String(m.icon);
+    if (ic.indexOf('<img') === -1) return ic;
+    return ic.replace(/style='[^']*'/, "style='width:100%;height:100%;object-fit:contain'").replace(/src='png\//, "src='../png/");
+  }
+  return '🐾';
+}
+function petName(baseId){
+  const m = PET_META[baseId];
+  return m && m.name ? m.name : prettyId(baseId);
+}
+function lvl(ageSec){ return Math.floor((ageSec||0)/600) + 1; }
+
+async function api(action, data){
+  const fd = new FormData(); fd.append('action', action);
+  for (const k in (data||{})) fd.append(k, data[k]);
+  const res = await fetch('live_trade_backend.php', {method:'POST', body:fd, credentials:'same-origin'});
+  try { return await res.json(); } catch(e){ return {success:false, message:'Network error.'}; }
+}
+
+/* ---------- state ---------- */
+async function refresh(){
+  if (BUSY) return; BUSY = true;
+  try {
+    const r = await api('state');
+    if (!r.success) {
+      if (r.login) { location.href = '../index.html'; return; }
+      toast(r.message || 'Could not load your trade', 'bad'); return;
     }
-
-    async function createRoom() {
-        const res = await api('create_room');
-        if (res.success) {
-            alert(`Room Created! Give this code to your partner: ${res.room_code}`);
-            enterRoom(res.room_code);
-        }
+    ME = r.me || ME;
+    if (r.room) {
+      const fresh = !ROOM || ROOM.code !== r.room.code || ROOM.status !== r.room.status;
+      ROOM = r.room; THEIR_AGES = r.room.their_ages || {};
+      if (fresh) { OFFER = (r.room.my_offer || []).slice(); GEMS = r.room.my_gems || 0; }
+      else {
+        // keep local edits that the server has already acknowledged
+        ROOM.my_offer = (r.room.my_offer || []).slice();
+      }
+      renderBoard();
+    } else {
+      if (ROOM && ROOM.status === 'completed') toast('Trade complete — items moved.', 'ok');
+      ROOM = null; OFFER = []; GEMS = 0; renderLobby();
     }
+    renderPills();
+  } finally { BUSY = false; }
+}
 
-    async function joinRoom() {
-        const code = document.getElementById('joinCode').value.toUpperCase();
-        if(!code) return alert("Please enter a code.");
-        const res = await api('join_room', { room_code: code });
-        if (res.success) enterRoom(code);
-        else alert(res.message);
+function renderPills(){
+  $('gemPill').textContent = Number(ME.gems||0).toLocaleString();
+  $('stPets').textContent = (ME.pets||[]).length;
+  $('stCursors').textContent = (ME.cursors||[]).length;
+  $('stItems').textContent = (ME.items||[]).length;
+  const strip = $('invStrip');
+  const preview = (ME.pets||[]).slice(0,8).map(uid => '<div class="mini">' + petIcon(String(uid).split('::')[0]) + '</div>');
+  const curs = (ME.cursors||[]).filter(c => c !== 'def').slice(0,4)
+    .map(c => { const m = cursorMeta(c); return '<div class="mini">' + (m ? '<img src="' + esc(m.src) + '" alt="">' : '🖱️') + '</div>'; });
+  strip.innerHTML = preview.concat(curs).join('') ||
+    '<span class="muted">Nothing tradable yet — adopt pets or buy cursors in the portal.</span>';
+}
+
+/* ---------- lobby / board ---------- */
+function renderLobby(){
+  $('lobby').style.display = 'grid';
+  $('board').style.display = 'none';
+  $('codeChip').classList.remove('on');
+}
+
+function renderBoard(){
+  $('lobby').style.display = 'none';
+  $('board').style.display = 'grid';
+  $('codeChip').classList.add('on');
+  $('codeText').textContent = ROOM.code;
+  $('myName').textContent = ME.username || '';
+  $('theirName').textContent = ROOM.partner || 'waiting for partner…';
+
+  $('myBadge').textContent = ROOM.my_ready ? 'ready' : 'not ready';
+  $('myBadge').className = 'badge' + (ROOM.my_ready ? ' ready' : '');
+  $('theirBadge').textContent = ROOM.their_ready ? 'ready' : (ROOM.partner ? 'not ready' : 'waiting');
+  $('theirBadge').className = 'badge' + (ROOM.their_ready ? ' ready' : '');
+
+  const mine = OFFER;
+  $('myOffer').className = 'offerBox' + (mine.length || GEMS ? '' : ' empty');
+  $('myOffer').innerHTML = chipHTML(mine, false) + (GEMS ? gemChip(GEMS, true) : '');
+
+  const theirs = ROOM.their_offer || [];
+  $('theirOffer').className = 'offerBox' + (theirs.length || ROOM.their_gems ? '' : ' empty');
+  $('theirOffer').innerHTML = chipHTML(theirs, true) + (ROOM.their_gems ? gemChip(ROOM.their_gems, false) : '');
+
+  const btn = $('readyBtn');
+  btn.textContent = ROOM.my_ready ? 'Cancel ready' : 'Ready';
+  btn.className = 'btn' + (ROOM.my_ready ? ' ready' : ' primary');
+  btn.disabled = !ROOM.partner;
+
+  let s = '';
+  if (!ROOM.partner) s = 'Share the room code <b>' + esc(ROOM.code) + '</b> so your partner can join.';
+  else if (ROOM.my_ready && ROOM.their_ready) s = 'Swapping…';
+  else if (ROOM.my_ready) s = 'Waiting for ' + esc(ROOM.partner) + ' to press Ready.';
+  else if (ROOM.their_ready) s = esc(ROOM.partner) + ' is ready — check the offer and press Ready.';
+  else s = 'Both players must press Ready.';
+  $('myStatus').innerHTML = '';
+  $('tradeStatus').innerHTML = s;
+  $('tradeStatus').className = 'status' + (ROOM.my_ready && ROOM.their_ready ? ' ok' : '');
+}
+
+function chipHTML(list, theirs){
+  return list.map(id => {
+    let icon = '🖱️', name = id, sub = '';
+    if (id.indexOf('item::') === 0) { const n = id.slice(6); icon = itemIcon(n); name = n; sub = 'item'; }
+    else if (id.indexOf('::') !== -1) {
+      const base = id.split('::')[0];
+      icon = petIcon(base); name = petName(base);
+      const age = (ME.ages && ME.ages[id]) || THEIR_AGES[id] || 0;
+      sub = 'Lvl ' + lvl(age);
+    } else { const m = cursorMeta(id); icon = m ? '<img src="' + esc(m.src) + '" alt="">' : '🖱️'; name = m ? m.name : prettyId(id); sub = 'cursor'; }
+    return '<div class="chip' + (theirs ? ' their' : '') + '">' + icon + '<span>' + esc(name) + '</span>' +
+      '<em>' + esc(sub) + '</em>' + (theirs ? '' : '<button onclick="removeOffer(\'' + esc(id).replace(/'/g,"\\'") + '\')">✕</button>') + '</div>';
+  }).join('');
+}
+function gemChip(n, withX){
+  return '<div class="chip">💎<span>' + Number(n).toLocaleString() + ' gems</span>' +
+    (withX ? '<button onclick="setGems(0)">✕</button>' : '') + '</div>';
+}
+
+/* ---------- offers ---------- */
+function counts(){
+  const c = {pets:{}, cursors:{}, items:{}};
+  (ME.pets||[]).forEach(p => c.pets[p] = (c.pets[p]||0)+1);
+  (ME.cursors||[]).forEach(p => c.cursors[p] = (c.cursors[p]||0)+1);
+  (ME.items||[]).forEach(p => c.items[p] = (c.items[p]||0)+1);
+  return c;
+}
+function bucketOf(id){ return id.indexOf('item::') === 0 ? ['items', id.slice(6)] : (id.indexOf('::') !== -1 ? ['pets', id] : ['cursors', id]); }
+function offeredCount(id){
+  const [b,k] = bucketOf(id);
+  return OFFER.filter(x => { const [bb,kk] = bucketOf(x); return b === bb && k === kk; }).length;
+}
+
+let PUSHING = false, PUSH_AGAIN = false;
+async function pushOffer(){
+  /* serialise: two quick taps must not race, last state wins */
+  if (PUSHING) { PUSH_AGAIN = true; return true; }
+  PUSHING = true;
+  try {
+    const r = await api('update_offer', {offer: JSON.stringify(OFFER), gems: GEMS});
+    if (!r.success) {
+      toast(r.message || 'Offer rejected', 'bad');
+      if (r.me) ME = r.me;
+      await refresh();
+      return false;
     }
+    OFFER = r.offer || []; GEMS = r.gems || 0;
+    ROOM.my_offer = OFFER.slice(); ROOM.my_gems = GEMS; ROOM.my_ready = false;
+    renderBoard();
+    return true;
+  } finally {
+    PUSHING = false;
+    if (PUSH_AGAIN) { PUSH_AGAIN = false; pushOffer(); }
+  }
+}
 
-    async function enterRoom(code) {
-        currentRoom = code;
-        document.getElementById('lobby').style.display = 'none';
-        document.getElementById('tradeBoard').style.display = 'flex';
-        
-        await loadGameFromServer(); 
-        pollInterval = setInterval(syncRoom, 1500);
-    }
+async function addItem(id){
+  const [b,k] = bucketOf(id);
+  const have = counts()[b][k] || 0;
+  if (offeredCount(id) >= have) { toast('You have no more of that.', 'bad'); return; }
+  OFFER.push(id); renderBoard(); renderInv();
+  await pushOffer();
+}
+async function removeOffer(id){ OFFER.splice(OFFER.indexOf(id), 1); renderBoard(); renderInv(); await pushOffer(); }
+async function addGems(frac){
+  const inp = $('gemInput');
+  let n = frac ? Math.floor((ME.gems||0) * frac) : parseInt(inp.value, 10);
+  if (!n || n <= 0) { toast('Enter a gem amount.', 'bad'); return; }
+  if (n > (ME.gems||0)) { toast('You only have ' + ME.gems + ' gems.', 'bad'); return; }
+  GEMS = Math.min(ME.gems, (GEMS||0) + n);
+  inp.value = '';
+  renderBoard();
+  await pushOffer();
+}
+async function setGems(n){ GEMS = n; renderBoard(); await pushOffer(); }
 
-    // --- FETCH REAL INVENTORY FROM MAIN BACKEND ---
-    async function loadGameFromServer() {
-        const fd = new FormData(); fd.append('action', 'load');
-        const res = await fetch('../backend.php', { method: 'POST', body: fd });
-        const result = await res.json();
-        
-        if (result.success && result.data) {
-            gameState = {
-                gems: parseInt(result.data.gems) || 0,
-                owned_cursors: JSON.parse(result.data.owned_cursors || '["def"]'),
-                equipped_cursor: result.data.equipped_cursor || 'def',
-                owned_pets: JSON.parse(result.data.owned_pets || '[]'),
-                active_pet: result.data.active_pet || '',
-                pet_ages: JSON.parse(result.data.pet_ages || '{}'),
-                owned_items: JSON.parse(result.data.owned_items || '[]') // LOAD ITEMS
-            };
-            document.getElementById('myGemBalanceText').innerText = gameState.gems.toLocaleString();
-        }
-    }
+async function toggleReady(){
+  if (!ROOM || !ROOM.partner) { toast('Wait for your partner to join.', 'bad'); return; }
+  await refresh();            // never accept against a stale offer
+  const r = await api('toggle_accept', {room_code: ROOM.code});
+  if (!r.success) { toast(r.message || 'Could not ready up', 'bad'); await refresh(); return; }
+  if (r.completed) {
+    if (r.me) ME = r.me;
+    toast('Trade complete — items moved.', 'ok');
+    ROOM = null; OFFER = []; GEMS = 0;
+    await refresh();
+    return;
+  }
+  await refresh();
+}
 
-    // --- INVENTORY OVERLAY LOGIC ---
-    function openInventory() {
-        document.getElementById('inventoryOverlay').classList.add('open');
-        showInvTab('pets');
-    }
-    function closeInventory() {
-        document.getElementById('inventoryOverlay').classList.remove('open');
-    }
+async function createRoom(){
+  const r = await api('create_room');
+  if (!r.success) { toast(r.message || 'Could not create a room', 'bad'); return; }
+  toast('Room ' + r.room_code + ' — share the code.', 'ok');
+  await refresh();
+  $('joinCode').value = '';
+}
+async function joinRoom(){
+  const code = ($('joinCode').value || '').trim().toUpperCase();
+  if (!code) { toast('Enter a room code.', 'bad'); return; }
+  const r = await api('join_room', {room_code: code});
+  if (!r.success) { toast(r.message || 'Could not join', 'bad'); return; }
+  await refresh();
+}
+async function leaveRoom(){
+  await api('leave_room');
+  ROOM = null; OFFER = []; GEMS = 0;
+  await refresh();
+  toast('Left the trade.', '');
+}
 
-    function showInvTab(tabName) {
-        document.getElementById('tabBtnPets').classList.remove('active');
-        document.getElementById('tabBtnCursors').classList.remove('active');
-        document.getElementById('tabBtnItems').classList.remove('active');
-        
-        document.getElementById('invPetsContainer').style.display = 'none';
-        document.getElementById('invCursorsContainer').style.display = 'none';
-        document.getElementById('invItemsContainer').style.display = 'none';
-        
-        if(tabName === 'pets') {
-            document.getElementById('tabBtnPets').classList.add('active');
-            document.getElementById('invPetsContainer').style.display = 'grid';
-        } else if (tabName === 'cursors') {
-            document.getElementById('tabBtnCursors').classList.add('active');
-            document.getElementById('invCursorsContainer').style.display = 'grid';
-        } else if (tabName === 'items') {
-            document.getElementById('tabBtnItems').classList.add('active');
-            document.getElementById('invItemsContainer').style.display = 'grid';
-        }
-        renderInventory();
-    }
+/* ---------- inventory sheet ---------- */
+async function openInv(tab){
+  TAB = tab || 'pets';
+  $('sheet').classList.add('open');
+  await refresh();            // auto-read: always the live inventory
+  showTab(TAB);
+}
+function closeInv(){ $('sheet').classList.remove('open'); }
+function showTab(t){
+  TAB = t;
+  ['Pets','Cursors','Items'].forEach(x => $('tab'+x).classList.toggle('active', x.toLowerCase() === t));
+  renderInv();
+}
+function renderInv(){
+  const g = $('invGrid');
+  if (!ROOM) { g.innerHTML = '<div class="muted" style="padding:8px">Start or join a trade first.</div>'; return; }
+  const c = counts();
+  let html = '';
+  if (TAB === 'pets') {
+    const list = ME.pets || [];
+    if (!list.length) html = '<div class="muted" style="padding:8px">No pets yet.</div>';
+    list.forEach(uid => {
+      const base = String(uid).split('::')[0];
+      const n = offeredCount(uid);
+      html += '<div class="item' + (n ? ' off' : '') + '" onclick="addItem(\'' + esc(uid).replace(/'/g,"\\'") + '\')">' +
+        '<div class="ic">' + petIcon(base) + '</div><b>' + esc(petName(base)) + '</b>' +
+        '<small>Lvl ' + lvl((ME.ages||{})[uid] || 0) + (String(uid).split('::')[2] ? ' · ' + esc(prettyId(String(uid).split('::')[2])) : '') + '</small>' +
+        (n ? '<span class="cnt">offered</span>' : '<span class="add">+ offer</span>') + '</div>';
+    });
+  } else if (TAB === 'cursors') {
+    const list = ME.cursors || [];
+    if (!list.length) html = '<div class="muted" style="padding:8px">No cursors yet.</div>';
+    list.forEach(cid => {
+      const m = cursorMeta(cid), have = c.cursors[cid] || 1, n = offeredCount(cid), max = n >= have;
+      html += '<div class="item' + (n ? ' off' : '') + (max ? ' max' : '') + '" onclick="addItem(\'' + esc(cid).replace(/'/g,"\\'") + '\')">' +
+        (m ? '<img src="' + esc(m.src) + '" alt="">' : '<div class="ic">🖱️</div>') +
+        '<b>' + esc(m ? m.name : prettyId(cid)) + '</b><small>cursor' + (have > 1 ? ' ×' + have : '') + '</small>' +
+        (n ? '<span class="cnt">' + n + '</span>' : '<span class="add">+ offer</span>') + '</div>';
+    });
+  } else {
+    const list = Object.keys(c.items);
+    if (!list.length) html = '<div class="muted" style="padding:8px">No items yet.</div>';
+    list.forEach(name => {
+      const have = c.items[name], n = OFFER.filter(x => x === 'item::' + name).length, max = n >= have;
+      html += '<div class="item' + (n ? ' off' : '') + (max ? ' max' : '') + '" onclick="addItem(\'item::' + esc(name).replace(/'/g,"\\'") + '\')">' +
+        '<div class="ic">' + itemIcon(name) + '</div><b>' + esc(name) + '</b><small>×' + have + '</small>' +
+        (n ? '<span class="cnt">' + n + '</span>' : '<span class="add">+ offer</span>') + '</div>';
+    });
+  }
+  g.innerHTML = html;
+}
 
-    function renderInventory() {
-        if (!gameState) return;
-        const petContainer = document.getElementById('invPetsContainer');
-        const curContainer = document.getElementById('invCursorsContainer');
-        const itemsContainer = document.getElementById('invItemsContainer');
-        
-        petContainer.innerHTML = ''; curContainer.innerHTML = ''; itemsContainer.innerHTML = '';
-        
-        let curCounts = {};
-        gameState.owned_cursors.forEach(id => curCounts[id] = (curCounts[id] || 0) + 1);
-        
-        let itemCounts = {};
-        gameState.owned_items.forEach(id => itemCounts[id] = (itemCounts[id] || 0) + 1);
+/* ---------- misc ---------- */
+$('codeChip').addEventListener('click', () => {
+  if (!ROOM) return;
+  navigator.clipboard && navigator.clipboard.writeText(ROOM.code).then(() => toast('Code copied.', 'ok'), () => {});
+});
 
-        // 1. Pets Tab
-        if (gameState.owned_pets.length === 0) {
-            petContainer.innerHTML = `<div style="color: gray; grid-column: 1/-1;">You don't own any pets.</div>`;
-        } else {
-            gameState.owned_pets.forEach(petUid => {
-                const baseId = petUid.split('::')[0];
-                const pet = PET_SHOP.find(p => p.id === baseId);
-                if (pet) {
-                    const isEquipped = gameState.active_pet === petUid;
-                    const isOffered = myOffer.includes(petUid);
-                    const level = Math.floor((gameState.pet_ages[petUid] || 0) / 600) + 1;
-                    
-                    let btnHTML = '';
-                    let cardStyle = pet.color ? `border-color:${pet.color};` : '';
+function startPoll(){
+  clearInterval(POLL);
+  POLL = setInterval(() => { if (!document.hidden) refresh(); }, 1200);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
-                    if (isEquipped) {
-                        btnHTML = `<button class="shop-btn" disabled style="background: #555;">Equipped (Locked)</button>`;
-                    } else if (isOffered) {
-                        cardStyle = `border-color: #3ba55c; box-shadow: 0 0 15px rgba(59, 165, 92, 0.4);`;
-                        btnHTML = `<button class="shop-btn equipped" onclick="removeFromOffer('${petUid}')">Remove from Offer</button>`;
-                    } else {
-                        btnHTML = `<button class="shop-btn buy" onclick="addToOffer('${petUid}')">Add to Offer</button>`;
-                    }
-                        
-                    petContainer.innerHTML += `
-                        <div class="shop-item" style="position:relative; ${cardStyle}">
-                            <div style="font-size: 50px; margin-bottom: 10px;">${pet.icon}</div>
-                            <h3>${pet.name}</h3>
-                            <p style="font-size: 11px; color: var(--p1); margin-bottom: 10px;">Level ${level}</p>
-                            ${btnHTML}
-                        </div>
-                    `;
-                }
-            });
-        }
-
-        // 2. Cursors Tab
-        CURSORS.forEach(item => {
-            if (curCounts[item.id]) {
-                const count = curCounts[item.id];
-                const isEquipped = gameState.equipped_cursor === item.id;
-                const offeredCount = myOffer.filter(x => x === item.id).length;
-                const availableToTrade = count - (isEquipped ? 1 : 0);
-                
-                let btnHTML = '';
-                let cardStyle = item.color ? `border-color:${item.color};` : '';
-
-                if (availableToTrade <= 0) {
-                    btnHTML = `<button class="shop-btn" disabled style="background: #555;">Equipped (Locked)</button>`;
-                } else {
-                    if (offeredCount > 0) cardStyle = `border-color: #3ba55c; box-shadow: 0 0 15px rgba(59, 165, 92, 0.4);`;
-                    
-                    if (offeredCount >= availableToTrade) {
-                        btnHTML = `<button class="shop-btn equipped" disabled style="background: #e74c3c;">Max Offered (${offeredCount})</button>`;
-                    } else {
-                        btnHTML = `<button class="shop-btn buy" onclick="addToOffer('${item.id}')">Add to Offer (${offeredCount}/${availableToTrade})</button>`;
-                    }
-                }
-                    
-                curContainer.innerHTML += `
-                    <div class="shop-item" style="position:relative; ${cardStyle}">
-                        <div class="inventory-badge">x${count}</div>
-                        <img src="${item.src}" class="shop-preview">
-                        <h3>${item.name}</h3>
-                        ${btnHTML}
-                    </div>
-                `;
-            }
-        });
-        
-        // 3. Items Tab (Moonstones, etc)
-        if (gameState.owned_items.length === 0) {
-            itemsContainer.innerHTML = `<div style="color: gray; grid-column: 1/-1;">You don't own any items.</div>`;
-        } else {
-            Object.keys(itemCounts).forEach(itemName => {
-                const count = itemCounts[itemName];
-                const itemID = `item::${itemName}`; // We prefix items to distinguish them from cursors in the offer array
-                const offeredCount = myOffer.filter(x => x === itemID).length;
-                const availableToTrade = count;
-                
-                let btnHTML = '';
-                let cardStyle = '';
-                let icon = '📦';
-                
-                if (itemName === 'Moonstone') {
-                    icon = '🌑';
-                    cardStyle = 'border-color: #00ffcc; box-shadow: 0 0 10px rgba(0, 255, 204, 0.3);';
-                }
-
-                if (offeredCount > 0) cardStyle = `border-color: #3ba55c; box-shadow: 0 0 15px rgba(59, 165, 92, 0.4);`;
-                
-                if (offeredCount >= availableToTrade) {
-                    btnHTML = `<button class="shop-btn equipped" disabled style="background: #e74c3c;">Max Offered (${offeredCount})</button>`;
-                } else {
-                    btnHTML = `<button class="shop-btn buy" onclick="addToOffer('${itemID}')">Add to Offer (${offeredCount}/${availableToTrade})</button>`;
-                }
-                    
-                itemsContainer.innerHTML += `
-                    <div class="shop-item" style="position:relative; ${cardStyle}">
-                        <div class="inventory-badge">x${count}</div>
-                        <div style="font-size: 50px; margin-bottom: 10px; filter: drop-shadow(0 0 10px #00ffcc);">${icon}</div>
-                        <h3 style="color: #00ffcc;">${itemName}</h3>
-                        ${btnHTML}
-                    </div>
-                `;
-            });
-        }
-    }
-
-    // --- MAIN API WRAPPER FOR OFFER UPDATES ---
-    // This dynamically packages the pet ages of ONLY the pets you are offering
-    // and sends it to the backend so the other player can fetch it and see the levels.
-    async function pushOfferUpdate() {
-        let myOfferedPetAges = {};
-        
-        myOffer.forEach(id => {
-            // Check if it's a pet (has :: but is not an item)
-            if (id.includes('::') && !id.startsWith('item::') && gameState.pet_ages[id] !== undefined) {
-                myOfferedPetAges[id] = gameState.pet_ages[id];
-            }
-        });
-        
-        await api('update_offer', { 
-            room_code: currentRoom, 
-            offer: JSON.stringify(myOffer), 
-            gems: myGemOffer,
-            pet_ages: JSON.stringify(myOfferedPetAges) // Send the ages with the offer!
-        });
-    }
-
-    // --- OFFERING LOGIC ---
-    async function offerGems() {
-        const inputField = document.getElementById('gemOfferInput');
-        const amount = parseInt(inputField.value);
-        
-        if (isNaN(amount) || amount <= 0) return alert("Please enter a valid amount greater than 0.");
-        if (amount > gameState.gems) return alert("You don't have enough gems!");
-
-        myGemOffer = amount;
-        inputField.value = ''; 
-        
-        renderMyOffer();
-        await pushOfferUpdate();
-    }
-
-    async function removeGemsFromOffer() {
-        myGemOffer = 0;
-        renderMyOffer();
-        await pushOfferUpdate();
-    }
-
-    async function addToOffer(id) {
-        myOffer.push(id);
-        renderMyOffer();
-        renderInventory(); 
-        await pushOfferUpdate();
-    }
-
-    async function removeFromOffer(id) {
-        const index = myOffer.indexOf(id);
-        if (index > -1) {
-            myOffer.splice(index, 1);
-            renderMyOffer();
-            renderInventory(); 
-            await pushOfferUpdate();
-        }
-    }
-
-    function getItemData(id) {
-        if (id.startsWith('item::')) {
-            const itemName = id.split('::')[1];
-            return { name: `📦 ${itemName}`, isItem: true };
-        } else if (id.includes('::')) {
-            const baseId = id.split('::')[0];
-            const pet = PET_SHOP.find(p => p.id === baseId);
-            
-            // Look up age based on whether it's OUR pet or THEIR pet
-            let age = 0;
-            if (gameState.pet_ages[id] !== undefined) {
-                age = gameState.pet_ages[id]; // Our pet
-            } else if (theirPetAges[id] !== undefined) {
-                age = theirPetAges[id]; // Their pet (fetched from sync payload)
-            }
-            
-            let level = Math.floor(age / 600) + 1;
-            return { name: `🐾 ${pet?.name || 'Unknown Pet'} <span style="color:#ffb7b2">(Lvl ${level})</span>`, isPet: true };
-        } else {
-            const cur = CURSORS.find(c => c.id === id);
-            return { name: `🖱️ ${cur?.name || 'Unknown Cursor'}`, isPet: false };
-        }
-    }
-
-    function renderMyOffer() {
-        const list = document.getElementById('myOfferList');
-        let html = '';
-
-        if (myGemOffer > 0) {
-            html += `<div class="item-card" style="background: rgba(0, 255, 204, 0.1); border-color: #00ffcc; color: #00ffcc;" onclick="removeGemsFromOffer()" title="Click to remove">❌ 💎 ${myGemOffer.toLocaleString()} Gems</div>`;
-        }
-
-        html += myOffer.map(id => {
-            let data = getItemData(id);
-            return `<div class="item-card" onclick="removeFromOffer('${id}')" title="Click to remove">❌ ${data.name}</div>`;
-        }).join('');
-
-        if (html === '') {
-            list.innerHTML = '<div style="color: gray; text-align: center; margin-top: 50px;">Select items from inventory...</div>';
-        } else {
-            list.innerHTML = html;
-        }
-    }
-
-    async function toggleAccept() {
-        await api('toggle_accept', { room_code: currentRoom });
-        syncRoom(); 
-    }
-
-    async function syncRoom() {
-        const res = await api('sync', { room_code: currentRoom });
-        if (!res.success) return;
-
-        if (res.status === 'completed') {
-            clearInterval(pollInterval);
-            alert("✅ TRADE SEQUENCE COMPLETED SUCCESSFULLY! Items, Pets, & Gems have been swapped. ✅");
-            window.location.href = "../"; 
-            return;
-        }
-        
-        // Save their pet ages locally so getItemData() can use them to render levels!
-        if (res.their_pet_ages) {
-            try {
-                theirPetAges = JSON.parse(res.their_pet_ages);
-            } catch(e) { theirPetAges = {}; }
-        }
-
-        const theirList = document.getElementById('theirOfferList');
-        let theirHtml = '';
-        
-        let theirGems = parseInt(res.their_gems) || 0;
-        if (theirGems > 0) {
-            theirHtml += `<div class="item-card" style="background: rgba(0, 255, 204, 0.1); border-color: #00ffcc; color: #00ffcc;">💎 ${theirGems.toLocaleString()} Gems</div>`;
-        }
-
-        theirHtml += res.their_offer.map(id => {
-            return `<div class="item-card">${getItemData(id).name}</div>`;
-        }).join('');
-
-        if (theirHtml === '') {
-            theirList.innerHTML = '<div style="color: gray; text-align: center; margin-top: 50px;">Awaiting transmission...</div>';
-        } else {
-            theirList.innerHTML = theirHtml;
-        }
-
-        const myWin = document.getElementById('myWindow');
-        const theirWin = document.getElementById('theirWindow');
-        const btn = document.getElementById('acceptBtn');
-        const targetStatus = document.getElementById('theirStatus');
-
-        if (res.my_accept) {
-            myWin.classList.add('ready');
-            btn.className = 'btn btn-danger';
-            btn.innerText = 'CANCEL READINESS';
-        } else {
-            myWin.classList.remove('ready');
-            btn.className = 'btn btn-green';
-            btn.innerText = 'READY TO TRADE';
-        }
-
-        if (res.their_accept) {
-            theirWin.classList.add('ready');
-            targetStatus.innerText = 'TARGET LOCKED & READY';
-            targetStatus.style.borderColor = '#3ba55c';
-            targetStatus.style.color = '#3ba55c';
-        } else {
-            theirWin.classList.remove('ready');
-            targetStatus.innerText = 'TARGET NOT READY';
-            targetStatus.style.borderColor = 'var(--line)';
-            targetStatus.style.color = 'var(--w)';
-        }
-    }
+refresh().then(startPoll);
 </script>
 </body>
 </html>

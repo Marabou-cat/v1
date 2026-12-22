@@ -65,6 +65,16 @@ html[data-theme="light"] .thTitle{background-image:none;color:var(--ink)}
 .rt .rtName{letter-spacing:0}
 .stat b{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 
+/* small labels across panels: normal case, no wide tracking */
+.spot-card .liveFoot,.spot-card .rec-header,.thReady em,.thMeta,.gc-state,.gc-msg b,
+.mbx-label,.acctSec,.apStat span,.apSection,.cgLabel,.xmSection,.upg-heading small,
+.upg-petCap,.cgBadge,.acctTag,.xmCard .tg,.xmRvRar,.pet-trait-tag,.mKind,.potTag,
+.apHead .apRole,#adminFab .fab-role,.apRow .tag,#liveBanner .lbTag,.wpWild,.wpBuy,
+.wpRarity,.nyFwCd span{letter-spacing:0;text-transform:none}
+.spot-card .liveFoot{font-weight:500}
+.thMeta{font-weight:500}
+.gc-state,.cgBadge,.acctTag{font-weight:700}
+
 /* ---------- neutral controls: flat, 1px rim ---------- */
 .btn-ghost,.btn-soft,.chip-btn,.inv-tab-btn,.btn-close,.cgBtn,.apBtn,.icon-btn,.upg-close,
 .btn-auth.btn-secondary,.heroTab,.pill,.profile-section,.discord-float,.mbx-tab,.apTab,
