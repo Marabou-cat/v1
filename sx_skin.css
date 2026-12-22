@@ -35,7 +35,11 @@ html[data-theme="light"]{
 }
 
 /* ---------- kill the ambience + decorative motion ---------- */
-.ambience,.spotlight,.marquee{display:none!important}
+.ambience,.marquee{display:none!important}
+
+/* mouse-follow glow: old spotlight, recoloured white */
+.spotlight{background:radial-gradient(circle,rgba(255,255,255,.15),rgba(255,255,255,.055) 42%,transparent 68%)}
+html[data-theme="light"] .spotlight{background:radial-gradient(circle,rgba(24,20,32,.075),rgba(24,20,32,.02) 44%,transparent 68%)}
 body{background:var(--bg)}
 .nav,.hero-copy>*,.hero-stage,.gameCard,.rt,.heroCard{animation:none!important}
 .gameCard::before{display:none!important}
