@@ -4091,22 +4091,25 @@ let _sxHb = null, _sxLbTimer = null, _sxLastGood = null, _sxLastRePing = 0, _sxM
 window.SX_MY_GAME = null;
 const _sxEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function sxCreatorMeta(f) {
+    // creator game → real display name + cover (or the official catalog entry if it was promoted)
+    if (typeof CG_GAMES === 'undefined' || !CG_GAMES.length) return null;
+    const norm = String(f == null ? '' : f).replace(/\/+$/, '');
+    if (norm.indexOf('/creator/') !== 0) return null;
+    const cg = CG_GAMES.find(x => String(x.url || '').replace(/\/+$/, '') === norm ||
+                                  (x.slug && norm.indexOf('/creator/' + x.slug) === 0));
+    if (!cg) return null;
+    const off = (typeof GAMES !== 'undefined') ? GAMES.find(g => String(g.name).toLowerCase() === String(cg.name).toLowerCase()) : null;
+    if (off) return { f: f, name: off.name, icon: off.icon || '' };
+    return { f: f, name: cg.name, icon: cg.img || '' };
+}
 function _sxGame(f) {
     if (typeof GAMES !== 'undefined') {
         const g = GAMES.find(x => x.f === f);
         if (g) return g;
     }
-    // 创作者游戏：显示正式名字/封面；若已转正，直接用主库条目（同一游戏两处入口不打架）
-    if (typeof CG_GAMES !== 'undefined' && CG_GAMES.length && String(f).indexOf('/creator/') === 0) {
-        const norm = String(f).replace(/\/+$/, '');
-        const cg = CG_GAMES.find(x => String(x.url || '').replace(/\/+$/, '') === norm ||
-                                      (x.slug && norm.indexOf('/creator/' + x.slug) === 0));
-        if (cg) {
-            const off = (typeof GAMES !== 'undefined') ? GAMES.find(g => String(g.name).toLowerCase() === String(cg.name).toLowerCase()) : null;
-            if (off) return off;
-            return { f: f, name: cg.name, icon: cg.img || '' };
-        }
-    }
+    const c = sxCreatorMeta(f);
+    if (c) return c;
     const leaf = String(f).split('/').filter(Boolean).pop() || f;
     // creator slugs end with "-<hex>" (e.g. chess-com-a460f4) — drop it so a fallback name
     // never shows the random id; the real name/cover replaces this as soon as the list loads
@@ -4239,6 +4242,11 @@ document.getElementById('recGameContainer').addEventListener('click', e => {
 window.SX_REFRESH_BOARD = function () {
     // the creator list can arrive after the first paint → repaint with real names/covers now
     if (_sxLastGood) renderLiveBoard(_sxLastGood); else loadLiveBoard();
+    // "Played before" / hero tiles read the same list (creator games need their cover from it)
+    if (typeof buildRecommended === 'function' && window.CATALOG_MODE === 'rec') {
+        const show = document.getElementById('recShowcase');
+        if (show && show.style.display !== 'none') buildRecommended();
+    }
 };
 loadLiveBoard();
 setInterval(() => { if (!_sxLbTimer) loadLiveBoard(); }, 30000);
@@ -6775,7 +6783,11 @@ const escAttr = s => String(s == null ? '' : s).replace(/[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function recGame(file, name) {
     const g = GAME_BY_FILE.get(file);
-    return { f: file, name: (g && g.name) || name || file, icon: (g && g.icon) || '' };
+    if (g) return { f: file, name: g.name || name || file, icon: g.icon || '' };
+    // creator games are not in GAMES → look their cover/name up in the creator list
+    const c = (typeof sxCreatorMeta === 'function') ? sxCreatorMeta(file) : null;
+    if (c) return { f: file, name: c.name || name || file, icon: c.icon || '' };
+    return { f: file, name: name || file, icon: '' };
 }
 function recIconHTML(g) {
     return `<span class="em">${getIconForGame(g.name)}</span>` +
