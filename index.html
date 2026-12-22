@@ -4107,7 +4107,11 @@ function _sxGame(f) {
         }
     }
     const leaf = String(f).split('/').filter(Boolean).pop() || f;
-    return { f: f, name: leaf.replace(/[-_]/g, ' '), icon: '' };
+    // creator slugs end with "-<hex>" (e.g. chess-com-a460f4) — drop it so a fallback name
+    // never shows the random id; the real name/cover replaces this as soon as the list loads
+    const clean = leaf.replace(/[-_][0-9a-f]{4,8}$/i, '').replace(/[-_]+/g, ' ').trim();
+    const pretty = clean.replace(/\b[a-z]/g, c => c.toUpperCase());
+    return { f: f, name: pretty || leaf, icon: '' };
 }
 function _sxNote(msg) {
     const n = document.getElementById('liveNote');
@@ -4231,6 +4235,10 @@ document.getElementById('recGameContainer').addEventListener('click', e => {
     if (!row) return;
     openGame(row.dataset.f, row.dataset.n || '');
 });
+window.SX_REFRESH_BOARD = function () {
+    // the creator list can arrive after the first paint → repaint with real names/covers now
+    if (_sxLastGood) renderLiveBoard(_sxLastGood); else loadLiveBoard();
+};
 loadLiveBoard();
 setInterval(() => { if (!_sxLbTimer) loadLiveBoard(); }, 30000);
 
@@ -7028,7 +7036,11 @@ function cgRender() {
 async function cgLoad(force) {
     if (CG_LOADED && !force) { cgRender(); return; }
     const r = await cgApi('list');
-    if (r && r.success) { CG_GAMES = r.games || []; CG_LOADED = true; }
+    if (r && r.success) {
+        CG_GAMES = r.games || []; CG_LOADED = true;
+        try { localStorage.setItem('schoolExamsCgCache', JSON.stringify(CG_GAMES)); } catch (e) { }
+        if (window.SX_REFRESH_BOARD) window.SX_REFRESH_BOARD();
+    }
     cgRender();
 }
 
@@ -7313,8 +7325,32 @@ document.addEventListener('click', async e => {
     }
 });
 
-// 页面加载时预取数量（让 tab 上有数字）
-setTimeout(() => { cgApi('list').then(r => { if (r && r.success) { CG_GAMES = r.games || []; CG_LOADED = true; const tc = document.getElementById('tabCreatorCount'); if (tc) tc.textContent = CG_GAMES.length; } }); }, 900);
+// 页面加载时预取数量（让 tab 上有数字）＋ 拿到后立刻重画 LIVE NOW（否则前 15s 里创作者游戏
+// 显示的是 slug 名字（chess com a460f4）且没有封面）
+setTimeout(() => {
+    let tries = 0;
+    // last-known creator list: if the list request fails, the LIVE NOW board still shows
+    // real names + covers instead of the slug fallback
+    try {
+        const cached = JSON.parse(localStorage.getItem('schoolExamsCgCache') || 'null');
+        if (Array.isArray(cached) && cached.length && !CG_GAMES.length) {
+            CG_GAMES = cached;
+            if (window.SX_REFRESH_BOARD) window.SX_REFRESH_BOARD();
+        }
+    } catch (e) { }
+    (function cgPrefetch() {
+        tries++;
+        cgApi('list').then(r => {
+            if (r && r.success) {
+                CG_GAMES = r.games || []; CG_LOADED = true;
+                try { localStorage.setItem('schoolExamsCgCache', JSON.stringify(CG_GAMES)); } catch (e) { }
+                const tc = document.getElementById('tabCreatorCount');
+                if (tc) tc.textContent = CG_GAMES.length;
+                if (window.SX_REFRESH_BOARD) window.SX_REFRESH_BOARD();
+            } else if (tries < 5) { setTimeout(cgPrefetch, 3000); }
+        }).catch(() => { if (tries < 5) setTimeout(cgPrefetch, 3000); });
+    })();
+}, 900);
 
 // 默认进推荐视图：先不渲染 648 格网格（省掉上百张首屏图片请求），切到 All 时再画
 document.getElementById('searchInput').placeholder = `Search ${GAMES.length} games...`;
