@@ -1,0 +1,327 @@
+/* ============================================================
+   SX SKIN v3 — flat, quiet, no landing-page tricks  (2026-12)
+   - one accent (coral), flat surfaces, 1px hairlines
+   - no gradient blobs / glow shadows / glass blur / pill buttons
+   - no uppercase tracked micro labels, no card lift + stagger
+   - self-hosted Inter stays (headings use it too)
+   ============================================================ */
+@font-face{font-family:"SX Inter";font-style:normal;font-weight:100 900;font-display:swap;
+  src:url("fonts/sx/inter.woff2") format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  --sx-r:9px;
+  --sx-rim:rgba(255,255,255,.11);
+  --sx-rim-2:rgba(255,255,255,.23);
+
+  --bg:#0e0f12; --bg-2:#131418; --bg-3:#181a1f; --card:#15171b;
+  --glass:rgba(255,255,255,.04); --glass-2:rgba(255,255,255,.08);
+  --line:rgba(255,255,255,.09); --line-2:rgba(255,255,255,.18);
+  --ink:#e9e8e3; --ink-2:#a2a3ad; --ink-3:#70727d;
+  --grad:#ff6b4a;
+  --nav-bg:#0e0f12;
+  --shadow:0 1px 2px rgba(0,0,0,.35);
+  --r:10px; --r-sm:8px; --r-lg:12px;
+}
+html[data-theme="light"]{
+  --bg:#f2f0eb; --bg-2:#faf9f6; --bg-3:#ffffff; --card:#ffffff;
+  --glass:rgba(255,255,255,.7); --glass-2:rgba(255,255,255,.95);
+  --line:rgba(24,20,32,.11); --line-2:rgba(24,20,32,.22);
+  --ink:#15141a; --ink-2:#55525f; --ink-3:#8a8794;
+  --grad:#e24a22;
+  --nav-bg:#f2f0eb;
+  --shadow:0 1px 2px rgba(40,30,20,.14);
+  --sx-rim:rgba(24,20,32,.14); --sx-rim-2:rgba(24,20,32,.28);
+}
+
+/* ---------- kill the ambience + decorative motion ---------- */
+.ambience,.spotlight,.marquee{display:none!important}
+body{background:var(--bg)}
+.nav,.hero-copy>*,.hero-stage,.gameCard,.rt,.heroCard{animation:none!important}
+.gameCard::before{display:none!important}
+.spot-card::after{display:none!important}
+
+/* ---------- typography: one family, normal case ---------- */
+body{font-family:"SX Inter","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+h1,h2,h3,h4,.brand-name,.rec-title,.thTitle,.heroCard .hcName,.stat b,.eg-card h2,.prestige-title{
+  font-family:inherit}
+h1,h2,h3,h4{letter-spacing:-.02em}
+.hero .lede,.hero h1,.section-head h2{letter-spacing:-.02em}
+.thTitle{font-weight:800;background-image:none;color:var(--ink)}
+html[data-theme="light"] .thTitle{background-image:none;color:var(--ink)}
+.eyebrow,.stat span,.recBlockHead span,.brand-sub,.hcTag,.visitRow,.panel .rec-header,
+.auth-col h3,.eg-badge,.abClock,.mbx-badge,.lrMe{letter-spacing:0;text-transform:none}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:0}
+.eyebrow .dot{display:none}
+.brand-sub{font-size:10.5px;font-weight:600;border-radius:5px}
+.stat span{font-size:12px;font-weight:600}
+.recBlockHead span{font-size:11.5px;font-weight:500}
+.recBlockHead h3{letter-spacing:-.01em;padding-left:11px;
+  background-image:linear-gradient(180deg,var(--ink-3),var(--ink-3));
+  background-repeat:no-repeat;background-position:0 50%;background-size:2px 70%}
+.heroCard .hcName{letter-spacing:-.01em}
+.gameCard .gameName{letter-spacing:-.01em}
+.rt .rtName{letter-spacing:0}
+.stat b{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+
+/* ---------- neutral controls: flat, 1px rim ---------- */
+.btn-ghost,.btn-soft,.chip-btn,.inv-tab-btn,.btn-close,.cgBtn,.apBtn,.icon-btn,.upg-close,
+.btn-auth.btn-secondary,.heroTab,.pill,.profile-section,.discord-float,.mbx-tab,.apTab,
+.shop-btn.event-btn,.shop-btn.bought,.cgUp.ghost,.gdPlantPresets button,.nav-trade,
+.quick-actions button,.expand-btn,.gc-x{
+  border-radius:var(--sx-r);
+  border-color:var(--sx-rim);
+  background-image:none;
+  box-shadow:none;
+  transition:background-color .15s,border-color .15s,color .15s,transform .15s;
+}
+.btn-ghost:hover,.btn-soft:hover,.chip-btn:hover,.inv-tab-btn:hover,.cgBtn:hover,.apBtn:hover,
+.icon-btn:hover,.heroTab:hover,.pill:hover,.profile-section:hover,.mbx-tab:hover,.apTab:hover,
+.shop-btn.event-btn:hover,.quick-actions button:hover,.expand-btn:hover{
+  border-color:var(--sx-rim-2);
+  background-image:none;
+  box-shadow:none;
+  transform:none;
+}
+.btn-ghost:active,.btn-soft:active,.chip-btn:active,.catTab:active,.inv-tab-btn:active,.heroTab:active,
+.quick-actions button:active,.expand-btn:active,.rec-btn:active,.btn-primary:active,.shop-btn:active,
+.eg-cta:active,.btn-auth:active,#btnUpgradePrestige:active,.cgBtn:active,.apBtn:active,.mbx-claim:active{
+  transform:scale(.985);
+}
+:where(.btn-primary,.btn-ghost,.btn-soft,.chip-btn,.inv-tab-btn,.btn-close,.btn-auth,.heroTab,.catTab,
+.apBtn,.cgBtn,.cgUp,.rec-btn,.shop-btn,.eg-cta,.mbx-claim,.xmBtn,.cmBtn,.gdBtn,.nyBuy,.icon-btn,.expand-btn,
+.quick-actions button,.merchantBtn):focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+button svg{flex-shrink:0}
+
+/* inputs: plain wells */
+.search{border-radius:9px;box-shadow:none;background:var(--bg-3)}
+#sortSelect{border-radius:9px;background-image:none;box-shadow:none}
+.login-input,.mbx-input,.mbx-area,.mbx-sel{border-radius:9px;box-shadow:none}
+
+/* ---------- coral CTA: solid, no glow ---------- */
+.btn-primary,.eg-cta,#btnUpgradePrestige,.shop-btn,.mbx-claim,.gc-vrow button{
+  border-radius:8px;
+  background-image:none;
+  background-color:var(--coral);
+  color:#180a06;
+  box-shadow:none;
+  letter-spacing:0;
+  transition:filter .15s;
+}
+.btn-primary:hover,.eg-cta:hover,#btnUpgradePrestige:hover,.shop-btn:hover,.mbx-claim:hover,.gc-vrow button:hover{
+  transform:none;
+  filter:brightness(1.08);
+  box-shadow:none;
+}
+/* ink buttons (white in dark / near-black in light) */
+.btn-auth,.rec-btn,.inv-tab-btn.active,.mbx-tab.active{
+  border-radius:8px;
+  background-image:none;
+  box-shadow:none;
+  transition:filter .15s;
+}
+.btn-auth:hover,.rec-btn:hover,.inv-tab-btn.active:hover,.mbx-tab.active:hover{filter:brightness(1.06)}
+/* active / primary-coloured keys */
+.catTab.active,.apTab.active{
+  border-radius:8px;
+  background-image:none;
+  background:var(--ink);
+  color:var(--bg);
+  box-shadow:none;
+}
+html[data-theme="light"] .catTab.active,html[data-theme="light"] .apTab.active{color:var(--bg)}
+.cgBtn.go,.apBtn.go,#logoutBtnExpand:hover{
+  border-radius:8px;
+  background-image:none;
+  background:var(--coral);
+  color:#180a06;
+  box-shadow:none;
+}
+.heroCard .hcPlay,html[data-theme="light"] .heroCard .hcPlay{
+  border-radius:7px;
+  background-image:none;
+  background:#f2f1ed;
+  color:#111216;
+  box-shadow:none;
+  font-weight:700;
+}
+.xmBtn,.cmBtn,.heroTab.active,.heroTab.ny.active,.nyBuy{
+  border-radius:8px;
+  background-image:none;
+  background:var(--ink);
+  color:var(--bg);
+  box-shadow:none;
+}
+.gdBtn,.gdBtn.gold{
+  border-radius:8px;
+  background-image:none;
+  background:#3fae86;
+  color:#04170f;
+  box-shadow:none;
+}
+.shop-btn.equip{border-radius:8px;background-image:none;background:#3fae86;color:#04170f;box-shadow:none}
+.shop-btn.equipped{border-radius:8px;background-image:none;background:transparent;color:var(--lime);
+  border-color:var(--lime);box-shadow:none}
+.gdPlantPresets button{border-radius:8px;background-image:none;background:rgba(63,174,134,.14);color:var(--ink)}
+.cgShopBtn{border-radius:8px;background-image:none;background:#4f8fd6;color:#04121f;box-shadow:none}
+.inv-tab-btn.ability-btn{border-radius:8px;color:var(--violet);border-color:rgba(169,139,255,.4);
+  background-image:none;background:rgba(169,139,255,.10)}
+.inv-tab-btn.ability-btn:hover{background-image:none;background:rgba(169,139,255,.16)}
+.apBtn.danger,.btn-soft.danger,#logoutBtnExpand{border-radius:8px;color:var(--coral);border-color:rgba(255,107,74,.38);
+  background-image:none;background:transparent;box-shadow:none}
+.chip-btn.chip-garden{border-radius:8px;color:var(--ink);border-color:rgba(63,174,134,.5);
+  background-image:none;background:rgba(63,174,134,.12);box-shadow:none}
+.chip-btn.active{border-radius:8px;border-color:var(--ink-2);color:var(--ink);
+  background-image:none;background:rgba(255,255,255,.07);box-shadow:none}
+html[data-theme="light"] .chip-btn.active{background:rgba(24,20,32,.06)}
+.nav-trade{border-radius:8px;background-image:none;background:rgba(111,231,192,.10);border-color:rgba(111,231,192,.28)}
+.merchantBtn{border-radius:10px;background-image:none;background:var(--card);border-color:var(--line);box-shadow:none}
+
+/* ---------- segmented tab track ---------- */
+.catTabs{border-radius:10px;border-color:var(--line);background:#0a0b0e;box-shadow:none}
+html[data-theme="light"] .catTabs{background:rgba(24,20,32,.05);box-shadow:none}
+.catTab{border-radius:7px;font-weight:650}
+.catTab:not(.active):hover{background-image:none;background:rgba(255,255,255,.05);box-shadow:none}
+html[data-theme="light"] .catTab:not(.active):hover{background:rgba(24,20,32,.05)}
+
+/* ---------- top nav ---------- */
+.nav{background:var(--nav-bg);backdrop-filter:none;-webkit-backdrop-filter:none;
+  border-bottom-color:var(--line);box-shadow:none}
+.nav.stuck{background:var(--nav-bg);border-color:var(--line);box-shadow:none}
+.brand-mark{background:var(--coral);border-radius:9px;box-shadow:none;transition:none}
+.brand:hover .brand-mark{transform:none}
+.nav-link{border-radius:8px;font-weight:600;letter-spacing:0;
+  background-image:none;background-repeat:no-repeat;
+  background-position:50% calc(100% - 1px);background-size:0% 2px;
+  transition:color .15s,background-size .2s}
+.nav-link:hover{color:var(--ink);background-color:transparent;background-size:60% 2px}
+.nav-link.nav-trade:hover{background-image:none;background-size:0% 2px;background-color:rgba(111,231,192,.12)}
+.pill{border-radius:9px;font-variant-numeric:tabular-nums}
+.profile-section{border-radius:9px}
+.icon-btn{border-radius:9px}
+.visitRow{font-size:10px;font-weight:600}
+
+/* ---------- command sheet ---------- */
+.more-sidebar{backdrop-filter:none;-webkit-backdrop-filter:none}
+.sidebar-content-box{border-radius:12px;background:var(--bg-2);box-shadow:0 24px 60px -24px rgba(0,0,0,.8)}
+.sheet-head h2{letter-spacing:-.02em}
+.quick-actions svg{width:32px;height:32px;padding:7px;border-radius:8px;color:var(--ink-2);
+  background:rgba(255,255,255,.05);border:1px solid var(--line);box-shadow:none}
+html[data-theme="light"] .quick-actions svg{background:rgba(24,20,32,.05)}
+.quick-actions button{font-weight:600;letter-spacing:0;border-radius:9px}
+.expand-btn{cursor:pointer;font-weight:600}
+.expand-btn>div:first-child{width:44px;height:44px;display:grid;place-items:center;border-radius:9px;
+  font-size:22px!important;background:rgba(255,255,255,.05);border:1px solid var(--line);box-shadow:none}
+#moreButtonsGrid .expand-btn{border:1px solid var(--line)!important;color:var(--ink)!important;
+  background-image:none!important;background:var(--glass);border-radius:9px}
+#logoutBtnExpand{border-radius:8px}
+.btn-sidebar-close{border-radius:50%}
+.btn-close-auth{border-radius:50%;background:var(--glass);box-shadow:none}
+
+/* ---------- cards ---------- */
+.gameCard,.rt,.heroCard,.panel,.spot-card,.modal-card,.login-box,.sidebar-content-box,.cgCard{
+  border-radius:12px;background-image:none;box-shadow:none}
+.gameCard{background:var(--card);border-color:var(--line)}
+.gamesGrid.dense .gameCard{border-radius:10px}
+.gameCard:hover{transform:none;border-color:var(--line-2);box-shadow:none}
+.gameCard:active{transform:none}
+.gameCard .gameIcon{border-radius:8px;background:none}
+.gameCard .star-btn{border-radius:50%;background:rgba(10,10,14,.55);backdrop-filter:none;border-color:rgba(255,255,255,.14);box-shadow:none}
+.gameCard .star-btn:hover{transform:none;background:rgba(10,10,14,.75)}
+.rt{background:var(--card);border-color:var(--line)}
+.rt:hover{transform:none;border-color:var(--line-2);box-shadow:none}
+.rt:active{transform:none}
+.rt .rtIcon{border-radius:8px;background:rgba(255,255,255,.04)}
+.rt .rtStar{border-radius:50%;background:rgba(10,10,14,.55);backdrop-filter:none}
+.heroCard{background:#15171b;border-color:rgba(255,255,255,.09);color:#f2f1ed}
+html[data-theme="light"] .heroCard{background:#15171b;border-color:rgba(24,20,32,.2);color:#f2f1ed}
+.heroCard .hcSub,html[data-theme="light"] .heroCard .hcSub{color:rgba(242,241,237,.62)}
+.heroCard.big:nth-child(2),.heroCard.big:nth-child(3),.heroCard.med:nth-child(4),
+.heroCard.med:nth-child(5),.heroCard.med:nth-child(6){background:#15171b}
+.heroCard:hover{transform:none;border-color:var(--line-2);box-shadow:none}
+.heroCard:hover .hcArt{transform:none}
+.heroCard .hcTag{display:none}
+.panel{background:var(--bg-2);border-color:var(--line)}
+.spot-card{background:var(--card);border-color:var(--line)}
+.spot-card:hover{box-shadow:none}
+.modal-card{background:var(--bg-2);border-color:var(--line-2);border-radius:12px;box-shadow:none}
+.overlay-bar{background:var(--bg-2)}
+.panel .rec-header{font-size:11px;font-weight:600}
+.lootIcon{filter:none;animation:none}
+.avatar-edit:hover{transform:none}
+
+/* ---------- login dialog: plain single column ---------- */
+.login-overlay{background:rgba(4,5,8,.74);backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-theme="light"] .login-overlay{background:rgba(40,34,28,.42)}
+.login-box{grid-template-columns:1fr;width:min(430px,100%);max-width:430px;background:var(--bg-2);
+  border-color:var(--line-2);box-shadow:0 24px 60px -24px rgba(0,0,0,.8);animation:none}
+.login-art{display:none}
+.login-form{padding:26px 22px 24px}
+.login-box h2{font-size:20px;font-weight:750;letter-spacing:-.015em}
+.auth-split{grid-template-columns:1fr;gap:16px;margin-top:16px}
+.auth-col+.auth-col{border-top:1px solid var(--line);padding-top:16px}
+.auth-col h3{font-size:12px;font-weight:600;color:var(--ink-3)}
+.btn-auth{border-radius:8px}
+.btn-auth.btn-secondary{border-radius:8px}
+
+/* ---------- guest exit gate ---------- */
+#exitGate .eg-card{background:var(--bg-2);border-radius:12px;box-shadow:none}
+.eg-badge{border-radius:6px;font-size:11px;font-weight:600;letter-spacing:0}
+.eg-badge i{box-shadow:none}
+.eg-cta{border-radius:8px;box-shadow:none}
+.eg-cta:hover{transform:none}
+.eg-fine{letter-spacing:0}
+
+/* ---------- hero activity block ---------- */
+.thReady{border-radius:8px;background:rgba(255,255,255,.05);border-color:var(--line);box-shadow:none}
+html[data-theme="light"] .thReady{background:rgba(24,20,32,.05)}
+.thPrize{border-radius:6px;background:rgba(255,255,255,.05);border-color:var(--line)}
+html[data-theme="light"] .thPrize{background:rgba(24,20,32,.05);border-color:rgba(24,20,32,.14)}
+html[data-theme="light"] .thPrize.rare{color:#7d4f00;border-color:rgba(160,96,0,.45);background:rgba(255,183,3,.16)}
+html[data-theme="light"] .thReady b{color:var(--ink)}
+.abuseBanner{border-radius:10px;background:rgba(255,90,100,.07);border-color:rgba(255,90,100,.28);
+  box-shadow:none;transition:border-color .15s}
+.abIcon{border-radius:8px;background:rgba(255,90,100,.10);border-color:rgba(255,90,100,.28)}
+.abClock{font-weight:700;letter-spacing:0}
+.mIcon{filter:none}
+.mClock{font-weight:700}
+
+/* ---------- game HUD / chat ---------- */
+.hud-btn{border-radius:8px;background:rgba(14,15,18,.88);backdrop-filter:none;-webkit-backdrop-filter:none;
+  border-color:rgba(255,255,255,.14);box-shadow:none}
+.hud-btn:hover{background:rgba(24,26,31,.94);background-image:none}
+.hud-btn.exit{background:var(--coral);color:#180a06;border-color:transparent}
+.hud-btn.exit:hover{background:var(--coral)}
+.hud-title{border-radius:8px;background:rgba(14,15,18,.88);backdrop-filter:none;-webkit-backdrop-filter:none;
+  border-color:rgba(255,255,255,.12);box-shadow:none;letter-spacing:0}
+.gc-head{letter-spacing:0}
+.gc-x{border-radius:7px}
+.toast{border-radius:10px;box-shadow:0 14px 34px -16px rgba(0,0,0,.85)}
+.toast::before{box-shadow:none;background:var(--coral)}
+.discord-float{border-radius:10px;box-shadow:0 10px 26px -16px rgba(0,0,0,.8)}
+.discord-float:hover{transform:none;border-color:var(--violet)}
+.discord-icon-wrapper{border-radius:8px}
+
+/* ---------- shop / inventory / mail / merchant bits ---------- */
+.shop-btn{border-radius:8px}
+.mbx-tab{border-radius:8px}
+.mbx-badge{border-radius:5px;letter-spacing:0}
+#mailBadge{box-shadow:none}
+.edit-badge{box-shadow:none;border-color:var(--bg-2)}
+.prestige-title b{color:var(--coral)}
+.buffChip{border-radius:6px}
+
+/* ---------- marquee (hidden above) + footer ---------- */
+.foot p{color:var(--ink-3)}
+
+/* ---------- light-theme legibility ---------- */
+html[data-theme="light"] .thSub{color:var(--ink-2)}
+html[data-theme="light"] .gameCard,html[data-theme="light"] .rt,html[data-theme="light"] .heroCard,
+html[data-theme="light"] .panel,html[data-theme="light"] .modal-card,html[data-theme="light"] .login-box,
+html[data-theme="light"] .sidebar-content-box,html[data-theme="light"] .spot-card{box-shadow:none}
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms!important;animation-iteration-count:1!important}
+}
